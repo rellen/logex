@@ -1999,14 +1999,49 @@ defmodule Logex.RetainStoreTest do
         )
       end
 
-      # A line of no shape names the forms of its store's version.
+      # A line of no shape names the forms of its store's version, the digest line's
+      # among them since decision 641's review: a digest line whose words are not one
+      # space apart is one, told no digest.
+      shapeless = fn line ->
+        "`#{line}` is no line of a store: a line is `global <name> <type> <value>`, " <>
+          "`trigger <name> <sample>`, `resource <scheme> <digest>`, `program <type> " <>
+          "<scheme> <digest>`, `digest <scheme> <digest>`, `instance <name> <program " <>
+          "type>`, `<path> <kind>` or `<path> <type> <value>`"
+      end
+
+      raises("s: line 5: " <> shapeless.("global  total_boxes dint 41"), fn ->
+        Retain.decoded!(String.replace(text, "global total", "global  total"), {"s", "plant"})
+      end)
+
+      for line <- [
+            "digest md5  #{digest}",
+            "digest md5 #{digest} ",
+            " digest md5 #{digest}",
+            "digest  #{digest}"
+          ] do
+        raises("s: line #{count - 1}: " <> shapeless.(line), fn ->
+          Retain.decoded!(relined(text, "digest ", line), {"s", "plant"})
+        end)
+      end
+
+      # Under a header this logex does not read a naming line that is neither form is told
+      # version 3's, as before 641 (decision 641's review).
       raises(
-        "s: line 5: `global  total_boxes dint 41` is no line of a store: a line is `global " <>
-          "<name> <type> <value>`, `trigger <name> <sample>`, `resource <scheme> <digest>`, " <>
-          "`program <type> <scheme> <digest>`, `instance <name> <program type>`, `<path> " <>
-          "<kind>` or `<path> <type> <value>`",
+        "s: line 1: the store is of version 5, which this logex does not read: it reads " <>
+          "`logex retain 4`, `logex retain 3`, `logex retain 2` and `logex retain 1`\n" <>
+          "s: line 3: `resource` is no resource's line: it is `resource <digest>`\n" <>
+          "s: line 4: `program tally` is no program's line: it is `program <type> <digest>`\n" <>
+          "s: line #{count - 1}: `digest md5 #{digest}` is a digest line, which a store " <>
+          "whose first line is `logex retain 4` holds, and this store's first line is not\n" <>
+          "s: line #{count}: `end #{count} lines` is an end line, which a store whose first " <>
+          "line is `logex retain 4`, `logex retain 3` or `logex retain 2` ends with, and " <>
+          "this store's first line is none of them",
         fn ->
-          Retain.decoded!(String.replace(text, "global total", "global  total"), {"s", "plant"})
+          text
+          |> String.replace("logex retain 4", "logex retain 5")
+          |> relined("resource ", "resource")
+          |> relined("program ", "program tally")
+          |> Retain.decoded!({"s", "plant"})
         end
       )
     end
@@ -2206,6 +2241,9 @@ defmodule Logex.RetainStoreTest do
     end 13 lines
     """
 
+    defp ended("logex retain 1"), do: ""
+    defp ended(_version), do: "end 15 lines\n"
+
     test "a store an earlier logex wrote, of version 3, 2 or 1, reads as before, byte for " <>
            "byte, and is written again naming md5",
          %{tmp_dir: dir} do
@@ -2243,9 +2281,13 @@ defmodule Logex.RetainStoreTest do
       assert stored == %{by | programs: %{"tally" => md5(@tally)}} |> Map.put(:bytes, true)
       assert Retain.warning(stored, Retain.compared(stored, by, config), "s") == nil
 
-      # A scheme's word in one of them is a line of that version that does not read.
-      for version <- ["logex retain 3", "logex retain 2"] do
-        store = String.replace(@main_v3, "logex retain 3", version)
+      # A scheme's word in one of them is a line of that version that does not read, one
+      # of `logex retain 1` among them, which has no end line (decision 641's review).
+      for version <- ["logex retain 3", "logex retain 2", "logex retain 1"] do
+        store =
+          @main_v3
+          |> String.replace("logex retain 3", version)
+          |> String.replace(~r/end 15 lines\n\z/, ended(version))
 
         raises(
           "s: line 3: `resource md5 #{by.resource}` is no resource's line: it is `resource " <>
@@ -2502,7 +2544,7 @@ defmodule Logex.RetainStoreTest do
                reads.decoded!(relined(crc, "digest ", "digest sha1 #{old}"), {"s", "plant"})
              end) ==
                "s: line #{n}: `digest sha1 #{old}` names the scheme `sha1`, which this logex " <>
-                 "does not read: it reads `md5`, `crc32`: " <> @way_out
+                 "does not read: it reads `md5` and `crc32`: " <> @way_out
 
       # This logex, whose table holds no such row, refuses the store, naming the scheme.
       [_, _, resource_line, program_line | _] = String.split(crc, "\n")
@@ -2599,6 +2641,17 @@ defmodule Logex.RetainStoreTest do
                  "<digest>`, as `digest crc32 <8 lowercase hexadecimal digits>`, and the " <>
                  "store's value lines' digest is `crc32 #{crc_digest}`: to keep them write " <>
                  "`digest crc32 #{crc_digest}` in its place, and to start anyway: " <> @way_out
+
+      # A scheme that names neither row is told both, the writer's first, `and` before the
+      # last (decision 641's review).
+      assert refused(fn ->
+               writes.decoded!(
+                 relined(crc, "digest ", "digest sha1 #{crc_digest}"),
+                 {"s", "plant"}
+               )
+             end) ==
+               "s: line #{n}: `digest sha1 #{crc_digest}` names the scheme `sha1`, which this " <>
+                 "logex does not read: it reads `crc32` and `md5`: " <> @way_out
     end
   end
 
@@ -5841,6 +5894,44 @@ defmodule Logex.RetainStoreTest do
         fn -> Retain.decode!(text, {"s", "plant"}) end
       )
     end
+
+    # Decision 641's review: the same in a store of `logex retain 4`, each digest after its
+    # scheme's word, by each clause that reads one, the scheme's word as the writer writes
+    # it and in capitals: a type's name that is no name, a line doubled, a digest not its
+    # scheme's form and a line of too few words, each told at its line.
+    test "a resource's or a program's line of version 4 that is none is refused, a line each" do
+      digest = String.duplicate("0", 32)
+      upper = String.upcase(String.duplicate("a", 32))
+
+      text =
+        "logex retain 4\nconfiguration plant written 2026-10-30T14:00:00Z\n" <>
+          "resource md5 #{upper}\nprogram tally md5 #{digest}\n" <>
+          "program tally md5 #{digest}\nprogram 9p md5 #{digest}\nprogram tally md5 0\n" <>
+          "resource md5\nprogram tally md5\nresource md5 #{digest}\nresource MD5 #{digest}\n" <>
+          "program 9q MD5 #{digest}\nprogram other MD5 0\nend 14 lines\n"
+
+      raises(
+        Enum.join(
+          [
+            "s: line 3: `#{upper}` is no `md5` digest: one is 32 lowercase hexadecimal digits",
+            "s: line 5: `program tally md5 #{digest}` names what line 4 names already",
+            "s: line 6: `9p` names no program type",
+            "s: line 7: `0` is no `md5` digest: one is 32 lowercase hexadecimal digits",
+            "s: line 8: `resource md5` is no resource's line of a store of `logex retain 4`, " <>
+              "which names each digest's scheme: it is `resource <scheme> <digest>`, as " <>
+              "`resource md5 <32 lowercase hexadecimal digits>`",
+            "s: line 9: `program tally md5` is no program's line of a store of `logex retain " <>
+              "4`, which names each digest's scheme: it is `program <type> <scheme> " <>
+              "<digest>`, as `program <type> md5 <32 lowercase hexadecimal digits>`",
+            "s: line 11: `resource MD5 #{digest}` names what line 10 names already",
+            "s: line 12: `9q` names no program type",
+            "s: line 13: `0` is no `md5` digest: one is 32 lowercase hexadecimal digits"
+          ],
+          "\n"
+        ),
+        fn -> Retain.decode!(text, {"s", "plant"}) end
+      )
+    end
   end
 
   describe "the writes at events (decisions 275, 291 and 292)" do
@@ -7141,11 +7232,15 @@ defmodule Logex.RetainStoreTest do
     # scheme, reads for a word's few bytes more than the same line of version 3, whose
     # digest stands alone: n program types that retain nothing, so that the store is its
     # naming lines, and 4n, each store beside its twin of version 3 in the same run
-    # (decision 357), which makes every call it makes but the scheme's look-up. The
-    # difference of the two grows by what a line's look-up costs, 452 reductions over the
-    # 48 lines more as this was written, with half a reduction a line under a call a line
-    # more, the least regression: the word lowercased at every line, where one as the
-    # writer writes it is found as it stands, is 4 a line.
+    # (decision 357), which makes every call it makes but those of the scheme's word, the
+    # least of nine pairs. The difference of the two grows by what a line's word costs,
+    # 308 reductions over the 48 lines more since decision 641's review, which found the
+    # word as the row spells it in the clause's head, where a look-up of the table, the
+    # word lowercased and compared with the writer's cost 452 as 641 was built; and
+    # against a twin whose names are each four bytes longer, `p1zzzz`, so that each line
+    # holds as many bytes, 289, the cost of a line's fourth word. Each with half a
+    # reduction a line under a call a line more, the least regression: the word lowercased
+    # at every line, where one as the writer writes it is found as it stands, is 4 a line.
     test "a naming line's scheme costs its look-up, against the same store of version 3" do
       [small, large] =
         for n <- [16, 64] do
@@ -7169,17 +7264,68 @@ defmodule Logex.RetainStoreTest do
           at = ~U[2026-10-30 14:00:00Z]
           v4 = Retain.encode(image, at, by)
           v3 = as_v3(v4)
+          longer = String.replace(v3, ~r/^program (p\d+) /m, "program \\1zzzz ")
           assert length(String.split(v4, "\n", trim: true)) == n + 5
+          programs_of = fn text -> for "program " <> _ = l <- String.split(text, "\n"), do: l end
+
+          assert Enum.map(programs_of.(longer), &byte_size/1) ==
+                   Enum.map(programs_of.(v4), &byte_size/1)
+
           assert Retain.decoded!(v4, {"s", "plant"}) == {image, at, by}
           assert Retain.decoded!(v3, {"s", "plant"}) == {image, at, by}
-
-          Enum.min(for _ <- 1..3, do: reductions(fn -> Retain.decoded!(v4, {"s", "plant"}) end)) -
-            Enum.min(for _ <- 1..3, do: reductions(fn -> Retain.decoded!(v3, {"s", "plant"}) end))
+          assert {^image, ^at, %{programs: renamed}} = Retain.decoded!(longer, {"s", "plant"})
+          assert map_size(renamed) == n
+          read = fn text -> fn -> Retain.decoded!(text, {"s", "plant"}) end end
+          {paired(read.(v4), read.(v3)), paired(read.(v4), read.(longer))}
         end
 
-      assert large - small <= 452 + div(48, 2), inspect({small, large})
+      {small_v3, small_longer} = small
+      {large_v3, large_longer} = large
+      assert large_v3 - small_v3 <= 308 + div(48, 2), inspect({small, large})
+      assert large_longer - small_longer <= 289 + div(48, 2), inspect({small, large})
+    end
+
+    # Decision 641's review: and a naming line of version 3 costs what it cost before 641,
+    # its digest read as before, the scheme's row in the reader's state, where the look-up
+    # of the table at every line, a call into the module's own table and the row's word
+    # compared with the writer's cost it some 19 reductions more, a cost both versions
+    # paid and that the test above, whose twin is of version 3, did not see. The twin is
+    # the same store with each `program` line but its first an `instance` line, which the
+    # reader reads by its own clause, naming no digest: n types and 4n, the difference
+    # growing by a `program` line's cost over an `instance` line's, 3,638 reductions over
+    # the 48 lines more as this was written, with half a reduction a line under a call a
+    # line more on the naming lines' path, the least regression, the read of both made
+    # dearer alike in both twins. The bound gives a lower one on that path: made cheaper,
+    # it is restated (decision 458).
+    test "a naming line of version 3 costs as before 641, against the same store's " <>
+           "instance lines" do
+      [small, large] =
+        for n <- [16, 64] do
+          hex = String.duplicate("0123456789abcdef", 2)
+
+          store = fn lines ->
+            "logex retain 3\nconfiguration plant written 2026-10-30T14:00:00Z\n" <>
+              "resource #{hex}\nprogram p1 #{hex}\n" <>
+              Enum.join(lines) <> "global g dint 1\nend #{n + 5} lines\n"
+          end
+
+          named = store.(for k <- 2..n, do: "program p#{k} #{hex}\n")
+          instanced = store.(for k <- 2..n, do: "instance i#{k} p#{k}\n")
+          assert {_image, _at, %{programs: programs}} = Retain.decoded!(named, {"s", "plant"})
+          assert map_size(programs) == n
+          assert {%{instances: instances}, _at, _by} = Retain.decoded!(instanced, {"s", "plant"})
+          assert map_size(instances) == n - 1
+          read = fn text -> fn -> Retain.decoded!(text, {"s", "plant"}) end end
+          paired(read.(named), read.(instanced))
+        end
+
+      assert large - small <= 3638 + div(48, 2), inspect({small, large})
     end
   end
+
+  # Two counts made one after the other, the least of nine pairs' differences
+  # (`CONTRIBUTING.md`: a count moves with the VM's own state).
+  defp paired(fun, twin), do: Enum.min(for _ <- 1..9, do: reductions(fun) - reductions(twin))
 
   defp reductions(fun) do
     parent = self()

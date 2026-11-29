@@ -17194,6 +17194,25 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      that is the word `digest` alone was digested as a value line, so that the digest its
      refusal told did not read once written in its place.
 
+     Mended in its review (`PLAN.md`'s RV-34, "Decision 641 reviewed"): the reader reads
+     the table once a store, its rows by their words, and finds a line's scheme as a row
+     spells it in the line's own clause, so that a naming line of version 3 costs what it
+     cost before 641 and one of version 4 its fourth word's more, where the table looked
+     up at every line cost a naming line of version 3 some 19 reductions and one of
+     version 4 some 24, which a test now holds against a store's `instance` lines; a line
+     of no shape in a store of version 4 is told the `digest` line's form among the forms
+     of a line, where since decision 604 the list named the naming lines alone; the
+     schemes this logex reads are named as the header's refusal names the versions, the
+     last after `and`; and three rules the build held by no test are held, a store of
+     `logex retain 1` holding a scheme's word refused as one of that version, a type's
+     name on a naming line of version 4 checked by each clause that reads one, and a
+     naming line of neither form under a header this logex does not read told version
+     3's, as before 641. Left as built and asked (`PLAN.md`'s RV-34, the questions): a
+     scheme's word a hand mistyped, told as a scheme this logex does not read and the way
+     out, the pages telling a reader to write `md5` where a hand mistyped it; and a
+     `digest` line that reads after one that does not, kept from the first's place and
+     not told, so that the line the refusal gives, written in, leaves two (decision 604).
+
 ---
 
 ## 8. Sources, and what is unverified

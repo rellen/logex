@@ -108,6 +108,7 @@ Figure: the decisions of this guide, after step 3. A message that starts with
 | `is no number` | Write the value as a decimal number, for example `3`. |
 | `is no type of a retained value` | Write the [type](../reference/glossary.md#type) of the [tag](../reference/glossary.md#tag), as its [declaration](../reference/glossary.md#declaration) gives it, for example `dint`. |
 | `lowercase hexadecimal digits` | On a `digest` line, do as for `is not the digest of the store's value lines`. On a naming line, copy the line from an earlier store of the same files. Else go to step 7. |
+| `which names each digest's scheme` | Write the line in the form that the message gives, with `md5` before the digest. |
 | `is no store's header` | Line 1 has a typing error. Write `logex retain 4` on line 1. |
 | `is an end line, which a store whose first line is` | Mend line 1, as for `is no store's header`. |
 | `the store is of version` | A different version of logex wrote the store. Start the store with that version, or go to step 7. |
@@ -134,7 +135,7 @@ Figure: the decisions of this guide, after step 3. A message that starts with
 | Part of the message | Cause and mend |
 |---|---|
 | `holds no \`digest\` line` | The store was cut short and given an end line, or lost its `digest` line. Values after the line that the message names can be lost. Go to step 7. |
-| `names the scheme` | A later logex wrote it. Go to step 7. |
+| `names the scheme` | A person typed the word wrong: write `md5`. Or a later logex wrote the store: go to step 7. |
 | `is the store's last line, and no end line` | The store lost its last lines. The cut can be inside the last line, for example `t1.boxes.cv dint 1` from `dint 12`. Mend the last line, add each lost line, then add the end line. Do this only if you know each value. |
 | `heads a store that names the program that wrote it, and the store names none` | A person removed the `resource` line and the `program` lines. Copy the lines from an earlier store of the same files, for example a numbered copy. |
 | `names the resource of the store's writer, and the store names no program type` | A person removed the `program` lines. Copy them from an earlier store of the same files. |
@@ -167,7 +168,7 @@ IO.inspect(retain.warning, label: "warning")
 
 | What you see | What to do |
 |---|---|
-| `dropped` holds a name | For example, `dropped` is `[{"t1.boxes.vc", :undeclared}]`. The start did not read the line of that name. Here it is `t1.boxes.vc dint 3`, a wrong spelling of `t1.boxes.cv`. The tag `t1.boxes.cv` has its initial value, 0. The start copied the store to the next numbered copy. Stop the runner. Mend the line in the numbered copy. Put the numbered copy in place of the store, and start again. |
+| `dropped` holds a name | For example, `dropped` is `[{"t1.boxes.vc", :undeclared}]`. The start did not read the line of that name. Here it is `t1.boxes.vc dint 3`, a wrong spelling of `t1.boxes.cv`, which starts at 0. The start copied the store to the next numbered copy. Stop the runner. Mend the line in the numbered copy. Put the numbered copy in place of the store, and start again. |
 | `warning` holds `the store was written by another program than the one this start was given` | The files of this start are not the files that wrote the store, or a digest that you wrote is not correct. The start read each value of the store that has a tag of the same name and type. Make sure that each value is correct for the program. |
 
    To put a numbered copy in place of the store, stop the runner first:
@@ -196,9 +197,8 @@ $ cp tally.retain.dropped.1 tally.retain
 The runner runs. After step 6, it has each retained value of the store. After step 7, it
 has the initial values, and the numbered copy holds the refused store as it was.
 
-You can mend the numbered copy later. Stop the runner, mend the numbered copy, and put it
-in place of the store with `cp`, as in step 6. The next warm start then reads the values
-of the numbered copy. The numbered copy does not hold the changes after the cold start.
+You can mend the numbered copy later, and put it in place of the store as in step 6. It
+does not hold the changes after the cold start.
 
 ## If it does not work
 

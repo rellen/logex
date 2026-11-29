@@ -185,6 +185,7 @@ each message, for example of a tab, a comment line or an empty line.
 | `the store's end line counts` | You added or removed a line | Change only the value. |
 | `is not the digest of the store's value lines` a second time | You changed the store again after you wrote the digest | Write the new `digest` line that the message gives. |
 | `is no digest's line of a store of` | The `digest` line does not have the word of the scheme and then the digest | Write the `digest` line that the message gives. |
+| `names the scheme` | You typed the word of the scheme wrong, for example `mb5` | Write `md5` in its place. |
 
 ### The start drops a value
 
