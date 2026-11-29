@@ -22490,10 +22490,12 @@ ordered by Diátaxis, and into contributor pages, all in Simplified Technical En
 tables, drawn rungs and diagrams. Four questions were put the same day. The answers:
 README first, the module text later (546); a curated set of about twenty decision records,
 §7 kept as the full log (547); the built site published on GitHub Pages (548); and a
-commit's `Co-Authored-By` line names the model that made the commit, which is a working
-rule and no decision of §7. The order from here: RV-29 and RV-24 finish side by side;
-DOC-1 starts when the first of them lands, beside the other; then RV-23, which traces the
-marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
+commit's `Co-Authored-By` line named the model that made the commit, a working rule and no
+decision of §7. Since 2026-11-27 the maintainer's working rule is that a commit and a pull
+request carry no attribution line and no session link, still no decision of §7; the
+commits made before that day keep theirs. The order from here: RV-29 and RV-24 finish side
+by side; DOC-1 starts when the first of them lands, beside the other; then RV-23, which
+traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
 
 - **DOC-1 — README made short, its details moved into guides** (decisions 546–548). Three
   steps, each built, reviewed and landed in turn.
@@ -26180,7 +26182,9 @@ here: RV-34; then RV-23, RV-25 alone, and DOC-2 last.
 - **RV-34 — the behaviours DOC-1's close found** (decisions 596 to 607, 624, 626, 629 and
   630). *(Built 2026-11-26 and 27 in three lanes, merged, reviewed and its reviews mended
   on branch `rv34`, the second host lane's review and its mends among them, "RV-34 as
-  built" and "RV-34 reviewed" below; not yet on `main`.)* The
+  built" and "RV-34 reviewed" below; decision 641 built on it before it lands, reviewed
+  and mended, "Decision 641 as built" and "Decision 641 reviewed" below; not yet on
+  `main`.)* The
   review item decision 596 makes, of question 8's findings in three of its
   groups, each run again on `main`, then mended with a test that fails when the mend is
   reverted, or put to the maintainer where its mend would choose a rule (596):
@@ -26298,10 +26302,11 @@ here: RV-34; then RV-23, RV-25 alone, and DOC-2 last.
     4-leg branch pinned, not reproducing; the parser's three `case`s given their reason;
     `instance_array_test.exs`'s line search made a reading of syntax trees;
     `scripts/page.exs` reading a picture whose alternative text holds brackets. 602: a
-    host path found, five tests failing without the rule, nothing removed, no decision
-    641. 605: the de-energised `ote`'s own test, the toolchain's five pins held to one
-    version, `trip_test.exs`'s 220 ms root-caused and the test named for what it holds.
-    606: `examples/line_device.exs` waiting 200 ms and 250 ms under the runner's 510 ms.
+    host path found, five tests failing without the rule, nothing removed, no new
+    decision. 605: the de-energised `ote`'s own test, the toolchain's five pins held to
+    one version, `trip_test.exs`'s 220 ms root-caused and the test named for what it
+    holds. 606: `examples/line_device.exs` waiting 200 ms and 250 ms under the runner's
+    510 ms.
   - *The second host lane* (`backup/rv34-host2`, `6c12ba1` to `72ac173` over `31993be`,
     its review's mends `8bfe237` and `ac21545`; "The second host lane reviewed", below).
     Each run again on `main` first: after two cut force writes `forces_unknown` named the
@@ -26569,9 +26574,142 @@ here: RV-34; then RV-23, RV-25 alone, and DOC-2 last.
   beside 2 runs of 2 on the lane's clone, stopped there to give the machine's cores to
   the merge (`load-h2-fix.out`). No failure, so nothing to root-cause.
 
+  **Decision 641 as built** (2026-11-27, branch `rv34-scheme` over `0b77bb1`, `7f92fdd`,
+  backed up to `backup/rv34-scheme`, the working files under `scratchpad/rv34/scheme-*`).
+  Every digest of a store of `logex retain 4` names its scheme on its line: a box
+  counter's store holds `resource md5 013cc…`, `program tally md5 bd882…` and `digest md5
+  8cfa2…`, every other line as it was; versions 3, 2 and 1 read byte for byte as before,
+  `retain_store_test.exs`'s fixture a store `516afd7`'s logex wrote. The schemes are one
+  table, `Logex.Retain.schemes/0`, `[{"md5", &:erlang.md5/1, 32}]`, a row a scheme, its
+  word, its function and its digest's digits: the writer writes the first row's word,
+  the reader reads any row's in any case, each line naming its own, and the store
+  reference's table of schemes is held to it by `readme_test.exs`'s
+  `Logex.ReadmeTest.Schemes`. A line of version 4 that names no scheme, or is not its
+  form, is refused at that line and told the form with the scheme and the line as the
+  writer writes it, the `digest` line with nothing else wrong told also the line to write
+  and the way out, as decision 604 tells a digest mistyped; a scheme that is no row is
+  refused at its line, named with the rows, with the way out, the `digest` line offered
+  no digest; a scheme's word in a store of version 3 or 2 is refused as a line of that
+  version, its message as it was; every refusal that gives the digest of the value lines
+  gives the whole line to write, `digest md5 <digest>`; the warning of another program
+  digests the start's program by each naming line's own scheme; and under a header this
+  logex does not read either form of the naming lines is read. Found and mended: a line
+  that is the word `digest` alone was digested as a value line, so the digest its refusal
+  told did not read once written in; and the life walk re-saved a forces file of CRLF
+  line ends as `\r\r\n`, a harness bug of the base. Another scheme is a row: the test
+  compiles `Logex.Retain` with a CRC-32 row added, after md5 and before it, and reads a
+  store of that scheme, which this logex refuses naming it; and the build's mutants r38
+  and r39, each a row added and nothing else, are red only on the pins of "`md5` alone".
+  Tests 4,504 (11 doctests), GATE-OK and DOCS-OK, CI and Docs green on `7f92fdd`. Test
+  files changed: `retain_store_test.exs` +908 −56, `api_contract_test.exs` +96 −23 (the
+  store's life walk restating the scheme, two reach keys `:life_scheme_unread` and
+  `:life_scheme_unnamed`), `readme_test.exs` +35, `runtime_test.exs` +3 −1 (`schemes: 0`
+  on the surface), each line taken out a pin of a store's text or a refusal's that gains
+  the scheme; and the examples `store-refusals.exs` (cases 27 to 31 new),
+  `0017-the-store-on-disk.exs` and `edit-the-store-by-hand.exs`. The build's mutation
+  table (`scheme-mut/table.md`, the full suite each), 39 of 40 red; p37, two reductions
+  a line both twins pay, green, as a probe of that kind is. Cost against `0b77bb1` in the
+  same run: the write equal, 1,479,236 against 1,479,238 at 1,024 types; the read
+  1.45 % dearer at 1,024, some 24 reductions a naming line. Load, 4 busy loops on 4
+  cores: `retain_store_test.exs` 30 of 30, the store's life walk 30 of 30.
+
+  **Decision 641 reviewed** (2026-11-28, of `7f92fdd`, by two reviewers, behaviour and
+  tests; mended on `rv34-scheme` after `f411044`, the merge of `backup/rv34`'s close,
+  the working files under `scratchpad/rv34/mend-*`). Neither found
+  wrong behaviour: 1,857 cases of versions 1 to 3 read byte for byte as `0b77bb1` reads
+  them, a store's every cut refused and told once, and a CRC-32 row added alone writes,
+  reads and warns as a row should. The findings, each mended with a test that fails
+  when its mend is reverted, or asked:
+  1. *A naming line read for a call and more a line* (behaviour 2, tests F3). The table
+     looked up at every line, a lowercasing and the row's word compared with the
+     writer's cost a naming line of version 4 some 24 reductions over `0b77bb1`'s and one
+     of version 3, the same bytes, some 19; and the build's cost test compared version 4
+     with its version-3 twin alone, so a cost both pay, the builder's p37 and the
+     review's C01 and C02, passed it. Mended: the reader takes the table once a store,
+     its rows by their words, the writer's row and version 3's, and finds a line's word
+     as a row spells it in the line's own clause, `is_map_key/2`, any other through
+     `any_case/3`; a naming line of version 3 now costs what it cost before 641 and one
+     of version 4 its fourth word's more. The build's test keeps its twin and its bound
+     restated, 452 to 308 over 48 lines, and gains a twin of as many bytes, each name
+     four longer, 289; and a test of version 3's naming lines against the same store's
+     `instance` lines, 3,638 over 48 lines, holds a cost both versions pay (decision
+     357's twin, `CONTRIBUTING.md`). And `written_by/1` takes the writer's row once, so
+     that a program type's digest makes the calls it made before 641 (c07, below).
+  2. *A store of `logex retain 1` holding a scheme's word* (tests F1, mutant R20
+     survived). Mended: version 1 among the versions of "a store an earlier logex
+     wrote", its scheme's word refused as a line of that version.
+  3. *The type's name on a naming line of version 4* (tests F2, R37b survived): the
+     build split the `program` clause and the old test, of version 2, held the plain one
+     alone. Mended: a test of version 4 beside it, a name that is no name, a line
+     doubled, a digest not its scheme's form and a line of too few words, the scheme's
+     word as written and in capitals.
+  4. *A naming line of neither form under a header this logex does not read* (tests F4,
+     R02 survived). Pinned as built, version 3's form, as before 641.
+  5. *A `digest` line of no shape told no `digest` form* (behaviour 1). `digest md5
+     8cfa…` with two spaces is no line of a store, whose list of forms named the naming
+     lines alone since decision 604. Mended: in a store of version 4 the list names
+     `digest <scheme> <digest>` too, pinned with four such lines.
+  6. *The schemes listed by commas alone* (behaviour 3, tests F6): a second row would
+     read "it reads `md5`, `crc32`". Mended: named as the header's refusal names the
+     versions, "`md5` and `crc32`", pinned in both compiled copies.
+  7. *Pages untrue* (behaviour 1, tests F5). Mended: the store reference's row for a
+     `digest` line that does not read narrowed to one that names no scheme or has not 3
+     words, a line of no shape given its own bullet, and the way out given for a scheme
+     logex does not read; `store-reading.md`'s digest "by its scheme"; the recovery
+     guide's row for `names the scheme` and a row for a line that names none; the
+     editing guide's table a row for a word typed wrong.
+  8. *A dangling cite and a stale phrase* (behaviour 4): "Decision 641 as built" is this
+     entry, and 602's "no decision 641" reads "no new decision".
+  9. *A good `digest` line behind one that does not read* (behaviour 5): decision 604's
+     rule since the second host lane's review keeps it from the first's place and tells
+     nothing, so the line the refusal gives, written in, leaves two. Left as built, a pin
+     of 604 that 641 does not change; question 44.
+  10. *A scheme's word a hand mistyped* (both reviews' question 1), `digest mb5 …`, told
+      as a scheme this logex does not read, with the way out. Left as built, the pages
+      telling a reader to write `md5` where a hand typed it; question 43.
+  11. *Nits*: ADR 0017 at 1,991 of 2,000 words, unchanged by the mend; R01 (an empty
+      store read with either form) and R12 (`nil` put for a type the start does not run,
+      `Map.get` reading it alike) equivalent; and the tests review's life-walk load run,
+      12 of 30, stopped by the session's limit, not a failure.
+
+  The review's tables: the behaviour review's probes under `review-scheme-a/_review/`,
+  run again on the mend (`mend-work/probes/`): its 1,857 cases of versions 1 to 3 read as
+  `0b77bb1` reads them, 949 of 949, and against `7f92fdd` 14 differ, each a line of no
+  shape told the `digest` form (finding 5); and each `digest` line a refusal gives,
+  written in, reads, 13 of 14, the fourteenth finding 9's;
+  the tests review's mutants (`rsb-work/mut/`), 12 red and 8 green, R20, R37b, R02, C01,
+  C02 and p37 the findings above and R01 and R12 equivalent. The mend's own table
+  (`mend-mut/table.md`, the full suite each): 27 patches, made
+  before `written_by/1` took its row once, 26 red, b05 to b43 the read path's rules, c01
+  to c06 its costs, f1, f2a, f2b and f4 the tests review's findings and g1a, g1b and g3
+  the behaviour review's; p01, two reductions every line pays alike, green, as p37 was,
+  Dialyzer clean; and on the final tree c07 (`mend-mut/final/`), `written_by/1` looking
+  the writer's row up at each digest again, green, every answer the same and some 4
+  reductions a program type more over some 2,300, below what a same-run bound holds,
+  Dialyzer clean. Cost against `0b77bb1` in the
+  same run, two rounds each (`mend-work/cost-same-run-2.out`,
+  `mend-work/figures-v3-3trees.out`): the write equal, 1,479,236 against 1,479,238 at
+  1,024 types; `written_by/1` 2,361,876 to 2,362,025 against 2,362,900 to 2,363,075, its
+  row taken once, where `7f92fdd` made 2,367,263 to 2,367,666; the read of the build's
+  store of values and naming lines at 1,024 types 1,671,724 to 1,671,768 against
+  `0b77bb1`'s 1,670,793 to 1,671,641, where `7f92fdd` read 1,696,055 to 1,696,811; a
+  store of naming lines alone, 2,048 types, of version 3 293,229 to 294,473 against
+  293,220 to 294,124, where `7f92fdd` read 332,483 to 333,395, and of version 4 307,002
+  to 308,138, its fourth word some 7 reductions a line, where `7f92fdd` read 352,421 to
+  352,801; version 3's naming lines over the same store's `instance` lines, growth over
+  48 lines, 3,638 in `0b77bb1` and here, 4,550 in `7f92fdd`; the example plant's read
+  4,080 against 4,079, its refusal of a value edited 499 bytes against 487. Load, under 4
+  busy loops: `retain_store_test.exs` 0 of 30 runs failed, and the store's life walk
+  0 of 30, in two sittings of 16 and 14 across a container's restart.
+
   The questions of the lanes, the merge and the reviews, whole, the recommended option
   first, each provisional where it is built (`PLAN.md`'s RV-34); "as built" says the
-  recommended option is the code's, "needs building" that it is not:
+  recommended option is the code's, "needs building" that it is not. The maintainer
+  answered 1 to 35 on 2026-11-27 (`scratchpad/docs/answers/rv34_answers.md`), each the
+  option recommended but 2, answered (c), the conversions from the source type listed:
+  they are to be recorded as decisions from 642 once RV-34 lands, and those that need
+  building, 2, 3, 5 (CLAUDE.md's sentence widened), 7, 13, 14 and 28, are the next
+  build item's. 36 to 44 are decision 641's and its review's, not yet asked:
   1. *The lists capped at ten* (the merge). A conveyor's instance writes 50 elements of
      `speeds` that another instance writes too. (a) Keep decisions 239's and 243's ten and
      a count: the programmer sees ten elements "and 40 more"; (b) tell them a hundred and
@@ -26670,7 +26808,8 @@ here: RV-34; then RV-23, RV-25 alone, and DOC-2 last.
       internal function of the runtime. As built.
   23. *The store's version for the digest.* (a) `logex retain 4`, a line `digest <md5>`
       before the end line, counted by it; (b) the digest in the end line; (c) the digest
-      in version 3. An older logex refuses version 4 for its version first. As built.
+      in version 3. An older logex refuses version 4 for its version first. As built,
+      and since decision 641 the line is `digest md5 <digest>`.
   24. *The lines the digest covers.* (a) Every line after the configuration's but the
       naming lines, the digest's and the end line; (b) every line but the header and the
       end line. As built.
@@ -26717,6 +26856,64 @@ here: RV-34; then RV-23, RV-25 alone, and DOC-2 last.
   35. *Where a block's warnings stand*, a fan block's in a program given `types:`. (a)
       After the program's own, in its table's order; (b) at their lines among them. As
       built.
+
+  Decision 641's readings, where the decision is silent, and its review's two. A scheme
+  is the method that makes a digest, the checksum of a text; this logex knows one, `md5`.
+  For each: IEC 61131-3 has no store a person edits and no digest of one, and Logix keeps
+  user memory in the controller; the practice shown for 641 names an algorithm before
+  its digits, `sha256:…`, from a known set, and refuses one it does not know by its name.
+  36. *One table of schemes* (the build). A box counter's maintenance person reads the
+      store reference's table and sees each scheme this logex reads. (a) One table, a row
+      a scheme, its word, its function and its digits, which the writer, the reader, each
+      message that gives a digest's form and the page read, another scheme a row and a
+      decision; (b) each reader and message naming MD5 itself, a new scheme an edit in
+      many places. A host sees no change until a second row lands. As built.
+  37. *A scheme's word in any case* (the build). A box counter's store edited by hand to
+      `digest MD5 8cfa…`. (a) Read, the next write lowercase, as decision 532 reads the
+      store's other words; (b) refused unless lowercase. As built.
+  38. *A line of version 4 with a digest and no scheme* (the build): `digest 8cfa…`,
+      `resource 013c…` or `program tally 9f2a…`, a line an old script writes. (a) Refused
+      at its line, told the form with the scheme and an example, the `digest` line with
+      nothing else wrong told also the line to write and the way out, as decision 604
+      tells a digest mistyped; (b) read as `md5`, which 641 (c) rules out. As built.
+  39. *A scheme this logex does not read* (the build). A fan plant rolled back from a
+      later logex that wrote `digest sha256 …`. (a) Refused at its line, naming the scheme
+      and those it reads, with the cold-start way out, no digest offered; (b) this
+      logex's own `md5` digest offered, which invites a hand to write over a later
+      logex's store. As built.
+  40. *A scheme's word in a store of version 3 or 2* (the build). A lamp panel's store of
+      version 3 given `resource md5 …` by hand. (a) Refused as a line of that version, its
+      message as before 641, "it is `resource <digest>`"; (b) read. As built.
+  41. *Each line names its own scheme* (the build). A conveyor's store, written by a
+      later logex whose first row is another scheme, holds `resource crc32 …` beside
+      `digest md5 …`. (a) Read, the warning of another program digesting the start's
+      program by each naming line's scheme, so that only what differs warns; (b) one
+      scheme required across the store. As built.
+  42. *A header this logex does not read* (the build), `logex retain 5` or one a hand
+      mistyped. (a) Naming lines of either form read, so that the operator is told the
+      header, the `digest` line and the end line, and not also that the naming lines are
+      missing; (b) read as version 3's. As built.
+  43. *A scheme's word a hand mistyped* (both reviews). A box counter's operator mends a
+      value and the digest line, and types `digest mb5 8cfa…`, or swaps the words,
+      `digest 8cfa… md5`. (a) Where logex can tell the line is its own, the digest the
+      value lines' by a scheme it reads or the words swapped, told as a line not in its
+      form, with the line to write and no cold-start sentence, any other word as (c);
+      (b) the message tells both ways, "if the word was mistyped, write `md5`; if a later
+      logex wrote the store, start it cold"; (c) as built: told "names the scheme `mb5`,
+      which this logex does not read: it reads `md5`" and the cold-start way out, the
+      recovery and editing guides telling a maintenance person to write `md5` where a
+      hand typed it. Under (c) an operator who follows the message and not the guide
+      starts cold, and the count is 0 until the copy is put back; decision 545 gives a
+      fault a hand can mend no way out. The behaviour reviewer recommends (a), the tests
+      reviewer (c). Needs building.
+  44. *A good `digest` line behind one that does not read* (the behaviour review, F5,
+      decision 604). A fan plant's store holds `digest 8cfa…`, naming no scheme, and after
+      it `digest md5 8cfa…`. (a) The second told at once as naming what the first's line
+      names, the first told alone, so that the operator removes one line and mends the
+      other in one repair; (b) as built: the first alone told, with the line to write and
+      the way out, the second kept from its place and not told, so that the line given,
+      written in, leaves two `digest` lines and a second refusal. Under (a) a pin of
+      decision 604, of its second host lane's review, changes. Needs building.
 
 ### Milestones 6 to 13 — proposed 2026-10-27
 

@@ -158,11 +158,11 @@ defmodule Logex.Retain do
   # many lowercase hexadecimal digits. In a store of `logex retain 4` every digest stands
   # after its scheme's word, `digest md5 <digest>`, `resource md5 <digest>` and `program
   # <type> md5 <digest>`, each line naming its own, so that the scheme can change one day
-  # and a store written before the change still be read: the writer writes the first
-  # row's (written/0), the reader reads any row's (scheme/1) and refuses a line naming a
-  # scheme that is no row, naming it and the rows (unread_scheme/2), and each message that
-  # gives a digest's form reads it here. Another scheme is a row here and a decision of
-  # `docs/organisation.md` §7, and nothing else of the reader or the writer names one:
+  # and a store written before the change still be read: the writer writes the first row's
+  # (written/0), the reader reads any row's (line/2, any_case/3) and refuses a line naming
+  # a scheme that is no row, naming it and the rows (unread_scheme/2), and each message
+  # that gives a digest's form reads it here. Another scheme is a row here and a decision
+  # of `docs/organisation.md` §7, and nothing else of the reader or the writer names one:
   # `retain_store_test.exs` compiles this module with a row added and reads a store of
   # that row's. MD5 by `:erlang.md5/1`, which needs no `crypto` application, finds a hand
   # edit that was not mended; it guards nothing against a person who mends it, and no
@@ -263,11 +263,18 @@ defmodule Logex.Retain do
   # configuration's printing checked each part and then the whole; and the runner makes
   # it at a fresh start and, for an edit's candidate, at accept in the caller, never in
   # its own process at a step (`Logex.Runner`'s state).
+  # Since decision 641's review the writer's row is taken once, so that a program type's
+  # digest makes the calls it made before 641, where the table was looked up at each.
   def written_by(%Logex.Configuration{programs: programs} = configuration),
+    do: written_by(written(), programs, configuration)
+
+  defp written_by(row, programs, configuration),
     do: %{
-      resource: digest(resource_text(configuration)),
+      resource: digest(row, resource_text(configuration)),
       programs:
-        Map.new(programs, fn {name, program} -> {name, digest(texts(program, :canonical))} end)
+        Map.new(programs, fn {name, program} ->
+          {name, digest(row, texts(program, :canonical))}
+        end)
     }
 
   # Decisions 530 (RV-26) and 534 (RV-27): the program a store of version 2 or 1 names, as
@@ -455,12 +462,8 @@ defmodule Logex.Retain do
 
   defp written, do: hd(schemes())
 
-  # A word as the writer writes it is found as it stands, and only another looked for in
-  # lowercase, so that a store the runner wrote pays no lowercasing a line.
-  defp scheme(word), do: any_case(List.keyfind(schemes(), word, 0), word)
-
-  defp any_case(nil, word), do: List.keyfind(schemes(), String.downcase(word), 0)
-  defp any_case(row, _word), do: row
+  # The row a line's mark names, a row's own word, lowercase (by_entered/5).
+  defp scheme(word), do: List.keyfind(schemes(), word, 0)
 
   defp word({word, _function, _digits}), do: word
 
@@ -636,7 +639,13 @@ defmodule Logex.Retain do
       sealed: match?([{@header, 1} | _rest], lines),
       digest: nil,
       naming: naming_forms(lines),
-      schemed: %{}
+      schemed: %{},
+      # Decision 641's review: the table of schemes read once a store, its rows by their
+      # words, the writer's row and version 3's, so that a naming line or a digest line
+      # makes the calls it made before 641, its scheme found in the line's own clause.
+      rows: Map.new(schemes(), &{word(&1), &1}),
+      writer: written(),
+      plain: List.keyfind(schemes(), @unschemed, 0)
     }
 
     values = Enum.drop(body, 2)
@@ -1200,26 +1209,41 @@ defmodule Logex.Retain do
   # `resource` line a hand edit took away is refused, where it was read and warned that the
   # configuration's lines differed, which nothing said.
   # Decision 641 (RV-34): in a store of `logex retain 4` each digest stands after its
-  # scheme's word, a row of schemes/0 read in any case (schemed/2); in one of version 3 or
-  # 2 it stands alone, MD5's, as it was written (unschemed/1). A line of the other
+  # scheme's word, a row of schemes/0 read in any case (any_case/3); in one of version 3 or
+  # 2 it stands alone, MD5's, as it was written (no_digest/3). A line of the other
   # version's form is told as one that is no line of its store's (no_line/3), in a store
   # of version 4 with the form that names the scheme and what the writer writes; under a
   # header this logex does not read, either form is read (naming_forms/1).
-  defp line(["resource", scheme, digest], at, %{naming: naming} = acc) when naming != :plain,
-    do: by_entered(schemed(scheme, digest), :resource, at, acc)
+  # Since decision 641's review a scheme's word as a row spells it, as the writer writes
+  # it, is found in the clause's head, a map's key, and only another looked for again in
+  # lowercase (any_case/3), so that a store the runner wrote pays for its scheme no call
+  # a line, where a look-up of the table, a lowercasing and the row's word compared with
+  # the writer's cost a naming line some 24 reductions, one of version 3 some 19.
+  defp line(["resource", word, digest], at, %{naming: naming, rows: rows} = acc)
+       when naming != :plain and is_map_key(rows, word),
+       do: by_entered(digested(:erlang.map_get(word, rows), digest), :schemed, :resource, at, acc)
 
-  defp line(["resource", digest], at, %{naming: naming} = acc) when naming != :schemed,
-    do: by_entered(unschemed(digest), :resource, at, acc)
+  defp line(["resource", word, digest], at, %{naming: naming, rows: rows} = acc)
+       when naming != :plain,
+       do: by_entered(any_case(word, digest, rows), :schemed, :resource, at, acc)
+
+  defp line(["resource", digest], at, %{naming: naming, plain: plain} = acc)
+       when naming != :schemed,
+       do: by_entered(digested(plain, digest), :plain, :resource, at, acc)
 
   # Decision 604 (RV-34): the digest of a store of `logex retain 4`'s value lines, read
   # wherever it stands, once, as the naming lines are; one that does not read told as
   # itself, and the store not told also that it holds none; one in a store of another
   # version told so, which holds none.
-  defp line(["digest", scheme, digest], at, %{sealed: true} = acc),
-    do: sealed_entered(schemed(scheme, digest), at, acc)
+  defp line(["digest", word, digest], at, %{sealed: true, rows: rows} = acc)
+       when is_map_key(rows, word),
+       do: sealed_entered(digested(:erlang.map_get(word, rows), digest), at, acc)
 
-  defp line(["digest" | _words], {text, n}, %{sealed: true} = acc),
-    do: unread_digest(acc, n, no_line(text, "digest", :schemed), written())
+  defp line(["digest", word, digest], at, %{sealed: true, rows: rows} = acc),
+    do: sealed_entered(any_case(word, digest, rows), at, acc)
+
+  defp line(["digest" | _words], {text, n}, %{sealed: true, writer: writer} = acc),
+    do: unread_digest(acc, n, no_line(text, "digest", :schemed), writer)
 
   defp line(["digest" | _words], {text, n}, acc),
     do:
@@ -1230,21 +1254,34 @@ defmodule Logex.Retain do
           "holds, and this store's first line is not"
       )
 
-  defp line(["program", name, scheme, digest], {_text, n} = at, %{naming: naming} = acc)
-       when naming != :plain,
+  defp line(["program", name, word, digest], {_text, n} = at, %{naming: naming, rows: rows} = acc)
+       when naming != :plain and is_map_key(rows, word),
        do:
          by_entered(
-           schemed(scheme, digest),
+           digested(:erlang.map_get(word, rows), digest),
+           :schemed,
            {:program, name},
            at,
            named_problem(acc, name, n, "program type")
          )
 
-  defp line(["program", name, digest], {_text, n} = at, %{naming: naming} = acc)
+  defp line(["program", name, word, digest], {_text, n} = at, %{naming: naming, rows: rows} = acc)
+       when naming != :plain,
+       do:
+         by_entered(
+           any_case(word, digest, rows),
+           :schemed,
+           {:program, name},
+           at,
+           named_problem(acc, name, n, "program type")
+         )
+
+  defp line(["program", name, digest], {_text, n} = at, %{naming: naming, plain: plain} = acc)
        when naming != :schemed,
        do:
          by_entered(
-           unschemed(digest),
+           digested(plain, digest),
+           :plain,
            {:program, name},
            at,
            named_problem(acc, name, n, "program type")
@@ -1297,8 +1334,16 @@ defmodule Logex.Retain do
         "#{quoted(text)} is no line of a store: a line is `global <name> <type> <value>`, " <>
           "`trigger <name> <sample>`, `#{form(acc.naming, "resource")}`, " <>
           "`#{form(acc.naming, "program")}`, " <>
+          sealing_form(acc.naming) <>
           "`instance <name> <program type>`, `<path> <kind>` or `<path> <type> <value>`"
       )
+
+  # Decision 641's review: in a store of `logex retain 4` a line of no shape is told the
+  # digest line's form too, which it may be, its words not one space apart, where since
+  # decision 604 the list named the naming lines alone; a store of another version holds
+  # no digest line.
+  defp sealing_form(:schemed), do: "`#{form(:schemed, "digest")}`, "
+  defp sealing_form(_plain), do: ""
 
   # A `resource`, a `program` or a `digest` line that is not its form, the form its store's
   # version gives (form/2): and since decision 641 (RV-34), in a store of `logex retain 4`,
@@ -1326,7 +1371,13 @@ defmodule Logex.Retain do
   defp unread_scheme(text, word),
     do:
       "#{quoted(text)} names the scheme #{quoted(word)}, which this logex does not read: " <>
-        "it reads #{Enum.map_join(schemes(), ", ", &"`#{word(&1)}`")}"
+        "it reads #{listed(Enum.map(schemes(), &"`#{word(&1)}`"))}"
+
+  # Decision 641's review: the schemes named as the header's refusal names the versions,
+  # each but the last after a comma and the last after `and`, where a second row would
+  # have been joined by commas alone.
+  defp listed([one]), do: one
+  defp listed(words), do: Enum.join(Enum.drop(words, -1), ", ") <> " and " <> List.last(words)
 
   defp problem(acc, n, message), do: %{acc | problems: [{n, message} | acc.problems]}
 
@@ -1540,46 +1591,37 @@ defmodule Logex.Retain do
   end
 
   # Decision 517 (c), RV-21: a digest, as encode/3 writes one, and since decision 641
-  # (RV-34) by its scheme's row, so many lowercase hexadecimal digits, `{row, digest}`.
+  # (RV-34) by its scheme's row, so many lowercase hexadecimal digits, `{:ok, row,
+  # digest}`; one that is not its row's form `{:error, row, digest}`, told the form its row
+  # gives (no_digest/3), with the row, by which a digest line mistyped is told the digest
+  # its lines give (unsealed/3).
   defp digested({_word, _function, digits} = row, digest) when byte_size(digest) == digits,
     do: hex(Base.decode16(digest, case: :lower), row, digest)
 
-  defp digested(_row, _digest), do: :error
+  defp digested(row, digest), do: {:error, row, digest}
 
-  defp hex({:ok, _bytes}, row, digest), do: {:ok, {row, digest}}
-  defp hex(:error, _row, _digest), do: :error
+  defp hex({:ok, _bytes}, row, digest), do: {:ok, row, digest}
+  defp hex(:error, row, digest), do: {:error, row, digest}
 
-  # Decision 641 (RV-34): a digest after its scheme's word, the word read in any case; one
-  # whose scheme is no row, `{:unknown, word}`; and one that is not its scheme's form told
-  # the form its row gives, with the row, by which a digest line mistyped is told the
-  # digest its lines give (unsealed/3).
-  defp schemed(word, digest), do: schemed_by(scheme(word), word, digest)
+  # Decision 641 (RV-34): a scheme's word in any case, where it is not a row's word as the
+  # row spells it (line/2's clauses); one that names no row, `{:unknown, word}`.
+  defp any_case(word, digest, rows),
+    do: any_row(Map.fetch(rows, String.downcase(word)), word, digest)
 
-  defp schemed_by(nil, word, _digest), do: {:unknown, word}
-  defp schemed_by(row, _word, digest), do: named_digest(digested(row, digest), row, digest)
+  defp any_row({:ok, row}, _word, digest), do: digested(row, digest)
+  defp any_row(:error, word, _digest), do: {:unknown, word}
 
-  defp named_digest(:error, {word, _function, digits} = row, digest),
-    do:
-      {:error,
-       "#{quoted(digest)} is no `#{word}` digest: one is #{digits} lowercase hexadecimal " <>
-         "digits", row}
+  # A digest not its row's form: in a store of `logex retain 4` named by its scheme
+  # (decision 641), and in one of version 3 or 2, whose digests name none, MD5's, told as it
+  # was.
+  defp no_digest(:schemed, {word, _function, digits}, digest),
+    do: "#{quoted(digest)} is no `#{word}` digest: one is #{digits} lowercase hexadecimal digits"
 
-  defp named_digest(read, _row, _digest), do: read
+  defp no_digest(:plain, {_word, _function, digits}, digest),
+    do: "#{quoted(digest)} is no digest: a store's is #{digits} lowercase hexadecimal digits"
 
-  # A digest of a store of version 3 or 2, which names no scheme: MD5's, told as it was.
-  defp unschemed(digest), do: plain_digest(List.keyfind(schemes(), @unschemed, 0), digest)
-
-  defp plain_digest(row, digest), do: plain_read(digested(row, digest), row, digest)
-
-  defp plain_read(:error, {_word, _function, digits} = row, digest),
-    do:
-      {:error,
-       "#{quoted(digest)} is no digest: a store's is #{digits} lowercase hexadecimal digits", row}
-
-  defp plain_read(read, _row, _digest), do: read
-
-  defp sealed_entered({:error, message, row}, {_text, n}, acc),
-    do: unread_digest(acc, n, message, row)
+  defp sealed_entered({:error, row, digest}, {_text, n}, acc),
+    do: unread_digest(acc, n, no_digest(:schemed, row, digest), row)
 
   # Decision 641 (RV-34): a digest line whose scheme this logex does not read, told so at
   # once, with the way out and no digest offered, since its lines cannot be judged by a
@@ -1588,11 +1630,11 @@ defmodule Logex.Retain do
   defp sealed_entered({:unknown, word}, {text, n}, acc),
     do: problem(acc, n, way_out(unread_scheme(text, word)))
 
-  defp sealed_entered({:ok, _read}, at, %{digest: {:unread, _n, _message, _row}} = acc),
+  defp sealed_entered({:ok, _row, _digest}, at, %{digest: {:unread, _n, _message, _first}} = acc),
     do: once(acc, :digest, at, & &1)
 
-  defp sealed_entered({:ok, read}, at, acc),
-    do: once(acc, :digest, at, &%{&1 | digest: {:read, read, at}})
+  defp sealed_entered({:ok, row, digest}, at, acc),
+    do: once(acc, :digest, at, &%{&1 | digest: {:read, {row, digest}, at}})
 
   # Decision 604 (RV-34), since RV-34's second host lane's review: the first digest
   # line that does not read, kept to be told once the store's other lines are judged
@@ -1604,29 +1646,29 @@ defmodule Logex.Retain do
 
   defp unread_digest(acc, n, message, _row), do: problem(acc, n, message)
 
-  defp by_entered({:error, message, _row}, key, {_text, n}, acc),
-    do: problem(unread_by(acc, by_kind(key)), n, message)
+  defp by_entered({:error, row, digest}, form, key, {_text, n}, acc),
+    do: problem(unread_by(acc, by_kind(key)), n, no_digest(form, row, digest))
 
   # Decision 641 (RV-34): a naming line whose scheme this logex does not read, told so
   # and the way out, as the naming refusals tell it (decision 540), and the store not told
   # also that it names no resource or no program type, which the line may name.
-  defp by_entered({:unknown, word}, key, {text, n}, acc),
+  defp by_entered({:unknown, word}, _form, key, {text, n}, acc),
     do: problem(unread_by(acc, by_kind(key)), n, way_out(unread_scheme(text, word)))
 
-  defp by_entered({:ok, {row, digest}}, key, at, acc),
-    do: once(acc, key, at, &noted(word(row), word(written()), key, digest, &1))
+  # Decision 641 (RV-34): a line of the writer's scheme, every line of a store the runner
+  # wrote, entered as before 641; one of another row's marked by that row's word, for
+  # compared/3.
+  defp by_entered({:ok, row, digest}, _form, key, at, %{writer: row} = acc),
+    do: once(acc, key, at, &%{&1 | by: put_by(key, digest, by_of(&1.by))})
 
-  # Decision 641 (RV-34): a line of a scheme that is not the writer's, marked by its word;
-  # one of the writer's, every line of a store the runner wrote, entered as it was.
-  defp noted(written, written, key, digest, acc),
-    do: %{acc | by: put_by(key, digest, by_of(acc.by))}
-
-  defp noted(word, _written, key, digest, acc),
-    do: %{
-      acc
-      | by: put_by(key, digest, by_of(acc.by)),
-        schemed: Map.put(acc.schemed, key, word)
-    }
+  defp by_entered({:ok, {word, _function, _digits}, digest}, _form, key, at, acc),
+    do:
+      once(
+        acc,
+        key,
+        at,
+        &%{&1 | by: put_by(key, digest, by_of(&1.by)), schemed: Map.put(&1.schemed, key, word)}
+      )
 
   # RV-27's review: a `resource` or `program` line that does not read, its digest none or
   # its words not the line's, told as itself, and the store not told also that it names
