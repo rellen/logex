@@ -348,7 +348,7 @@ defmodule Logex.Runner do
     refused at its header, where an end line added to a store cut short or a value line
     removed with the count lowered read the lost values at their initial values
     unreported; a store of version 3, 2 or 1, which holds none, read as before
-    (provisional, `PLAN.md`'s RV-34); since decision 641 (RV-34) every digest of a store
+    (decisions 664 to 668 and 670); since decision 641 (RV-34) every digest of a store
     of version 4 names its scheme before it, so that the scheme can change one day and a
     store written before the change still be read: the schemes are one table, MD5 by
     `:erlang.md5/1` its one row, a scheme's word read in any case, each line naming its
@@ -494,10 +494,11 @@ defmodule Logex.Runner do
     a plant of the size below that matched in 9.9 s and ten times it in 171 s; a host
     whose store needs more gives `write_limit:` more, and a cold start's judge of the
     store (decision 417), the same match, past the limit takes the store as one to copy
-    before it writes over it (provisional, `PLAN.md`'s RV-34); and since decision 360 the store, as the start read it, copied before its
-    first write over it, in the runner's own process once its files are claimed and before
-    any device is opened, so that a mistaken deploy's drops can be taken back from the
-    copy once the next write has made the store the new configuration's: since decision
+    before it writes over it (decisions 660 to 663); and since decision 360 the store, as
+    the start read it, copied before its first write over it, in the runner's own process
+    once its files are claimed and before any device is opened, so that a mistaken deploy's
+    drops can be taken back from the copy once the next write has made the store the new
+    configuration's: since decision
     418 each copy is a name of its own, `<store>.dropped.<n>`, n one past the highest
     number standing beside the store, every file or directory named so counting, 1 where
     none does, and none is replaced, a copy staying until the host deletes it; an
@@ -691,7 +692,7 @@ defmodule Logex.Runner do
   always there; since decision 600 (RV-34) a second cut write's set leaves the first's
   named, `forces_unknown` a list of every set a cut write held, newest first and each
   once, `[]` where no such write stands, the file holding one of them or the runner's
-  `forces`, where it was the newest set alone, or nil (provisional, `PLAN.md`'s RV-34).
+  `forces`, where it was the newest set alone, or nil (decision 600).
   Every start reads it, `start_link/1` in
   the caller, after the configuration and the bindings, and `restart/2` before it
   releases anything,
@@ -727,7 +728,7 @@ defmodule Logex.Runner do
   `<path>: line <n>: ...`, since decision 600 (RV-34) each problem of a line its own line,
   a point forced on an earlier line told so and then its value that does not fit or its
   name that names no input point, where the line forced already was told alone
-  (provisional, `PLAN.md`'s RV-34), the runner not started, or at a restart left tripped: the file
+  (decisions 658 and 659), the runner not started, or at a restart left tripped: the file
   is read exactly as the runner writes it, a last line with no line end read, and since
   decision 410 a line ended by LF, CRLF or a lone CR read alike, the runner writing LF, so
   that `hz 1.5` saved with CRLF line ends forces 1.5, where its carriage return was no
@@ -2849,8 +2850,7 @@ defmodule Logex.Runner do
   # system made before its own answered, the cut one's among them, and clears it.
   # Decision 600 (RV-34): every cut write's set is one the file may hold, so each is named,
   # `forces_unknown` the list of them, newest first and each once, where a second cut
-  # write's set took the place of the first's, which the disk could still land
-  # (provisional, `PLAN.md`'s RV-34).
+  # write's set took the place of the first's, which the disk could still land.
   defp taken({:error, :timeout}, forces, _names, state),
     do:
       {{:error, {:forces, :timeout}},
@@ -3041,7 +3041,7 @@ defmodule Logex.Runner do
   # could be told it forces again: since RV-34's second host lane's review a second
   # `nope 1` is told that `nope` is no input point and not that it is forced on line 1
   # already, which forced nothing, where both were told since decision 600, and that
-  # alone before it (provisional, `PLAN.md`'s RV-34).
+  # alone before it (decision 659).
   defp read_point({:error, message}, _point, line, {forces, lines, problems}),
     do: {forces, lines, [{line, message} | problems]}
 
@@ -3064,8 +3064,7 @@ defmodule Logex.Runner do
   # first and then what its value or its name has against it, `zone_t[4] 1.0e39` after
   # `zone_t 1 2 3` told that `zone_t[4]` is forced on line 1 already and that 1.0e39 does
   # not fit, where the line forced already was told alone; a line that names several
-  # points forced earlier names the first of them, as before (provisional, `PLAN.md`'s
-  # RV-34).
+  # points forced earlier names the first of them, as before (decision 658).
   defp once({name, first}, _names, line, {forces, lines, problems}, problem),
     do:
       {forces, lines,
@@ -5898,8 +5897,7 @@ defmodule Logex.Runner do
 
   # Decision 603 (RV-34): the judge is the warm match, made within the write limit as the
   # warm start's is (matched!/5); one past it is taken as refused, the store copied before
-  # it is written over, a copy being harmless where it would have read (provisional,
-  # `PLAN.md`'s RV-34).
+  # it is written over, a copy being harmless where it would have read (decision 661).
   defp cold_read({:ok, text}, {given, _at}, configuration, ms),
     do: cold_judged(Writer.read(fn -> refused?(text, given, configuration) end, ms), text)
 
@@ -5953,7 +5951,7 @@ defmodule Logex.Runner do
   # 65,536 some 28 s, no device open meanwhile: one past it starts nothing, `{:error,
   # {:retain, :timeout}}`, as a store too big to write within the limit at a cold start
   # is, the store as it was (cold_copy/1); its refusals are raised here, in the caller, as
-  # before (provisional, the match given its own limit, `PLAN.md`'s RV-34).
+  # before (decision 660, the match given its own limit).
   defp store_text!({:ok, text}, {given, _at} = path, configuration, runtime, {_clock, ms}),
     do:
       matched!(

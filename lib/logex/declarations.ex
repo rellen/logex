@@ -519,7 +519,7 @@ defmodule Logex.Declarations do
   # with a comma, and `between` the others, `", "`, or `" and "` where the line joins
   # every name so. A list past the hundred ends `and 9900 more, not listed`, `and 1 more,
   # not listed` for one, the count line's words (decision 627) without the noun, which the
-  # line names before its list (provisional: PLAN.md's RV-34, the count's words).
+  # line names before its list (decision 649).
   @doc false
   def named(names, quote, last \\ " and ", between \\ ", ") do
     {shown, rest} = Enum.split(names, @offered)

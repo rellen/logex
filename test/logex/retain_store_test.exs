@@ -1513,8 +1513,7 @@ defmodule Logex.RetainStoreTest do
   # lost instance at its initial values, `dropped: []`. A store with no digest line is
   # refused at its header; a digest line that does not read is told as itself; the digest
   # is told only once every other line reads, the last word on a store; and a store of
-  # version 3, 2 or 1, which holds none, is read as before (provisional, its version
-  # `logex retain 4`, `PLAN.md`'s RV-34).
+  # version 3, 2 or 1, which holds none, is read as before (decisions 664 to 668 and 670).
   describe "a hand edit the digest catches (decision 604)" do
     defp written_store do
       config = configured()

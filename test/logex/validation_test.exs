@@ -1240,7 +1240,7 @@ defmodule Logex.ValidationTest do
                {10, "`belt` is already written by the `cal` on line 9: #{@later}"}
              ]
 
-      # Provisional (PLAN's RV-34): the `cal` judged as its coil.
+      # Decision 645: the `cal` judged as its coil.
       assert shared_warnings("cal s1 a belt\nxic a move 0 belt") == [
                {10, "`belt` is already written by the `cal` on line 9: #{@later}"}
              ]
@@ -1271,7 +1271,7 @@ defmodule Logex.ValidationTest do
       end
     end
 
-    test "two cals on a tag of any type, a cal and a move on a bool alone (provisional)" do
+    test "two cals on a tag of any type, a cal and a move on a bool alone (decisions 645, 673)" do
       {:ok, gauge} =
         Logex.compile("function_block gauge\nvar_input s dint\nvar_output q dint\nmove s q",
           name: "gauge"

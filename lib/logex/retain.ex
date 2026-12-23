@@ -70,7 +70,7 @@ defmodule Logex.Retain do
   # way out, its version `logex retain 4`, a store of
   # version 3, 2 or 1, which holds none, read as before and one of 4 with none refused,
   # told that its end may have been lost and the way out alone (seal/2, unsealed/3;
-  # provisional, `PLAN.md`'s RV-34).
+  # decisions 664 to 668 and 671).
   #
   # The end line (decision 355): a store's last line is `end <count> lines`, its count of
   # lines, the header and the end line among them, as `wc -l` counts a file whose last
@@ -216,7 +216,7 @@ defmodule Logex.Retain do
   # in 32 lowercase hexadecimal digits, after the word of its scheme (decision 641), the
   # writer's, the first row of schemes/0, so that a hand edit that does not mend it is told
   # at the next fresh start; a store that names none, encode/2's, holds none, as before
-  # (provisional, its version `logex retain 4`, `PLAN.md`'s RV-34).
+  # (decisions 664, 665 and 671).
   defp seal([], _values), do: []
   defp seal(_by, values), do: ["digest #{word(written())} #{digest(values)}\n"]
 
@@ -752,7 +752,7 @@ defmodule Logex.Retain do
   # last line with it, and the way out alone, since that review offering no digest,
   # where it offered the digest its lines give and so turned a store cut short, an end line
   # written after the cut, into one read with the values the cut took at their initial
-  # values, nothing reported (provisional, `PLAN.md`'s RV-34). A store of version 3, 2 or 1
+  # values, nothing reported (decisions 666 to 668 and 670). A store of version 3, 2 or 1
   # holds none and is read as before.
   defp unsealed(%{sealed: true, digest: nil, problems: []} = acc, [], values),
     do:
@@ -948,8 +948,7 @@ defmodule Logex.Retain do
   defp program_differs(_stored, _digest, name), do: ["`#{name}`'s text differs"]
 
   # The programs that differ told ten and a count by `Logex.Array.capped/2`, left as they
-  # are beside decision 629's hundred names (provisional: PLAN.md's RV-34, the lists
-  # bounded at ten).
+  # are beside decision 629's hundred names (decision 642).
   defp told([], _path), do: nil
 
   defp told(differences, path),

@@ -239,8 +239,7 @@ defmodule Logex.Parser do
   # `legs/3` each take apart what a descent below gives, `{:ok, elements, rest}` or the
   # error to pass up as it came, and go on by the token that follows, where clauses would
   # need a function of their own for each answer, each called once and named by no rule
-  # of the grammar. Kept as built since M0 (provisional: PLAN.md's RV-34, the parser's
-  # three `case`s).
+  # of the grammar. Kept as built since M0 (decision 656).
   defp rungs(tokens, acc) do
     case branch(tokens, []) do
       {:ok, elems, rest} -> line_end(rest, elems, acc)

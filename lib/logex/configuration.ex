@@ -1421,8 +1421,8 @@ defmodule Logex.Configuration do
   and compiles. Since decision 638 (RV-34) the configuration's `warnings` hold, after its
   own, every program type's, as `compile/3`'s and `new!/1`'s do: each with its `file`, the
   program type's `.ld` or the block's it was found in, and its message naming its program
-  type, so a block two program types hold is told for each (provisional, RV-34); each
-  program keeps its own too.
+  type, so a block two program types hold is told for each (decision 674); each program
+  keeps its own too.
   A name on a `program` line that gives no program type is cited once, at the line of
   its first instance, and no instance of it is reported again:
 
@@ -4409,7 +4409,7 @@ defmodule Logex.Configuration do
 
   # Decision 239's ten elements and a count, `and 2 more`, left as it is beside decisions 629
   # and 636's hundred names and `and N more, not listed`, which name lists that were whole
-  # and not these (provisional: PLAN.md's RV-34, the lists bounded at ten).
+  # and not these (decision 642).
   defp and_listed(names) when length(names) > 10,
     do:
       Enum.map_join(Enum.take(names, 10), ", ", &"#{quoted(&1)}") <>
@@ -4769,7 +4769,7 @@ defmodule Logex.Configuration do
     ]
 
   # Decision 243's ten elements and a count, left as it is beside decisions 629 and 636
-  # (provisional: PLAN.md's RV-34, the lists bounded at ten).
+  # (decision 642).
   defp elements_listed(names) when length(names) > 10,
     do:
       Enum.map_join(Enum.take(names, 10), ", ", &"#{quoted(&1)}") <>

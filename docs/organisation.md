@@ -3044,7 +3044,7 @@ a second cut write leaves the first's set named; a refusal of the forces file te
 problem of a line; and a device's process that ended before the runner heard of it keeps
 its reason in the trip, `{:down, reason}`. Decision 603: a warm fresh start's match of
 its store, and a cold start's judge of it, run within the write limit, the read and the
-match each limited by it (provisional, `PLAN.md`'s RV-34).)*
+match each limited by it (decisions 660 to 663).)*
 
 **What fails, and what happens.**
 
@@ -4810,7 +4810,8 @@ retain r bool` is refused by a clause of its own, and `retain` is not reserved.
   store cut short and given an end line by hand is never read with the values the cut
   took at their initial values; versions 3, 2 and 1 read as before, and `encode/2`, of a
   store that names no program, still writes version 2. The versioning, the lines covered
-  and the digest told are the builder's proposal, provisional, `PLAN.md`'s RV-34.
+  and the digest told were the builder's proposal, taken by decisions 664 to 668, 670 and
+  671.
   Decision 603 the same day: a warm fresh start's match of the store, and a cold start's
   judge of it, run within the store's write limit, the store's read and its match each
   limited by it, so that a start waits up to twice it, a warm one past it refused
@@ -16534,6 +16535,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      program's does. Not taken: questions 15 and 32 alone; left. RV-34 builds it.
      *(Landed with RV-34, 2026-11-27, `fa77ada`: each warning given rightly; a block's
      warnings carried with its type once a type (provisional, `PLAN.md`'s RV-34).)*
+     *(Since the answers to RV-34's questions, 2026-11-27: decision 674 takes a block's
+     warnings told once a program type, and decision 676 where they stand in a program.)*
 
 599. **Three refusals that could help more (DOC-1's close),** DOC-1's close's questions 14,
      16 and 28: `xic a otee x` is told "unknown instruction `otee`" with no did-you-mean,
@@ -16548,6 +16551,11 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      *(Landed with RV-34, 2026-11-27, `fa77ada`: the did-you-mean by decision 520's bounded
      search, the missing file named, a configuration's connection errors told beside its
      program type's compile.)*
+     *(Since the answers to RV-34's questions, 2026-11-27: decision 643 has the
+     did-you-mean for a conversion logex lacks list the conversions from the source type,
+     and decision 644 offers a mnemonic of three letters the one one edit away, both of
+     which RV-35 builds; decision 675 takes the far end of an instance whose program type
+     does not compile checked by its name alone.)*
 
 600. **Forcing and an adapter's reason (DOC-1's close),** DOC-1's close's questions 19, 20
      and 21: after two cut force writes `forces_unknown` names the last write's set alone,
@@ -16566,6 +16574,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      at `6c12ba1`, gone with the mend); each problem of a force line told, a name that is
      no input point told so alone; a linked helper's reason in the trip, `init/3`'s helper
      ended before it answered among them (provisional, `PLAN.md`'s RV-34).)*
+     *(Since the answers to RV-34's questions, 2026-11-27: decisions 657 to 659 take what
+     a refusal of the forces file tells, as built.)*
 
 601. **A configuration the file cannot print (DOC-1's close),** DOC-1's close's question
      17: a real global built from Elixir with `initial: 0.1` is taken by `new!/1`, and
@@ -16606,6 +16616,9 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      times measured, and the changelog's "What no longer compiles, loads or starts"
      naming the plant that no longer starts with the default limit (provisional,
      `PLAN.md`'s RV-34).)*
+     *(Since the answers to RV-34's questions, 2026-11-27: decisions 660 to 663 take the
+     read's and the match's limits, the cold judge's copy, the plant that needs a larger
+     `write_limit:` and the resource's start within the limit, each as built.)*
 
 604. **A store edited by hand (DOC-1's close),** DOC-1's close's question 23: an end line
      added to a store cut short reads the lost values at their initial values, `dropped:
@@ -16624,6 +16637,11 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      the digest offered read a store cut short and given an end line with the lost values
      at their initial values; a digest mistyped told the digest the lines give and the
      way out where nothing else is wrong (provisional, `PLAN.md`'s RV-34).)*
+     *(Since the answers to RV-34's questions, 2026-11-27: decisions 664 to 668, 670 and
+     671 take the version, the lines covered, the digest a refusal tells, the store with
+     no `digest` line and the store that names no program, each as built, and decision 672
+     keeps the digest's cost; decision 669 has `status/1` tell that a store relabelled
+     `logex retain 3` had no digest checked, which RV-35 builds.)*
 
 605. **Three gaps of the suite (DOC-1's close),** DOC-1's close's questions 24, 25 and 26:
      `evaluation_test.exs` passes the mutant that gives a de-energised `ote` power, which
@@ -16946,6 +16964,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      *(Landed with RV-34, 2026-11-27, `c60050c`; and by RV-34's review a `cal`'s write of a
      bool its coil in every rule of two coils, a bit's and an element's among them
      (provisional, `PLAN.md`'s RV-34).)*
+     *(Since the answers to RV-34's questions, 2026-11-27: decision 645 takes a `cal`'s
+     coil beside a `move`, and decision 673 two `cal`s on one tag, each as built.)*
 
 627. **The words of the count line (RV-33),** RV-33's question 1, decision 610's "how many
      more there are": a box counter's bridge sends 100,000 inputs keyed by register number.
@@ -17004,6 +17024,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      `Logex.Configuration.check/1`, `new!/1`, `start/1` and both edits.)*
      *(Landed with RV-34, 2026-11-27, `80f9356`; and by RV-34's review a map that names the
      struct but lacks one of its keys or holds one more refused so too.)*
+     *(Since the answers to RV-34's questions, 2026-11-27: decision 648 refuses a key of
+     the tag table that is no name too, which RV-35 builds.)*
 
 631. **A did-you-mean for a name past 4,096 bytes (RV-33),** RV-33's question 5, decision
      613 beside decision 520's bound: a bridge sends a megabyte as an input's key.
@@ -17219,6 +17241,307 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      out, the pages telling a reader to write `md5` where a hand mistyped it; and a
      `digest` line that reads after one that does not, kept from the first's place and
      not told, so that the line the refusal gives, written in, leaves two (decision 604).
+
+642. **The lists capped at ten (RV-34),** RV-34's question 1, from the merge of its lanes:
+     a conveyor's instance writes 50 elements of `speeds` that another instance writes
+     too.
+
+     **Taken: decisions 239's and 243's ten and a count, as built (a)** (the maintainer,
+     2026-11-27): the programmer sees ten elements "and 40 more", and the lists capped so
+     stand beside the hundred names of decisions 629 and 636. Not taken: a hundred told
+     and ", not listed" as decision 636 has it, pins of three test files changing. IEC and
+     Logix word no such message. Its marks made the number with this record.
+
+643. **A did-you-mean for a conversion logex lacks (RV-34),** RV-34's question 2: a lamp
+     panel's programmer types `int_to_bool` and is offered `int_to_lword`.
+
+     **Taken: the conversions from the source type listed (c)** (the maintainer,
+     2026-11-27): the programmer who types a conversion logex lacks is told those that the
+     source type has. It is not the option recommended, which was (a): the did-you-mean
+     kept as built. Not taken: (a); none for a word shaped as a conversion. IEC names the
+     conversions and words no message; Logix's editor shows the instructions that exist.
+     RV-35 builds it.
+
+644. **A did-you-mean for a mnemonic of three letters (RV-34),** RV-34's question 3, from
+     its review: a fan's programmer types `xic run otx fan` and is offered nothing.
+
+     **Taken: the mnemonic one edit away, the coils first (a)** (the maintainer,
+     2026-11-27): "did you mean `ote`?". Not taken: decision 520's search as built, which
+     offers nothing at that length. IEC is silent; Logix's editor refuses the word and
+     suggests none. RV-35 builds it.
+
+645. **A `cal`'s coil and a `move` (RV-34),** RV-34's question 4, decision 626, from its
+     lane and its review: a conveyor's `cal s1 jog belt` beside `move 0 belt`.
+
+     **Taken: warned as a coil's, as built (a)** (the maintainer, 2026-11-27): "the last
+     one in the scan decides it". Not taken: left quiet, as two `move`s are. Logix's
+     verify tells duplicate destructive bits of an OTE alone; IEC is silent. Its marks
+     made the number with this record.
+
+646. **The golden record's generator changed for a source alone (RV-34),** RV-34's
+     question 5, from its review: a curated source added to the generator changes the
+     record and no language, a diff of one line for a contributor.
+
+     **Taken: the source added and the record regenerated, as built (a)** (the maintainer,
+     2026-11-27): in a commit that changes no language, under `frontend_golden_test.exs`'s
+     moduledoc, and CLAUDE.md's sentence, which lets the record be regenerated only in a
+     commit that changes the language on purpose, is widened to say so. Not taken: that
+     sentence read to its letter, the source held by a test beside the record. RV-35
+     builds it, the sentence widened; the record stands as regenerated.
+
+647. **A ring of block files (RV-34),** RV-34's question 6, from its mend: a box counter's
+     library of 4,000 block files, each holding the next, takes 3 s to refuse, its load
+     growing faster than its files, on `main` too.
+
+     **Taken: left to the item that owns the loader's cost, as built (a)** (the
+     maintainer, 2026-11-27): the ring is refused as it is. Not taken: made linear in
+     RV-34. As built; no mark stood for it.
+
+648. **A key of the tag table that is no name (RV-34),** RV-34's question 7, from its
+     review: a box counter's host builds its program in Elixir with `:total` for a key,
+     which is taken into the env beside the runtime's own keys.
+
+     **Taken: `instance/1` refuses it, a line a key (a)** (the maintainer, 2026-11-27): as
+     decision 630 refuses a value. Not taken: left outside the contract. In Logix a
+     program is downloaded whole and checked. RV-35 builds it.
+
+649. **The count's words in a list of names (RV-34),** RV-34's question 8, from its first
+     host lane: a fan has 10,000 var_inputs and its host sends a key no tag has.
+
+     **Taken: `and 9900 more, not listed`, as built (a)** (the maintainer, 2026-11-27):
+     the noun left to the line, which names it before its list. Not taken:
+     `and 9900 more names, not listed`. Its mark made the number with this record.
+
+650. **A retained array with one element out of range (RV-34),** RV-34's question 9: a box
+     counter's stored `counts[3]` holds 300 in a `sint`.
+
+     **Taken: the whole array starts at its initial values, reported dropped, as built
+     (a)** (the maintainer, 2026-11-27): no element of the stored array is kept beside the
+     one that does not fit. Not taken: the elements that fit kept, the one that does not
+     dropped and reported. Logix keeps a tag's values in the controller and reads no file;
+     IEC states no store. As built; no mark stood for it.
+
+651. **The copy an earlier start made (RV-34),** RV-34's question 10: an operator's panel
+     shows the `.dropped` copy this start made alone.
+
+     **Taken: left as built (a)** (the maintainer, 2026-11-27): the copies' numbered names
+     on disk tell the rest. Not taken: a key of `status/1` that lists every copy. As
+     built; no mark stood for it.
+
+652. **The files' digests (RV-34),** RV-34's question 11: a maintenance script wants the
+     digest of a box counter's store.
+
+     **Taken: no public function, as built (a)** (the maintainer, 2026-11-27). Not taken:
+     a function that gives the digests of the store and the forces file. As built; no mark
+     stood for it.
+
+653. **`child_spec/1` given an option `start_link/1` refuses (RV-34),** RV-34's question
+     12: a conveyor's supervisor is given `io: :none`.
+
+     **Taken: the spec made and the start refusing the option, as built (a)** (the
+     maintainer, 2026-11-27): as `child_spec/1`'s documentation has it. Not taken: the
+     option refused at the call. As built; no mark stood for it.
+
+654. **A host's state with no timer in it (RV-34),** RV-34's question 13: a conveyor's
+     `ton t 5000`, `t` missing from the state its host hands in, is done after 10 ms, its
+     preset read as 0.
+
+     **Taken: such a state refused, a pinned `ArgumentError` (a)** (the maintainer,
+     2026-11-27). Not taken: the missing instance started from its declared values, as
+     `instance/1` would; left as built, as the host contract's page documents it. RV-35
+     builds it.
+
+655. **`with` and `&&` in the clauses check (RV-34),** RV-34's question 14: the check of
+     the clauses rule passes `with` and `&&`.
+
+     **Taken: caught in `lib/`, the oracles, the harness, `scripts/page.exs` and the
+     examples (a)** (the maintainer, 2026-11-27): 3 in the runner and some 50 elsewhere
+     are rewritten. Not taken: caught everywhere; CLAUDE.md's four forms left, as built.
+     RV-35 builds it.
+
+656. **The parser's three `case`s (RV-34),** RV-34's question 15: `lib/logex/parser.ex`
+     alone of `lib/` holds a `case`, three of them.
+
+     **Taken: kept, each with its reason in a comment, as built (a)** (the maintainer,
+     2026-11-27). Not taken: rewritten as clauses. Its mark made the number with this
+     record.
+
+657. **How many problems a refusal of the forces file tells (RV-34),** RV-34's question
+     16, from its second host lane: a fan's forces file holds 60 bad lines.
+
+     **Taken: the first 50 and a count, as built (a)** (the maintainer, 2026-11-27): as
+     the store's refusal does. Not taken: the first hundred, as a list of names is told
+     since decision 629. IEC 61131-3 states `RETAIN` and no store or forces file; Logix
+     keeps its tags' values and its forces in the controller, no file a person edits. As
+     built; no mark stood for it.
+
+658. **Which earlier line a line forcing several points names (RV-34),** RV-34's question
+     17: a fan's line forces three points, two of them forced on earlier lines.
+
+     **Taken: the first of them, as built (a)** (the maintainer, 2026-11-27). Not taken:
+     each of them. IEC 61131-3 states `RETAIN` and no store or forces file; Logix keeps
+     its tags' values and its forces in the controller, no file a person edits. Its mark
+     made the number with this record.
+
+659. **A name that is no input point, written twice (RV-34),** RV-34's question 18, from
+     its second host lane's review: a lamp panel's file holds `lmap 1` on lines 1 and 2.
+
+     **Taken: each line told that `lmap` is no input point, alone, as built (a)** (the
+     maintainer, 2026-11-27). Not taken: the second told too that `lmap` is forced on line
+     1 already, which forced nothing. IEC 61131-3 states `RETAIN` and no store or forces
+     file; Logix keeps its tags' values and its forces in the controller, no file a person
+     edits. Its mark made the number with this record.
+
+660. **The limit of a warm start's read and of its match (RV-34),** RV-34's question 19: a
+     box counter's store reads in 1 s and matches in 7 s.
+
+     **Taken: one option, `write_limit:`, each of the two limited by it, as built (a)**
+     (the maintainer, 2026-11-27): a start waits up to twice it. Not taken: one limit over
+     both together; an option of the match's own. IEC 61131-3 states `RETAIN` and no store
+     or forces file; Logix keeps its tags' values and its forces in the controller, no
+     file a person edits. Its marks made the number with this record.
+
+661. **A cold start whose judge of the store runs past the limit (RV-34),** RV-34's
+     question 20: a conveyor is started cold over a very large store.
+
+     **Taken: the store copied before the new one is written over it, as built (a)** (the
+     maintainer, 2026-11-27): and the start goes on. Not taken: the start refused. IEC
+     61131-3 states `RETAIN` and no store or forces file; Logix keeps its tags' values and
+     its forces in the controller, no file a person edits. Its marks made the number with
+     this record.
+
+662. **A plant of the documented size at the default limit (RV-34),** RV-34's question 21:
+     a plant of 32,768 retained timers, the size the runner's documentation states, took 7
+     to 17 s to start warm on a busy machine and no longer starts with the default 5000
+     ms, its host told `{:error, {:retain, :timeout}}`.
+
+     **Taken: the host passes a larger `write_limit:`, as built (a)** (the maintainer,
+     2026-11-27): documented, the changelog naming the plant under "What no longer
+     compiles, loads or starts". Not taken: the default raised; the default sized from the
+     plant. IEC 61131-3 states `RETAIN` and no store or forces file; Logix keeps its tags'
+     values and its forces in the controller, no file a person edits. Its mark made the
+     number with this record.
+
+663. **Whether the limit covers the resource's own start (RV-34),** RV-34's question 22:
+     `Logex.Runtime.start/2` starts the resource inside the limited match, so a plant of
+     10,000 timers no longer starts warm at 50 ms.
+
+     **Taken: kept, the limit sized to the plant, as built (a)** (the maintainer,
+     2026-11-27). Not taken: the resource started outside the limit and its image alone
+     laid within it, a new internal function of the runtime. IEC 61131-3 states `RETAIN`
+     and no store or forces file; Logix keeps its tags' values and its forces in the
+     controller, no file a person edits. Its marks made the number with this record.
+
+664. **The store's version for the digest (RV-34),** RV-34's question 23: the store that
+     holds a digest of its value lines.
+
+     **Taken: `logex retain 4`, a digest line before the end line, counted by it, as built
+     (a)** (the maintainer, 2026-11-27): since decision 641 the line is
+     `digest md5 <digest>`, and an older logex refuses version 4 for its version first.
+     Not taken: the digest in the end line; the digest in version 3. IEC 61131-3 states
+     `RETAIN` and no store or forces file; Logix keeps its tags' values and its forces in
+     the controller, no file a person edits. Its marks made the number with this record.
+
+665. **The lines the digest covers (RV-34),** RV-34's question 24: the lines of a store
+     that its digest is made of.
+
+     **Taken: every line after the configuration's but the naming lines, the digest's and
+     the end line, as built (a)** (the maintainer, 2026-11-27). Not taken: every line but
+     the header and the end line. IEC 61131-3 states `RETAIN` and no store or forces file;
+     Logix keeps its tags' values and its forces in the controller, no file a person
+     edits. Its marks made the number with this record.
+
+666. **A wrong digest's refusal gives the right one (RV-34),** RV-34's question 25: a
+     maintenance person changes a lamp's count in the store on purpose.
+
+     **Taken: the refusal tells the digest the lines give, as built (a)** (the maintainer,
+     2026-11-27): so the edit is kept by writing it there. Not taken: the refusal tells
+     none, and the store is started cold. IEC 61131-3 states `RETAIN` and no store or
+     forces file; Logix keeps its tags' values and its forces in the controller, no file a
+     person edits. Its marks made the number with this record.
+
+667. **A digest mistyped (RV-34),** RV-34's question 26, from its second host lane's
+     review: a fan plant's digest line is typed one digit short.
+
+     **Taken: told the digest the lines give and the way out, where nothing else is wrong,
+     as built (a)** (the maintainer, 2026-11-27). Not taken: told the line's form alone.
+     IEC 61131-3 states `RETAIN` and no store or forces file; Logix keeps its tags' values
+     and its forces in the controller, no file a person edits. Its marks made the number
+     with this record.
+
+668. **A store of version 4 with no digest line (RV-34),** RV-34's question 27, from its
+     second host lane's review: a box counter's store is cut by a power loss, its digest
+     line lost, and a person adds an end line.
+
+     **Taken: refused, as built (a)** (the maintainer, 2026-11-27): told that its end was
+     lost and the values after its last line may be, the way out alone. Not taken: the
+     digest offered "to keep them", which reads the cut store with its lost values at
+     their initial values, nothing reported; the digest offered with that warning. IEC
+     61131-3 states `RETAIN` and no store or forces file; Logix keeps its tags' values and
+     its forces in the controller, no file a person edits. Its marks made the number with
+     this record.
+
+669. **A store relabelled version 3, its digest line taken out (RV-34),** RV-34's question
+     28, from its second host lane's review: a lamp panel's store is relabelled
+     `logex retain 3`, its `digest` line taken out and a value in it changed.
+
+     **Taken: read, `status/1` telling that no digest was checked (a)** (the maintainer,
+     2026-11-27). Not taken: read with nothing told, as every store of version 3 is, which
+     is as built; a header of version 3 refused. IEC 61131-3 states `RETAIN` and no store
+     or forces file; Logix keeps its tags' values and its forces in the controller, no
+     file a person edits. RV-35 builds it.
+
+670. **When the digest is told (RV-34),** RV-34's question 29: a lamp panel's store holds
+     a line that does not read and a digest that is not its lines'.
+
+     **Taken: the line alone told, as built (a)** (the maintainer, 2026-11-27): the digest
+     is told once the store has no other problem. Not taken: both told. IEC 61131-3 states
+     `RETAIN` and no store or forces file; Logix keeps its tags' values and its forces in
+     the controller, no file a person edits. Its marks made the number with this record.
+
+671. **A store that names no program (RV-34),** RV-34's question 30: a store as
+     `Logex.Retain.encode/2` writes one.
+
+     **Taken: written as version 2, no digest, as built (a)** (the maintainer,
+     2026-11-27). Not taken: written as version 4. IEC 61131-3 states `RETAIN` and no
+     store or forces file; Logix keeps its tags' values and its forces in the controller,
+     no file a person edits. Its mark made the number with this record.
+
+672. **The digest's cost (RV-34),** RV-34's question 31: `:erlang.md5` makes the store's
+     making and reading some 11 and 10 times the reductions at 32,768 timers, 15 to 65 ms
+     of time.
+
+     **Taken: kept, as built (a)** (the maintainer, 2026-11-27). Not taken:
+     `:crypto.hash/2`, some 150 times fewer reductions and the `crypto` application added.
+     IEC 61131-3 states `RETAIN` and no store or forces file; Logix keeps its tags' values
+     and its forces in the controller, no file a person edits. As built; no mark stood for
+     it.
+
+673. **Two `cal`s on one tag (RV-34),** RV-34's question 32, from its language lane: a
+     conveyor's `cal s1 a b belt` and `cal s2 c d belt`.
+
+     **Taken: warned as two `ote`s are, as built (a)** (the maintainer, 2026-11-27). Not
+     taken: quiet. Its marks made the number with this record.
+
+674. **A block's warnings in a configuration (RV-34),** RV-34's question 33: a fan block
+     that two program types hold.
+
+     **Taken: told once a program type, as built (a)** (the maintainer, 2026-11-27). Not
+     taken: told once a configuration. Its marks made the number with this record.
+
+675. **An instance of a program type that does not compile (RV-34),** RV-34's question 34:
+     a lamp panel's instance connects `pb` to `pbb`.
+
+     **Taken: its far end checked as a global's or a location's name alone, as built (a)**
+     (the maintainer, 2026-11-27): constants, uses and drives go unchecked. Not taken:
+     nothing checked until the type compiles. As built; no mark stood for it.
+
+676. **Where a block's warnings stand (RV-34),** RV-34's question 35: a fan block's
+     warnings in a program given `types:`.
+
+     **Taken: after the program's own, in its table's order, as built (a)** (the
+     maintainer, 2026-11-27). Not taken: at their lines among the program's own. As built;
+     no mark stood for it.
 
 ---
 

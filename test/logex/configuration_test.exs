@@ -6034,7 +6034,7 @@ defmodule Logex.ConfigurationTest do
       assert motor.blocks == pump.blocks
 
       # Decision 638 (RV-34): the configuration holds each program type's, each naming its
-      # program type (provisional, RV-34: a block two program types hold is told for each).
+      # program type (decision 674: a block two program types hold is told for each).
       assert Enum.map(config.warnings, &Diagnostic.format/1) == [
                "#{seal}: line 5: warning: program type `motor`: `spare` is declared but no " <>
                  "rung uses it",

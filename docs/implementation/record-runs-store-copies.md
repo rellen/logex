@@ -50,9 +50,9 @@ tally.retain: line 1: the store is of version 3, which this logex does not read:
 tally.retain: line 15: `end 15 lines` is an end line, which a store whose first line is `logex retain 2` ends with, and this store's first line is not
 ```
 
-Version 4 exists for the digest of the value lines (decision 604). It is provisional
-(PLAN.md's RV-34). Each digest of version 4 comes after the word of its scheme (decision
-641). An older logex names the version first again. A run of commit 516afd7,
+Version 4 exists for the digest of the value lines (decisions 604 and 664). Each digest
+of version 4 comes after the word of its scheme (decision 641). An older logex names the
+version first again. A run of commit 516afd7,
 the last before the digest, on the store of result 1 gives this:
 
 <!-- unchecked: a message of logex at commit 516afd7, from a run on the store of result 1 -->

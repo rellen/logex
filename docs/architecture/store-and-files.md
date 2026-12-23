@@ -332,9 +332,9 @@ that document.
   310 reports a drop of each element of an array of instances as 1 entry, `g[*].k`.
 - **Text a person can read.** Decision 276 makes the store text, as the forces file is
   (decision 140). Decision 284 lets a person repair a value by hand while the runner does
-  not run. Decision 604 adds the `digest` line, so that a hand edit must mend it. Its
-  header `logex retain 4` is provisional (PLAN.md's RV-34). Decision 641 puts the word of
-  its scheme before each digest, so that a later logex can change the scheme.
+  not run. Decision 604 adds the `digest` line, so that a hand edit must mend it.
+  Decision 664 gives its header, `logex retain 4`. Decision 641 puts the word of its
+  scheme before each digest, so that a later logex can change the scheme.
 
 ## How to change it
 

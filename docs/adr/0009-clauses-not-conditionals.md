@@ -12,7 +12,8 @@ Accepted. No later record replaces this record.
 ## Date
 
 2026-02-28, the date of the first `CLAUDE.md`, which gives the rule. Decision 264 is of
-2026-10-26. The rule covered more code in 5 steps up to 2026-11-15.
+2026-10-26, and decision 656 of 2026-11-27. The rule covered more code in 5 steps up to
+2026-11-15.
 [Runs and tables of the records: the practice](../implementation/record-runs-practice.md#0009-clauses-not-conditionals) gives each step with its commit.
 
 ## Context
@@ -122,13 +123,14 @@ The rule has 4 exceptions. `clauses_test.exs` names the first 3:
 
 | Exception | Where | Why |
 |---|---|---|
-| 3 `case` expressions | `parser.ex`: `rungs/2`, `branch/2`, `legs/3` | No reason recorded |
+| 3 `case` expressions | `parser.ex`: `rungs/2`, `branch/2`, `legs/3` | Decision 656 |
 | The draws | The functions that `@draws` names | Decision 264 |
 | A `case` in a script | `scripts/*.exs`, not `page.exs` | No reason recorded |
 | Other files of ExUnit tests | Outside [the table](#the-code-that-the-rule-covers) | Decision 264 did not take option (c) |
 
 Each of the 3 `case` expressions of the parser reads the result of a call of `branch/2` or
-`legs/3`. `docs/organisation.md` and `PLAN.md` keep them and give no reason. The draws
+`legs/3`. A comment in `parser.ex` gives the reason: clauses need a new function for each,
+which no rule of the grammar names. Decision 656 keeps the 3. The draws
 are in the modules of `api_contract_test.exs`: decision 264 puts the oracles under the
 rule and leaves the draws free. `CONTRIBUTING.md` and `clauses_test.exs` let a script use
 a `case` to choose by the value of 1 expression, and give no reason.
@@ -257,7 +259,7 @@ The costs:
 
 ## The decisions that this record sums up
 
-This record sums up decision 264 of
+This record sums up decisions 264 and 656 of
 [`docs/organisation.md`](../organisation.md#7-decisions). Decision 517 (b) puts the
 examples under `examples/`, and decision 546 (d) makes `scripts/page.exs` the reading of
 a page. `PLAN.md` keeps the history: question 5 of the review of M5-15, the review of

@@ -112,7 +112,7 @@ review as done.
 ## The items after the review
 
 Decisions 513 to 521 started items RV-20 to RV-25. The answers to their questions, and
-to the questions of the items after them, started RV-26 to RV-34. The table gives the
+to the questions of the items after them, started RV-26 to RV-35. The table gives the
 items in the sequence that they merged into `main`. The last column gives the decisions
 that the entry of the item in `PLAN.md` names, then the day that the item merged, in
 2026.
@@ -134,8 +134,9 @@ that the entry of the item in `PLAN.md` names, then the day that the item merged
 | RV-32 | Each refusal of the host contract cuts a long value that it quotes. A test of the cache of the PLT named for what it checks | 586 and 587. Merged 11-24 (ea0d31c) |
 | DOC-1, step 3 | A review of the whole. The pages changed by the answers to step 2: the length of a page, the words and the sources of the claims about Logix. Also the pages on a phone, the uses of logex and the decision records | 589 to 595. Merged 11-25 (d82a4af) |
 | RV-33 | A refusal of many errors of the host gives the first 100 and a count of the others. A refusal cuts a long text. `Logex.Runtime.instance/1` refuses a struct where a map must be | 610, 613 and 616. Merged 11-25 (ac1e4ec) |
+| RV-34 | The behaviours that step 2 of DOC-1 found: the store, forcing and the host contract. Also 4 messages, the warnings that were missing or lost, the help of a refusal, the tests and the tools. A refusal that lists names gives the first 100 and a count | 596 to 607, 624, 626, 629 and 630. Merged 12-23 (ee60900) |
 
-The answers to the questions of these items are in 7 groups:
+The answers to the questions of these items are in 8 groups:
 
 - 549 to 555: the answers to RV-24, which RV-30 built.
 - 556 to 572: the answers to DOC-1 step 1.
@@ -143,9 +144,10 @@ The answers to the questions of these items are in 7 groups:
 - 575 to 583: the answers to RV-30. RV-31 built 576, 577, 580 and 583.
 - 584 to 588: the answers to RV-31. RV-32 built 586 and 587.
 - 589 to 616: the answers to step 2 of DOC-1 and to RV-32. Step 3 of DOC-1 built 589
-  to 595, RV-33 built 610, 613 and 616, and RV-34 builds 596 to 607.
-- 617 to 635: the answers to step 3 of DOC-1 and to RV-33. 626 changes 596. RV-34 builds
+  to 595, RV-33 built 610, 613 and 616, and RV-34 built 596 to 607.
+- 617 to 635: the answers to step 3 of DOC-1 and to RV-33. 626 changes 596. RV-34 built
   624, 626, 629 and 630.
+- 642 to 676: the answers to RV-34. RV-35 builds 643, 644, 646, 648, 654, 655 and 669.
   [Project history](project-history.md#the-work-that-waits) gives these items with the
   other work that waits.
 

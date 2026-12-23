@@ -63,7 +63,10 @@ landed, and `docs/contributing/project-history.md`'s "The work that waits" names
 DOC-2.)* *(Since the answers to DOC-1's third step's questions and RV-33's, 2026-11-26:
 DOC-1's third step and RV-33 have landed, `d82a4af` and `ac1e4ec`, and
 `docs/contributing/project-history.md`'s "The work that waits" names decisions 617–635
-and the order from here, RV-34, RV-23, RV-25 and DOC-2.)*
+and the order from here, RV-34, RV-23, RV-25 and DOC-2.)* *(2026-12-23: RV-34 has landed,
+`ee60900`; the maintainer's answers to its questions 1 to 35 are recorded as decisions
+642–676; and the maintainer asked for the order from here to be RV-35, the build of seven
+of those answers, then RV-25. RV-23, DOC-2 and questions 36 to 44 wait.)*
 
 **§2 (Milestone 0) is complete.** It is kept as the record of what was wrong and why each
 fix took the shape it did, so its present tense describes the code *before* those commits.
@@ -26711,6 +26714,9 @@ here: RV-34; then RV-23, RV-25 alone, and DOC-2 last.
   they are to be recorded as decisions from 642 once RV-34 lands, and those that need
   building, 2, 3, 5 (CLAUDE.md's sentence widened), 7, 13, 14 and 28, are the next
   build item's. 36 to 44 are decision 641's and its review's, not yet asked:
+  *(2026-12-23: 1 to 35 are recorded, decisions 642 to 676 in this order, and the marks
+  they settle made their numbers; RV-35 builds 2, 3, 5, 7, 13, 14 and 28, their marks
+  and code as they were until then. 36 to 44 wait, their marks left.)*
   1. *The lists capped at ten* (the merge). A conveyor's instance writes 50 elements of
      `speeds` that another instance writes too. (a) Keep decisions 239's and 243's ten and
      a count: the programmer sees ten elements "and 40 more"; (b) tell them a hundred and
@@ -26915,6 +26921,31 @@ here: RV-34; then RV-23, RV-25 alone, and DOC-2 last.
       the way out, the second kept from its place and not told, so that the line given,
       written in, leaves two `digest` lines and a second refusal. Under (a) a pin of
       decision 604, of its second host lane's review, changes. Needs building.
+
+**RV-34's questions 1 to 35 answered, 2026-11-27, recorded 2026-12-23** (decisions
+642–676). The maintainer answered each with the option recommended but question 2,
+answered (c). Each is recorded in `docs/organisation.md` §7, question n as decision
+641 + n, the marks the recorded answers settle made their numbers, with no change of
+behaviour. Seven are not built yet, and RV-35 builds them. The maintainer asked on
+2026-12-23 for the order from here to be RV-35, then RV-25; RV-23, DOC-2 and questions
+36 to 44 wait.
+
+- **RV-35 — the answers to RV-34's questions that need code** (decisions 643, 644, 646,
+  648, 654, 655 and 669). Each built with a test that fails when it is reverted, and the
+  mark it settles made its number:
+  - *A did-you-mean for a conversion logex lacks* (643): the conversions from the source
+    type listed.
+  - *A did-you-mean for a mnemonic of three letters* (644): the mnemonic one edit away,
+    the coils first.
+  - *The golden record's generator* (646): CLAUDE.md's sentence widened to a change of
+    the generator made on purpose, as `frontend_golden_test.exs`'s moduledoc has it.
+  - *A key of the tag table that is no name* (648): `instance/1` refuses it, a line a
+    key.
+  - *A host's state with no timer in it* (654): refused, a pinned `ArgumentError`.
+  - *`with` and `&&` in the clauses check* (655): caught in `lib/`, the oracles, the
+    harness, `scripts/page.exs` and the examples, each use rewritten.
+  - *A store relabelled `logex retain 3`* (669): read, `status/1` telling that no digest
+    was checked.
 
 ### Milestones 6 to 13 — proposed 2026-10-27
 

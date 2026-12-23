@@ -27,7 +27,7 @@ lists each change.
 
 ## Date
 
-2026-10-27, the date of decisions 276, 277 and 285. The last decision of the record, 641,
+2026-10-27, the date of decisions 276, 277 and 285. The last decision of the record, 664,
 is of 2026-11-27.
 
 ## Context
@@ -101,8 +101,8 @@ or doubled. The store reader refuses an empty line after the end line (decision 
 
 The header gives the version of the text, `logex retain 4`, and the store reader reads
 versions 1 to 4. Version 3 exists for a rollback (decision 530). Version 4 holds the
-digest of the value lines, so that a hand edit that does not mend it is refused (decision
-604, provisional). With a new version, an
+digest of the value lines, so that a hand edit that does not mend it is refused (decisions
+604 and 664). With a new version, an
 older logex refuses the store for its version first, and then starts only cold. The store
 reader refuses an end line under a header that takes none (decision 536).
 
@@ -203,11 +203,11 @@ Section 7 gives the other options of each decision.
 
 ## The decisions that this record sums up
 
-This record sums up 54 decisions of
+This record sums up 55 decisions of
 [`docs/organisation.md`](../organisation.md#7-decisions):
 
 - 276, 307, 309, 410, 411 and 419: the text, the image and its line ends.
-- 355, 409, 530, 534, 536, 604 and 641: the end line, the versions, the digest of the
+- 355, 409, 530, 534, 536, 604, 641 and 664: the end line, the versions, the digest of the
   values and its scheme.
 - 527, 528, 531, 533, 535, 537 to 539, 543 and 544: the naming lines and the warning.
 - 277, 308, 310 to 312, 320, 378, 389 and 425: the matching and the dropped values.

@@ -11,7 +11,7 @@ defmodule Logex.Warnings do
     `ote belt`, told "is already written by the `move`" where the coil comes second, the
     pairs `shared_writes/3` gives; since RV-34's review a `cal`'s write of a bool, a bit or
     an element among them, is its coil in every rule of two coils below, `cal s1 b w.3`
-    beside `move 0 w` told as `ote w.3` is (provisional, `PLAN.md`'s RV-34);
+    beside `move 0 w` told as `ote w.3` is (decision 645);
   - an `ons` storage bit that another instruction writes (M1-6): the one-shot then fires
     on the wrong scans. A second `ons` on it is an error (`Logex.Compiler`). Since M3-4 so
     is an `osr`'s or an `osf`'s storage bit, and a coil's pulse bit is written as an
@@ -400,8 +400,7 @@ defmodule Logex.Warnings do
   defp elements_unrun([], _tag), do: []
 
   # The elements told by `Logex.Array.capped/2`'s ten and a count, left as they are beside
-  # decisions 629 and 636's hundred names (provisional: PLAN.md's RV-34, the lists bounded
-  # at ten).
+  # decisions 629 and 636's hundred names (decision 642).
   defp elements_unrun(names, %Tag{type: {:array, type, dims} = array} = tag) do
     shown =
       names
@@ -552,9 +551,9 @@ defmodule Logex.Warnings do
   # a bool array and for a word agree. Two coils are second_otes/3's, two `move`s are no
   # warning, as a rung that sets a value on its condition is no coil, and an `otl` or an
   # `otu` beside an `ote` none, as a latch and its reset share a tag (M1-5); a `cal` and a
-  # `move` of one bool are warned too, the `cal` judged as its coil (provisional, PLAN's
-  # RV-34). Only writes of what a coil names by its name are compared here, a write through
-  # a tag subscript being judged by the rules above; a one-shot's storage bit is
+  # `move` of one bool are warned too, the `cal` judged as its coil (decision 645). Only
+  # writes of what a coil names by its name are compared here, a write through a tag
+  # subscript being judged by the rules above; a one-shot's storage bit is
   # storage_writes/3's.
   #
   # It costs a routine with no write but its coils and latches one look at each
@@ -2264,8 +2263,8 @@ defmodule Logex.Warnings do
   # of two coils, of a coil and a write of its word or its element whole and of a coil
   # through a tag subscript judges it as an `ote`'s: `cal s1 b w.3` beside `move 0 w`, `cal
   # s1 b fl[1].3` beside `move 0 fl[1]`, `cal s1 b w.3` beside `ote w.[i]` and `cal s1 b
-  # lamps[i]` beside `move 0 lamps[j]` warned as with `ote` (provisional, PLAN.md's RV-34,
-  # decision 626's `cal` and `move`). Its other writes are writes of their tags whole.
+  # lamps[i]` beside `move 0 lamps[j]` warned as with `ote` (decision 645, of decision
+  # 626's `cal` and `move`). Its other writes are writes of their tags whole.
   defp coil_target({:cal, _line, _operands} = instruction, tags),
     do:
       for(
