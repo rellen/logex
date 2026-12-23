@@ -26182,9 +26182,10 @@ here: RV-34; then RV-23, RV-25 alone, and DOC-2 last.
 - **RV-34 — the behaviours DOC-1's close found** (decisions 596 to 607, 624, 626, 629 and
   630). *(Built 2026-11-26 and 27 in three lanes, merged, reviewed and its reviews mended
   on branch `rv34`, the second host lane's review and its mends among them, "RV-34 as
-  built" and "RV-34 reviewed" below; decision 641 built on it before it lands, reviewed
-  and mended, "Decision 641 as built" and "Decision 641 reviewed" below; not yet on
-  `main`.)* The
+  built" and "RV-34 reviewed" below; decision 641 built on it before it landed, reviewed
+  and mended, "Decision 641 as built" and "Decision 641 reviewed" below. Landed on `main`
+  on 2026-12-23, `ee60900`, on Elixir 1.20.5 and OTP 28.5.0.11, the toolchain's pin test
+  of 605 naming 1.20.5.)* The
   review item decision 596 makes, of question 8's findings in three of its
   groups, each run again on `main`, then mended with a test that fails when the mend is
   reverted, or put to the maintainer where its mend would choose a rule (596):
