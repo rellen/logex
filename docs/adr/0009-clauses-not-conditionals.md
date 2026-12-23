@@ -29,7 +29,7 @@ This page uses these words of the code of the suite:
 |---|---|
 | Conditional | A `case`, `cond`, `if`, `unless`, `with` or `&&` expression of Elixir |
 | ExUnit test | A test of the suite. This record uses "test" alone for no other thing |
-| Walk | An ExUnit test of `api_contract_test.exs` that makes random programs, [inputs](../../guides/reference/glossary.md#input) and steps from a seed. It compares each result with an oracle. It is not `Logex.Walk` |
+| Walk | An ExUnit test of the files `api_contract*.exs` that makes random programs, [inputs](../../guides/reference/glossary.md#input) and steps from a seed. It compares each result with an oracle. It is not `Logex.Walk` |
 | Draw | A function of a walk that makes a random program, input, step or [fault](../../guides/reference/glossary.md#fault) |
 | Oracle | Code of the suite that gives the expected result from the text of a program, with no call to the code that it checks |
 | Harness | Code of the suite that runs logex and compares its result with an oracle or with a page |
@@ -98,7 +98,7 @@ reads, and the rule for it:
 | Code | Rule |
 |---|---|
 | `lib/` | No conditional, except the 3 `case` expressions of `parser.ex` |
-| The walks, `api_contract_test.exs` | A conditional only in a draw |
+| The walks, `api_contract*.exs` | A conditional only in a draw |
 | `end_to_end_test.exs` and the harness of the examples, `readme_test.exs` | No conditional |
 | `scripts/page.exs`, which the harness reads each page through | No conditional. A `case` also fails here |
 | Each script under `examples/` | No conditional |
@@ -133,7 +133,7 @@ The rule has 4 exceptions. `clauses_test.exs` names the first 3:
 Each of the 3 `case` expressions of the parser reads the result of a call of `branch/2` or
 `legs/3`. A comment in `parser.ex` gives the reason: clauses need a new function for each,
 which no rule of the grammar names. Decision 656 keeps the 3. The draws
-are in the modules of `api_contract_test.exs`: decision 264 puts the oracles under the
+are in the modules of the files `api_contract*.exs`: decision 264 puts the oracles under the
 rule and leaves the draws free. `CONTRIBUTING.md` and `clauses_test.exs` let a script use
 a `case` to choose by the value of 1 expression, and give no reason.
 
@@ -145,7 +145,7 @@ This diagram shows how the check judges 1 conditional that it finds:
 flowchart TD
   q1{"In lib/, end_to_end_test.exs,<br>readme_test.exs, page.exs<br>or examples/?"}
   f1["Fails"]
-  q2{"In api_contract_test.exs?"}
+  q2{"In api_contract*.exs?"}
   q3{"In a function<br>that @draws names?"}
   p3["Passes"]
   f3["Fails"]

@@ -84,8 +84,9 @@ it? The answers pick what logex does.
 > `ArgumentError`. Give an error in a source text a diagnostic. Give an error of the host
 > 1 `ArgumentError`, and compare its whole message in an ExUnit test.
 >
-> `test/logex/api_contract_test.exs` makes seeded random calls to the host contract. A
-> new kind of refusal adds its first words to `@refusals` there, or the walk fails.
+> The files `test/logex/api_contract*.exs` make seeded random calls to the host contract. A
+> new kind of refusal of the runtime adds its first words to `@refusals` in
+> `api_contract_helper.exs`, or the walk fails.
 
 ```mermaid
 flowchart TD

@@ -242,8 +242,8 @@ To add a rule to the edit of a configuration:
 3. Write a case in `test/logex/config_edit_test.exs` that the rule makes true. See it fail.
 4. Change `Logex.Configuration.Edit`. Write each field of the resource through `edited/2`.
 5. Report each write. Add a new kind to the table of the moduledoc and of §4.9.
-6. Add a new kind to `@report_kinds` and `@configuration_kinds` in
-   `test/logex/api_contract_test.exs`.
+6. Add a new kind to `@report_kinds` in `test/logex/api_contract_helper.exs`, and to
+   `@configuration_kinds` in `test/logex/api_contract_edit_test.exs`.
 7. Run `scripts/gate.sh`. It must print `GATE-OK`.
 
 | If you change | The test file that fails if it is wrong |
@@ -251,7 +251,7 @@ To add a rule to the edit of a configuration:
 | A rule of a configuration edit | `test/logex/config_edit_test.exs` |
 | The generation or `aside` across a cycle | `test/logex/scheduler_test.exs` |
 | A step through the runner | `test/logex/runner_edit_test.exs` |
-| A write that the report does not list | `test/logex/api_contract_test.exs` |
+| A write that the report does not list | `test/logex/api_contract_config_edit_test.exs` |
 
 ## See also
 

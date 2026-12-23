@@ -61,21 +61,29 @@ A walk has both kinds of check. A rule that the independent checks cannot see ha
 separate test in `edit_test.exs`, with its values written by hand. An independent check
 uses no value from the code that it checks. It does not use the reports of an edit.
 
-The oracles follow the rule of `lib/`: clauses, not conditionals. In
-`api_contract_test.exs`, a function that draws a program, an input or a step at random
-can hold a conditional. Its module names the function in `@draws`.
+The oracles follow the rule of `lib/`: clauses, not conditionals. In the files of the
+contract walks, a function that draws a program, an input or a step at random can hold a
+conditional. Its module names the function in `@draws`.
 `end_to_end_test.exs`, `readme_test.exs` and the scripts under `examples/` hold no
 conditional. `clauses_test.exs` reads the syntax trees and refuses each other
 conditional.
 
 ### Walks and their reach
 
-The contract walks are in `api_contract_test.exs`. They cover these parts:
+The contract walks are in the files `test/logex/api_contract*.exs`, 1 file for each
+family of walks. What more than 1 file uses is in `api_contract_helper.exs`.
 
-- the host contract, the online edit and the resource
-- the runner and the reach across types
-- the life of the [store](../../guides/reference/glossary.md#store)
-- the held points of the edit of a configuration
+| File, after `api_contract_` | What its walks cover |
+|---|---|
+| `test.exs` | The compile and the host contract of the runtime |
+| `edit_test.exs`, `config_edit_test.exs` | The online edit and the edit of a configuration |
+| `resource_test.exs` | The resource |
+| `counter_timer_test.exs`, `number_test.exs` | Counters, timers, arithmetic and reals |
+| `pulse_jump_test.exs`, `array_test.exs` | Pulse coils, jumps and arrays |
+| `retain_test.exs` | The retained values |
+| `runner_test.exs` | The runner and the life of the [store](../../guides/reference/glossary.md#store) |
+| `type_test.exs` | The reach across types |
+| `hold_test.exs` | The held points of the edit of a configuration |
 
 Other files have seeded walks also, for example `end_to_end_test.exs`, `printer_test.exs`
 and the mutation walk of `compile_total_test.exs`.
@@ -101,7 +109,8 @@ no source reached the message containing "a declaration takes `retain` or `non_r
 
 Each condition of a restated rule has an atom of the reach for the case that it decides.
 Each walk draws enough cases that its rarest atom occurs 15 times or more in a run. The
-3 families of `api_contract_test.exs` are `{n, 77, 7}`, `{n, 1, 1}` and `{7, n, 2026}`.
+3 families of the compile, runtime and resource walks are `{n, 77, 7}`, `{n, 1, 1}` and
+`{7, n, 2026}`.
 [How to change it](#how-to-change-it) gives the steps to size a walk.
 
 | Walk | Draws in a run |

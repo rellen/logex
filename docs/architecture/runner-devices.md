@@ -4,7 +4,7 @@ This page is for a contributor. It describes the process of each
 [device](../../guides/reference/glossary.md#device) of the
 [runner](../../guides/reference/glossary.md#runner): its messages, its deadline, its
 writes at each poll and the check of silent devices. Read it before you change
-`lib/logex/runner/device.ex` or a check in `lib/logex/runner.ex`.
+`lib/logex/runner/device.ex`, `devices.ex`, `outputs.ex` or `trip.ex`.
 [The architecture of the runner](runner.md) gives the processes, the options, a
 [round](../../guides/reference/glossary.md#round) and the
 [trip](../../guides/reference/glossary.md#trip).
@@ -309,7 +309,7 @@ log.
 |---|---|
 | A device, an adapter, `Logex.IO.Sim` | `test/logex/io_test.exs`, `test/logex/trip_test.exs` |
 | The deadline, the check of silent devices | `test/logex/trip_test.exs` |
-| A rule across many runs | `test/logex/api_contract_test.exs` |
+| A rule across many runs | `test/logex/api_contract_runner_test.exs` |
 
 ## See also
 

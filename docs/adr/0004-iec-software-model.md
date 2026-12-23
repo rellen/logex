@@ -155,7 +155,7 @@ The costs:
 - The operands of `cal` are positional, so the compiler cannot find 2 bool operands in the
   wrong sequence: `cal s1 halt start motor` compiles with no message.
 - No public function shows that a resource keeps 1 copy of each global. ExUnit tests in
-  `test/logex/scheduler_test.exs` and `test/logex/api_contract_test.exs` look inside the
+  `test/logex/scheduler_test.exs` and `test/logex/api_contract_resource_test.exs` look inside the
   opaque `%Logex.Runtime{}`.
 
 > #### Warning {: .warning}

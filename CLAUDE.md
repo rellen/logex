@@ -194,8 +194,24 @@ own documentation holds:
 - `lib/logex/io.ex` — `Logex.IO`, the adapter behaviour, `points/1` and `bind!/2`.
 - `lib/logex/io/point.ex` — `Logex.IO.Point`, a device's point as an adapter is given it.
 - `lib/logex/io/sim.ex` — `Logex.IO.Sim`, the simulated device every runner test drives.
-- `lib/logex/runner.ex` — `Logex.Runner`, the wall-clock runner, a GenServer: rounds,
-  devices, watchdogs and the trip, forcing, an edit's steps, the store and its period.
+- `lib/logex/runner.ex` — `Logex.Runner`, the wall-clock runner, a GenServer: its public
+  calls, callbacks, types and moduledoc; its parts are the internal modules below.
+- `lib/logex/runner/options.ex` — `.Options`: `start_link/1`'s options checked.
+- `lib/logex/runner/files.ex` — `.Files`: the store's and forces file's paths at a start.
+- `lib/logex/runner/start.ex` — `.Start`: the store read at a start; claim, first write,
+  devices and state.
+- `lib/logex/runner/stop.ex` — `.Stop`: a runner's end.
+- `lib/logex/runner/times.ex` — `.Times`: the clock as the runner reads it.
+- `lib/logex/runner/schedule.ex` — `.Schedule`: the next round, the share, the refresh.
+- `lib/logex/runner/rounds.ex` — `.Rounds`: a round, its watchdogs and delivery.
+- `lib/logex/runner/devices.ex` — `.Devices`: opening, changes taken, devices gone down.
+- `lib/logex/runner/outputs.ex` — `.Outputs`: the outputs written to the devices.
+- `lib/logex/runner/trip.ex` — `.Trip`: the trip and the restart.
+- `lib/logex/runner/requests.ex` — `.Requests`: a host's requests and an edit's steps.
+- `lib/logex/runner/events.ex` — `.Events`: the subscribers' events and `status/1`.
+- `lib/logex/runner/forcing.ex` — `.Forcing`: a force's name and value judged.
+- `lib/logex/runner/forces.ex` — `.Forces`: the forces file written and read.
+- `lib/logex/runner/store.ex` — `.Store`: the store's writes and its period.
 - `lib/logex/runner/device.ex` — `Logex.Runner.Device`, internal: one bound device's
   process, its reads, writes again at every poll, latch and close.
 - `lib/logex/runner/paths.ex` — `Logex.Runner.Paths`, internal: the store, its copies and the
@@ -310,10 +326,21 @@ asserts its reach, and a growth test compares reductions at two sizes, never tim
 - `test/logex/runner_paths_test.exs` — the files a runner holds: two runners of one VM on
   one file refused, each path resolved once, and a refused start writing nothing.
 - `test/logex/runner_edit_test.exs` — an online edit stepped through the runner.
-- `test/logex/api_contract_test.exs` — the seeded contract walks over the host contract,
-  the edits, the resource, the runner, the cross-type reach, the store's life and a
-  configuration edit's holds, each against oracles restated from the programs' text, each
-  asserting its reach.
+- `test/logex/api_contract_test.exs` — the seeded contract walks of compile and runtime;
+  each walk in these files checks against oracles restated from the programs' text and
+  asserts its reach.
+- `test/logex/api_contract_helper.exs` — what more than one of the walks uses.
+- `test/logex/api_contract_edit_test.exs` — the online edit's walks, blocks among them.
+- `test/logex/api_contract_resource_test.exs` — the resource's walks, shared globals too.
+- `test/logex/api_contract_config_edit_test.exs` — a configuration's edit walk.
+- `test/logex/api_contract_counter_timer_test.exs` — the counters' and timers' walks.
+- `test/logex/api_contract_number_test.exs` — arithmetic and reals.
+- `test/logex/api_contract_pulse_jump_test.exs` — pulse coils and forward jumps.
+- `test/logex/api_contract_array_test.exs` — arrays, tag subscripts, instance arrays.
+- `test/logex/api_contract_retain_test.exs` — retained values across restarts and edits.
+- `test/logex/api_contract_runner_test.exs` — the runner walk and the store's life walk.
+- `test/logex/api_contract_type_test.exs` — the cross-type walk.
+- `test/logex/api_contract_hold_test.exs` — a configuration edit's holds.
 - `test/logex/clauses_test.exs` — the clauses rule (Conventions) read from the syntax
   trees of `lib/`, the walks, the end-to-end tests, the README harness, the examples
   and the scripts.
@@ -379,7 +406,7 @@ asserts its reach, and a growth test compares reductions at two sizes, never tim
 
 - **A mistake in the source is a `%Logex.Diagnostic{}`, returned; a mistake by the host is
   an `ArgumentError`, raised, its message pinned by a test.** Nothing else escapes the
-  public API (`api_contract_test.exs`).
+  public API (the `api_contract*.exs` walks).
 - **Verify by executing, not by reasoning** (`CONTRIBUTING.md`). A fix needs a test that
   fails when the fix is reverted: check it by reverting, and for new code revert each
   rule the diff adds (`scripts/mutate.sh`). Never skip, disable or weaken a test to get to
@@ -453,8 +480,9 @@ asserts its reach, and a growth test compares reductions at two sizes, never tim
   `instance/1` and a rule for a scan, `restart/3` and a switch; a piece of the opaque
   `%Logex.Runtime{}` a value from `start/1` and a rule for a cycle, `restart/2` and a
   configuration edit's switch, in `Logex.Runtime`'s one-rule section. A new report kind is
-  a row of its edit's table and §4.9's, and of `api_contract_test.exs`'s `@report_kinds`
-  (and `@configuration_kinds` where only a configuration's edit gives it).
+  a row of its edit's table and §4.9's, and of `api_contract_helper.exs`'s `@report_kinds`
+  (and `api_contract_edit_test.exs`'s `@configuration_kinds` where only a configuration's
+  edit gives it).
 - **A new syntax form** goes into `printer_test.exs`'s generator and `@required_shapes`
   before it lands, and the golden record stays green; nothing checks the grammar for
   ambiguity but those.

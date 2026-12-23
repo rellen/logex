@@ -180,7 +180,7 @@ write that it makes.
 |---|---|
 | A rule of a switch for 1 instance | `edit_test.exs` |
 | A rule for the members of a block instance | `function_block_test.exs` |
-| A write that no report entry lists | `api_contract_test.exs` |
+| A write that no report entry lists | `api_contract_edit_test.exs` |
 
 ## See also
 

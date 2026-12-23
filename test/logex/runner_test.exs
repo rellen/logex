@@ -216,6 +216,14 @@ defmodule Logex.RunnerTest do
   defmodule WrongIn do
     @behaviour Logex.Runner.Clock
 
+    # The functions of the runner a reading is made wrong in, each with its module.
+    @frames %{
+      silent: Logex.Runner.Trip,
+      a_round: Logex.Runner.Rounds,
+      wrote: Logex.Runner.Outputs,
+      delivered: Logex.Runner.Rounds
+    }
+
     @impl true
     def now_ms(clock), do: wrong(:ets.lookup(Logex.RunnerTest, {clock, :wrong_in}), clock)
 
@@ -245,7 +253,8 @@ defmodule Logex.RunnerTest do
 
     defp in?(function) do
       {:current_stacktrace, frames} = Process.info(self(), :current_stacktrace)
-      Enum.any?(frames, &match?({Logex.Runner, ^function, _arity, _at}, &1))
+      module = Map.fetch!(@frames, function)
+      Enum.any?(frames, &match?({^module, ^function, _arity, _at}, &1))
     end
 
     defp within(true, key, answer, _clock) do

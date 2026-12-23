@@ -35,7 +35,7 @@ from source text, from a seed or from the files of the repository.
 |---|---|---|
 | Stage test: `instructionize_test.exs`, `evaluation_test.exs` | A wrong rule of that stage | A defect at a seam |
 | End-to-end test: `end_to_end_test.exs` | A wrong value after scans, which an oracle gives | A rule that no program of the file reaches |
-| Contract walk: `api_contract_test.exs` | A call that raises, a wrong refusal, a result that an oracle does not give | A case that the draws do not reach |
+| Contract walk: `api_contract*.exs` | A call that raises, a wrong refusal, a result that an oracle does not give | A case that the draws do not reach |
 | Round trip and golden record: `printer_test.exs`, `frontend_golden_test.exs` | A change of what the language accepts | An ambiguity of the grammar |
 | Cost test: [The cost of a stage](testing-cost.md) | A pass that is not linear, or a path that costs more than its twin | A pass that its program does not reach |
 | Real-clock test: [Tests of time](testing-time.md) | A [runner](../../guides/reference/glossary.md#runner) that does not run, stop or [trip](../../guides/reference/glossary.md#trip) | The time of each [round](../../guides/reference/glossary.md#round) |

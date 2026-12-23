@@ -2,7 +2,8 @@ defmodule Logex.Runner.Paths do
   @moduledoc false
   # Decision 356 (RV-4): the files each runner of this VM holds, so that a runner refuses
   # at its start a file another runner of the VM holds, which the two would write over
-  # each other. Internal: `Logex.Runner` alone claims and gives up its files, each path
+  # each other. Internal: the runner alone, its start and its end
+  # (`Logex.Runner.Start`, `Logex.Runner.Stop`), claims and gives up its files, each path
   # expanded once at its start.
   #
   # - A runner's files are its store and its forces file, each with the `.tmp` beside it

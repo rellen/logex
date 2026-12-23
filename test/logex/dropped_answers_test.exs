@@ -22,7 +22,7 @@ defmodule Logex.DroppedAnswersTest do
     {"lib/logex/configuration/edit.ex", "accept/3", "candidate!/1"},
     {"lib/logex/configuration/edit.ex", "runtime!/1", "Runtime.overlaps/1"},
     {"lib/logex/configuration/text.ex", "print/1", "entries!/1"},
-    {"lib/logex/runner.ex", "walled!/3", "wall!/1"},
+    {"lib/logex/runner/options.ex", "walled!/3", "Times.wall!/1"},
     # The store's atomic write. A leftover `.tmp` deleted before it is made anew: a
     # delete that fails is told by the exclusive open that follows, `:eexist` or
     # `:eisdir`. The close after a write or a sync that failed, and the delete of the
@@ -33,22 +33,22 @@ defmodule Logex.DroppedAnswersTest do
     {"lib/logex/retain.ex", "discarded/2", ":file.delete/1"},
     # The events sent to the subscribers: the answer is the list of the messages sent,
     # one a subscriber and event, and a send to a pid cannot fail.
-    {"lib/logex/runner.ex", "forces_told/1", "published/2"},
-    {"lib/logex/runner.ex", "serve/2", "published/2"},
-    {"lib/logex/runner.ex", "edited/6", "published/2"},
-    {"lib/logex/runner.ex", "in_round/1", "published/2"},
-    {"lib/logex/runner.ex", "computed/2", "published/2"},
-    {"lib/logex/runner.ex", "delivered/5", "published/2"},
-    {"lib/logex/runner.ex", "delivered/5", "published/2"},
-    {"lib/logex/runner.ex", "tripped/2", "published/2"},
-    {"lib/logex/runner.ex", "noted/3", "published/2"},
-    {"lib/logex/runner.ex", "noted/3", "published/2"},
-    {"lib/logex/runner.ex", "failed/2", "published/2"},
-    {"lib/logex/runner.ex", "released/2", "published/2"},
+    {"lib/logex/runner/stop.ex", "forces_told/1", "Events.published/2"},
+    {"lib/logex/runner/requests.ex", "serve/2", "Events.published/2"},
+    {"lib/logex/runner/requests.ex", "edited/6", "Events.published/2"},
+    {"lib/logex/runner/rounds.ex", "in_round/1", "Events.published/2"},
+    {"lib/logex/runner/rounds.ex", "computed/2", "Events.published/2"},
+    {"lib/logex/runner/rounds.ex", "delivered/5", "Events.published/2"},
+    {"lib/logex/runner/rounds.ex", "delivered/5", "Events.published/2"},
+    {"lib/logex/runner/trip.ex", "tripped/2", "Events.published/2"},
+    {"lib/logex/runner/store.ex", "noted/3", "Events.published/2"},
+    {"lib/logex/runner/store.ex", "noted/3", "Events.published/2"},
+    {"lib/logex/runner/store.ex", "failed/2", "Events.published/2"},
+    {"lib/logex/runner/trip.ex", "released/2", "Events.published/2"},
     # A timer cancelled: the time left, or `false` for one that fired, whose message is
     # passed over as stale, by its reference or token.
-    {"lib/logex/runner.ex", "forces_taken/2", "Process.cancel_timer/1"},
-    {"lib/logex/runner.ex", "timer_off/1", "Process.cancel_timer/1"},
+    {"lib/logex/runner/forces.ex", "forces_taken/2", "Process.cancel_timer/1"},
+    {"lib/logex/runner/store.ex", "timer_off/1", "Process.cancel_timer/1"},
     {"lib/logex/runner/clock/monotonic.ex", "cancel/2", "Process.cancel_timer/1"},
     # A device's own state given back by a call that tells the runner or closes the
     # adapter as the process ends.

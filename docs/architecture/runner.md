@@ -5,7 +5,8 @@ This page is for a contributor. It describes how `Logex.Runner` runs a
 [clock](../../guides/reference/glossary.md#clock). It gives the processes, a
 [round](../../guides/reference/glossary.md#round), the share of the time, the
 [trip](../../guides/reference/glossary.md#trip) and an edit. Read it before you change
-`lib/logex/runner.ex`. 3 other pages give the parts that a round uses:
+`lib/logex/runner.ex` or a module of its parts. 3 other pages give the parts that a round
+uses:
 
 - [The devices of the runner](runner-devices.md): the messages, the deadline and the
   check of silent [devices](../../guides/reference/glossary.md#device).
@@ -73,7 +74,7 @@ The [host](../../guides/reference/glossary.md#host) gives these options to
 
 | Process | File | Linked to the runner | If the runner stops or dies |
 |---|---|---|---|
-| Runner | `runner.ex` | It is the runner | It traps exits. A crash writes no [store](../../guides/reference/glossary.md#store) |
+| Runner | `runner.ex` and [its modules](#the-modules) | It is the runner | It traps exits. A crash writes no [store](../../guides/reference/glossary.md#store) |
 | Device, 1 for each device | [`device.ex`](../../lib/logex/runner/device.ex) | Yes | It traps the exit, writes 0 to each output 1 time and closes its [adapter](../../guides/reference/glossary.md#adapter) |
 | Minder, 1 for each device | `device.ex`, `minded/3` | No. It monitors the runner and the device | It kills the device if the device lives `idle:` + 1 poll period longer than the runner |
 | Writer | [`writer.ex`](../../lib/logex/runner/writer.ex) | Yes, from the first period of the store | It stops with the runner |
@@ -83,6 +84,21 @@ The [host](../../guides/reference/glossary.md#host) gives these options to
 A start reads its files in the process of the caller of `start_link/1`, with no link
 (`read/2`). [The file work of the runner](runner-files.md) gives the writer, the file
 writes and the paths keeper.
+
+### The modules
+
+`runner.ex` holds the public functions, the callbacks and the moduledoc. The other parts
+are internal modules in `lib/logex/runner/`.
+
+| File | Its part |
+|---|---|
+| `options.ex`, `files.ex` | The options of `start_link/1` and the paths of the files |
+| `start.ex`, `stop.ex` | The start and the end of a runner |
+| `times.ex`, `schedule.ex` | The clock, the next round and the share of the time |
+| `rounds.ex`, `outputs.ex` | A round and the writes of its outputs |
+| `devices.ex`, `trip.ex` | The devices, the trip and the restart |
+| `requests.ex`, `events.ex` | The requests of the host, the events and the status |
+| `forcing.ex`, `forces.ex`, `store.ex` | Forcing, the forces file and the store |
 
 ### A round
 
@@ -126,7 +142,8 @@ sequenceDiagram
 
 Figure: 1 round with 1 device. Each check comes before `write/2`.
 
-These functions of `lib/logex/runner.ex` do a round, in this sequence:
+These functions of `lib/logex/runner/rounds.ex` do a round, in this sequence. `silent/1`
+is in `trip.ex`:
 
 1. `woken/1` takes the wake of the clock. `rounded/1` takes each notice of a device
    that waits in the mailbox. A device that passed its deadline thus trips the runner
@@ -178,7 +195,7 @@ The own work of the runner is a request of the host, an edit request or the hand
 of the store's period to the writer. `overhead:` gives the share of the time for that
 work. `slots/1` makes 2 numbers, C and S, from a share of p %:
 
-<!-- unchecked: the formula of slots/1 in lib/logex/runner.ex -->
+<!-- unchecked: the formula of slots/1 in lib/logex/runner/schedule.ex -->
 ```text
 C = max(1, round((100 - p) / p))
 S = max(1, round(p / (100 - p)))
@@ -204,7 +221,7 @@ that the host called, for example `:get`, an edit request `{:edit, step}`, or `:
 
 ### The trip
 
-`tripped/2` is the only path of a trip. It does these things, in this sequence:
+`tripped/2`, in `trip.ex`, is the only path of a trip. It does these things, in this sequence:
 
 1. It cancels the wake, so that no round comes.
 2. It refuses each call of `restart/2` that waits. A
@@ -277,7 +294,7 @@ of that document.
 | The rounds, the share, the edits through the runner | `test/logex/runner_test.exs`, `test/logex/runner_edit_test.exs` |
 | The watchdogs, the trip, the restart | `test/logex/trip_test.exs` |
 | The clocks | `test/logex/clock_test.exs` |
-| A rule across many runs | `test/logex/api_contract_test.exs` |
+| A rule across many runs | `test/logex/api_contract_runner_test.exs` |
 | The cost of a round | `test/logex/ceiling_test.exs` |
 
 ## See also

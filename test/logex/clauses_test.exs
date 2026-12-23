@@ -1,10 +1,11 @@
 defmodule Logex.ClausesTest do
   @moduledoc """
   Decision 264: CLAUDE.md's rule, multiple function clauses and not conditionals, held on
-  the walks' and the end-to-end tests' oracles. Each module of `api_contract_test.exs`
-  names its draws, the functions that draw a program, an input, a step or a fault at
-  random or write a drawn program as text, in `@draws`; a `case`, `cond`, `if` or
-  `unless`, and since decision 655 a `with` or a `&&`, lies only in one of them, and every other function, macro and test, each
+  the walks' and the end-to-end tests' oracles. Each module of the walks' files,
+  `api_contract*.exs`, names its draws, the functions that draw a program, an input, a step
+  or a fault at random or write a drawn program as text, in `@draws`; a `case`, `cond`,
+  `if` or `unless`, and since decision 655 a `with` or a `&&`, lies only in one of them,
+  and every other function, macro and test, each
   oracle and the harness that compares it with logex, and every other form of a module's
   body, a `setup`, a module attribute's anonymous function or the body's own code, is
   clauses. `end_to_end_test.exs` holds none, nor does `readme_test.exs`, the harness that
@@ -30,19 +31,44 @@ defmodule Logex.ClausesTest do
   @each_example "Module.concat(Logex.ReadmeTest, Logex.ReadmeTest.Examples.named(example))"
   @top "the file's top level"
 
+  # Decision 515 (d), RV-25: the contract walks are in these files, one a family of
+  # walks, and what more than one uses in the helper, so that a file added or gone is
+  # seen here.
+  @walks ~w(
+    api_contract_array_test.exs api_contract_config_edit_test.exs
+    api_contract_counter_timer_test.exs api_contract_edit_test.exs api_contract_helper.exs
+    api_contract_hold_test.exs api_contract_number_test.exs
+    api_contract_pulse_jump_test.exs api_contract_resource_test.exs
+    api_contract_retain_test.exs api_contract_runner_test.exs api_contract_test.exs
+    api_contract_type_test.exs
+  )
+
   test "a walk's conditional lies only in a draw its module names, and each draw named is one of its functions" do
-    path = Path.join(@root, "test/logex/api_contract_test.exs")
-    modules = modules(path)
+    paths = Enum.sort(Path.wildcard(Path.join(@root, "test/logex/api_contract*.exs")))
+    assert Enum.map(paths, &Path.basename/1) == @walks
+    read = Enum.flat_map(paths, &modules/1)
 
-    # The three walks name their draws; a module inside one, a seam's stand-in, holds none.
-    for walk <- [
-          Logex.ApiContractTest,
-          Logex.ApiContractTest.CrossTypeWalk,
-          Logex.ApiContractTest.RunnerWalk
-        ],
-        do: assert(modules[walk].draws != [], inspect(walk))
+    # The walks name their draws; a module inside one, a seam's stand-in, holds none, and
+    # nor do the life walk, whose draws are the runner walk's, and the helper.
+    drawing =
+      for {module, %{draws: [_ | _]}} <- read, do: module
 
-    for {module, %{draws: draws, functions: functions, conditionals: conditionals}} <- modules do
+    assert Enum.sort(drawing) == [
+             Logex.ApiContractTest,
+             Logex.ApiContractTest.ArrayWalk,
+             Logex.ApiContractTest.ConfigEditWalk,
+             Logex.ApiContractTest.CounterTimerWalk,
+             Logex.ApiContractTest.CrossTypeWalk,
+             Logex.ApiContractTest.EditWalk,
+             Logex.ApiContractTest.HoldWalk,
+             Logex.ApiContractTest.NumberWalk,
+             Logex.ApiContractTest.PulseJumpWalk,
+             Logex.ApiContractTest.ResourceWalk,
+             Logex.ApiContractTest.RetainWalk,
+             Logex.ApiContractTest.RunnerWalk
+           ]
+
+    for {module, %{draws: draws, functions: functions, conditionals: conditionals}} <- read do
       assert draws -- functions == [], "#{inspect(module)} names draws it does not define"
 
       outside = for {name, line, kind} <- conditionals, name not in draws, do: {name, line, kind}

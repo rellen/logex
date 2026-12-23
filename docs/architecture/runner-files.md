@@ -93,7 +93,7 @@ stalled disk stops no other process.
 A force writes the whole set of forces before its call returns. The rounds run on while
 the write is out, and read the forces of the last write.
 
-1. `writing/2` applies each change that waits, in the sequence asked, to the set of
+1. `writing/2`, in `forces.ex`, applies each change that waits, in the sequence asked, to the set of
    the runner. It writes 1 text.
 2. `begun/2` makes the process of the write, linked and monitored. A timer of the VM
    sends `{Logex.Runner.Writer, :forces_late, ref}` at the limit.
@@ -171,8 +171,8 @@ that document.
 
 ## How to change it
 
-1. Read the comment at the head of `lib/logex/runner/writer.ex` or
-   `lib/logex/runner/paths.ex`.
+1. Read the comment at the head of `lib/logex/runner/writer.ex`, `paths.ex`, `store.ex`
+   or `forces.ex`.
 2. Write a test case that holds the file server or stalls the disk, and see it fail.
 3. Put the new call of the file system in `within/2`, `read/2` or the writer.
 4. Run `scripts/gate.sh`. It must print `GATE-OK`.

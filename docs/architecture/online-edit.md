@@ -20,7 +20,7 @@ rule and each kind of entry.
 >
 > Report each change that a switch makes to the state, with an entry of a write kind
 > ([The report](#the-report)). The host sees only the report. A random test in
-> `test/logex/api_contract_test.exs` applies the writes of each report to the state
+> `test/logex/api_contract_edit_test.exs` applies the writes of each report to the state
 > before the step. It compares the result with the state after the step. If a change has
 > no entry, the test fails.
 
@@ -268,11 +268,12 @@ To add a rule to a switch:
 
 > #### Warning {: .warning}
 >
-> A new kind of entry makes the random test of `test/logex/api_contract_test.exs` fail
+> A new kind of entry makes the random test of `test/logex/api_contract_edit_test.exs` fail
 > until you do steps 6 to 8.
 
-6. Add the new kind to `@report_kinds` in `test/logex/api_contract_test.exs`. If only the
-   edit of a configuration gives it, add it to `@configuration_kinds` also.
+6. Add the new kind to `@report_kinds` in `test/logex/api_contract_helper.exs`. If only
+   the edit of a configuration gives it, add it to `@configuration_kinds` in
+   `api_contract_edit_test.exs` also.
 7. If the kind is a write, add a clause for it to `write/2` in that file. Without the
    clause, the test does not apply the write, and the rebuilt state is different.
 8. Make sure that the random programs of the test give the kind. The test fails if it
@@ -290,7 +291,7 @@ The files of this table are in `test/logex/`.
 | A rule of 1 instance | `edit_test.exs` |
 | A rule inside a function block | `function_block_test.exs` |
 | A change of `retain` | `retain_edit_test.exs` |
-| A change of the state that no entry lists | `api_contract_test.exs` |
+| A change of the state that no entry lists | `api_contract_edit_test.exs` |
 | A field of `%Logex.Instance{}` | `runtime_test.exs` |
 | The cost of a step | The growth cases of `edit_test.exs` |
 

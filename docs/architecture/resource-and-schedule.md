@@ -278,7 +278,7 @@ To change a rule of a cycle:
 |---|---|
 | The rules of a cycle | `test/logex/scheduler_test.exs` |
 | The faults as events | `test/logex/fault_test.exs` |
-| A field of the resource across an edit | `test/logex/config_edit_test.exs`, `test/logex/api_contract_test.exs` |
+| A field of the resource across an edit | `test/logex/config_edit_test.exs`, `test/logex/api_contract_config_edit_test.exs` |
 | A message of the host contract | `test/logex/runtime_test.exs` |
 | The cost of a cycle | `test/logex/ceiling_test.exs` |
 

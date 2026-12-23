@@ -3069,8 +3069,8 @@ defmodule Logex.RuntimeTest.Traced do
   describe "the core reads no clock (DOC-1's close, decision 596)" do
     # CLAUDE.md and `Logex.Runtime`'s moduledoc: the runtime reads no clock, the host
     # giving it the time. Held here on the compiled code: every remote call each module of
-    # logex makes, from its BEAM's imports, and no module but the runner, its writer and
-    # the machine's clock calls a function that reads the time, so that a clock read in
+    # logex makes, from its BEAM's imports, and no module but the runner's forces
+    # file, its writer and the machine's clock calls a function that reads the time, so that a clock read in
     # the runtime, the compiler, an edit or a configuration is found, written in Elixir or
     # Erlang. The functions that wait, `Process.sleep/1` and `Process.send_after/3`, read
     # no time and are not counted.
@@ -3113,7 +3113,7 @@ defmodule Logex.RuntimeTest.Traced do
 
     test "only the runner, its writer and the machine's clock read the time" do
       assert clock_readers(@clock_reads) == %{
-               Logex.Runner => [{System, :monotonic_time}],
+               Logex.Runner.Forces => [{System, :monotonic_time}],
                Logex.Runner.Writer => [{System, :monotonic_time}],
                Logex.Runner.Clock.Monotonic => [{System, :monotonic_time}, {System, :os_time}]
              }

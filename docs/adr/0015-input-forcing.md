@@ -227,7 +227,7 @@ The bad results and the costs:
 
 A new way to set a force writes the file before the force acts. Each new start reads the
 file, or names it in `forces_unread`. `test/logex/force_test.exs` and the runner walk of
-`test/logex/api_contract_test.exs` check the rules.
+`test/logex/api_contract_runner_test.exs` check the rules.
 
 ## Alternatives considered
 

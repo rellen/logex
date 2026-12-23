@@ -359,7 +359,7 @@ Each test file of this table is in `test/logex/`:
 | The image, its check or its drops | `retain_image_test.exs` |
 | A retained global or the sample of a trigger | `retain_configuration_test.exs` |
 | The bounds of a refusal of the forces file | `force_test.exs` |
-| The life of a store across starts, stops and edits | `api_contract_test.exs` |
+| The life of a store across starts, stops and edits | `api_contract_runner_test.exs` |
 
 ## See also
 

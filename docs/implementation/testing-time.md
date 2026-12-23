@@ -74,7 +74,7 @@ this table but the last runs on the real clock. A runner with no `clock:` option
 | A bad reading at a restart (`trip_test.exs`) | A device gives a bad reading while the restart reads the device before it. Nothing trips |
 | A slow write of a force (`stalled_disk_test.exs`, 2 tests) | The rounds run on and `status/1` answers while the write is out. No device latches, and nothing trips (decision 437) |
 | A tight loop of forces from 100 processes (`runner_test.exs`) | A task of 10 ms keeps its periods. The runner serves at most half of the callers in a round (decisions 396 and 465) |
-| A device that answers 700 ms late (`api_contract_test.exs`, on the manual clock) | The walk opens a device, or reads it again at a restart, 700 ms late in real time. Nothing trips, and the runner refuses nothing (decisions 398 and 439) |
+| A device that answers 700 ms late (`api_contract_runner_test.exs`, on the manual clock) | The walk opens a device, or reads it again at a restart, 700 ms late in real time. Nothing trips, and the runner refuses nothing (decisions 398 and 439) |
 
 The 2 s test asserts `rounds <= now + 1`. That count is over the whole run. It shows
 1 round each millisecond or fewer on average, but not the rule round by round. A test on
