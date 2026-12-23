@@ -2992,7 +2992,8 @@ defmodule Logex.Compiler do
 
   # Decision 643 (RV-35): a word shaped as a conversion, `<from>_to_<to>` or
   # `<from>_trunc_<to>` with `<from>` a type, read in any case, is told the conversions from
-  # that type, and no other instruction: none where the type has none, a bool's.
+  # that type, and no other instruction: none where the type has none, a bool's. What is
+  # shaped so, and the bool's, are provisional (PLAN.md's RV-35, questions 1 and 2).
   defp unknown_word(_reserved, word) do
     lowered = String.downcase(word)
     converting_from(String.split(lowered, ["_to_", "_trunc_"], parts: 2), word, lowered)
@@ -3022,6 +3023,8 @@ defmodule Logex.Compiler do
   # Decision 644 (RV-35): a word of three letters is offered the mnemonic one edit away,
   # one letter changed, left out or added, the coils first and then the others in
   # alphabetical order, under decision 520's hundred; where none is, as any other word.
+  # Two letters swapped count as two edits, and another system's word is offered as any
+  # other, provisional (PLAN.md's RV-35, question 3).
   defp nearest_word(word, lowered),
     do: one_edit_away(one_edit(String.to_charlist(lowered)), word, lowered)
 

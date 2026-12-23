@@ -157,8 +157,9 @@ API".
 - **A program built by hand with a key of its tag table that is no name is refused**
   (decision 648), a line a key, ``"`box`'s tag key :total is no name: `box` was edited by
   hand after it compiled"``, at every check of decision 630 below, where `:total` was
-  taken into the env. A name is a letter or `_`, then letters, digits or `_`. Look for: a
-  host that puts its own keys into `program.tags`.
+  taken into the env. A name is a letter or `_`, then letters, digits or `_`, provisional
+  (`PLAN.md`'s RV-35, question 8). Look for: a host that puts its own keys into
+  `program.tags`.
 
 ### The language
 

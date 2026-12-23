@@ -1717,6 +1717,8 @@ defmodule Logex.ValidationTest do
       offered.("mve", "move")
 
       assert told(head <> "xic a oet x") == ["line 3: unknown instruction `oet`"]
+      # Two letters: `eq` with one changed, which the search does not offer.
+      assert told(head <> "xic a ex x") == ["line 3: unknown instruction `ex`"]
       assert told(head <> "xic a zzz x") == ["line 3: unknown instruction `zzz`"]
     end
 

@@ -17260,7 +17260,7 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      source type has. It is not the option recommended, which was (a): the did-you-mean
      kept as built. Not taken: (a); none for a word shaped as a conversion. IEC names the
      conversions and words no message; Logix's editor shows the instructions that exist.
-     RV-35 builds it.
+     RV-35 builds it. *(Built by RV-35, 2026-12-23.)*
 
 644. **A did-you-mean for a mnemonic of three letters (RV-34),** RV-34's question 3, from
      its review: a fan's programmer types `xic run otx fan` and is offered nothing.
@@ -17268,7 +17268,7 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      **Taken: the mnemonic one edit away, the coils first (a)** (the maintainer,
      2026-11-27): "did you mean `ote`?". Not taken: decision 520's search as built, which
      offers nothing at that length. IEC is silent; Logix's editor refuses the word and
-     suggests none. RV-35 builds it.
+     suggests none. RV-35 builds it. *(Built by RV-35, 2026-12-23.)*
 
 645. **A `cal`'s coil and a `move` (RV-34),** RV-34's question 4, decision 626, from its
      lane and its review: a conveyor's `cal s1 jog belt` beside `move 0 belt`.
@@ -17287,7 +17287,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      moduledoc, and CLAUDE.md's sentence, which lets the record be regenerated only in a
      commit that changes the language on purpose, is widened to say so. Not taken: that
      sentence read to its letter, the source held by a test beside the record. RV-35
-     builds it, the sentence widened; the record stands as regenerated.
+     builds it, the sentence widened; the record stands as regenerated. *(Built by RV-35,
+     2026-12-23.)*
 
 647. **A ring of block files (RV-34),** RV-34's question 6, from its mend: a box counter's
      library of 4,000 block files, each holding the next, takes 3 s to refuse, its load
@@ -17303,7 +17304,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
 
      **Taken: `instance/1` refuses it, a line a key (a)** (the maintainer, 2026-11-27): as
      decision 630 refuses a value. Not taken: left outside the contract. In Logix a
-     program is downloaded whole and checked. RV-35 builds it.
+     program is downloaded whole and checked. RV-35 builds it. *(Built by RV-35,
+     2026-12-23.)*
 
 649. **The count's words in a list of names (RV-34),** RV-34's question 8, from its first
      host lane: a fan has 10,000 var_inputs and its host sends a key no tag has.
@@ -17349,7 +17351,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      **Taken: such a state refused, a pinned `ArgumentError` (a)** (the maintainer,
      2026-11-27). Not taken: the missing instance started from its declared values, as
      `instance/1` would; left as built, as the host contract's page documents it. RV-35
-     builds it.
+     builds it. *(Built by RV-35, 2026-12-23: a timer's; `restart/3` and `retained/2`
+     take the state, provisional, `PLAN.md`'s RV-35, questions 4 and 5.)*
 
 655. **`with` and `&&` in the clauses check (RV-34),** RV-34's question 14: the check of
      the clauses rule passes `with` and `&&`.
@@ -17357,7 +17360,7 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      **Taken: caught in `lib/`, the oracles, the harness, `scripts/page.exs` and the
      examples (a)** (the maintainer, 2026-11-27): 3 in the runner and some 50 elsewhere
      are rewritten. Not taken: caught everywhere; CLAUDE.md's four forms left, as built.
-     RV-35 builds it.
+     RV-35 builds it. *(Built by RV-35, 2026-12-23.)*
 
 656. **The parser's three `case`s (RV-34),** RV-34's question 15: `lib/logex/parser.ex`
      alone of `lib/` holds a `case`, three of them.
@@ -17489,7 +17492,7 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      2026-11-27). Not taken: read with nothing told, as every store of version 3 is, which
      is as built; a header of version 3 refused. IEC 61131-3 states `RETAIN` and no store
      or forces file; Logix keeps its tags' values and its forces in the controller, no
-     file a person edits. RV-35 builds it.
+     file a person edits. RV-35 builds it. *(Built by RV-35, 2026-12-23.)*
 
 670. **When the digest is told (RV-34),** RV-34's question 29: a lamp panel's store holds
      a line that does not read and a digest that is not its lines'.

@@ -66,7 +66,8 @@ DOC-1's third step and RV-33 have landed, `d82a4af` and `ac1e4ec`, and
 and the order from here, RV-34, RV-23, RV-25 and DOC-2.)* *(2026-12-23: RV-34 has landed,
 `ee60900`; the maintainer's answers to its questions 1 to 35 are recorded as decisions
 642–676; and the maintainer asked for the order from here to be RV-35, the build of seven
-of those answers, then RV-25. RV-23, DOC-2 and questions 36 to 44 wait.)*
+of those answers, then RV-25. RV-23, DOC-2 and questions 36 to 44 wait.)* *(2026-12-23:
+RV-35 is built on branch `rv35`, "RV-35 as built" below, its questions not yet asked.)*
 
 **§2 (Milestone 0) is complete.** It is kept as the record of what was wrong and why each
 fix took the shape it did, so its present tense describes the code *before* those commits.
@@ -26946,6 +26947,55 @@ behaviour. Seven are not built yet, and RV-35 builds them. The maintainer asked 
     harness, `scripts/page.exs` and the examples, each use rewritten.
   - *A store relabelled `logex retain 3`* (669): read, `status/1` telling that no digest
     was checked.
+
+  **RV-35 as built** (2026-12-23, branch `rv35` over `f305712`). Each rule has a test
+  that a mutant of it turns red (`scripts/mutate.sh`, the named files).
+  - *643*: an unknown word `<from>_to_<to>` or `<from>_trunc_<to>`, `<from>` a type, read
+    in any case, is told the conversions from that type, a `bool`'s nothing more; under
+    decision 520's hundred, a list once past it.
+  - *644*: a word of three letters is offered the mnemonic one letter changed, left out
+    or added, `ote otl otu osr osf` first and then the alphabet; where none is, the
+    search as before. The pages' outputs changed with it, `jsr` among them, offered `osr`.
+  - *646*: CLAUDE.md's sentence widened to a change of the generator.
+  - *648*: `Logex.Program.edited_by_hand/1` refuses a key that is no name, a line a key,
+    at every check of decision 630.
+  - *654*: `call/4`, `put_inputs/3`, the scans and `Logex.Edit`'s steps refuse a state
+    that lacks a timer, at any depth; `restart/3` and `retained/2` take it. A plain swap
+    that adds a timer is so refused until a restart: the tests of that behaviour and the
+    example of `guides/explanation/online-edit-model.md` changed with it.
+  - *655*: `clauses_test.exs` finds `with` and `&&`; 3 in the runner, 1 in
+    `scripts/page.exs`, 1 in an example and the oracles' outside the draws rewritten.
+  - *669*: `status/1`'s `retain` has a key, `unchecked`.
+
+  The questions, the recommended option first, each provisional where it is built:
+  1. *What a conversion logex lacks is* (643). A lamp panel's programmer mistypes
+     `int_to_dnt`. (a) Any word `<from>_to_...` with `<from>` a type: told the
+     conversions from `int`, `int_to_dint` among them; (b) only where both ends are
+     types, a mistype offered the nearest mnemonic. As built.
+  2. *A source type with no conversion* (643). A programmer types `bool_to_int`. (a) Told
+     nothing more; (b) told that logex converts no `bool`, and the rungs that do the work
+     named. As built.
+  3. *One edit, and another system's word* (644). A programmer ports `jsr` and is offered
+     `osr`, or `lte` and is offered `ote`; `oet`, two letters swapped, is offered
+     nothing. (a) As built: the letters alone, a swap two edits; (b) a swap counted as
+     one edit, `oet` told `ote`; (c) a word of a list of other systems' mnemonics
+     offered nothing. IEC is silent; Logix's editor suggests none.
+  4. *`restart/3` and a state that lacks a timer* (654). A conveyor's host swaps in a
+     program that adds `t2`, and calls `restart/3`. (a) `restart/3` takes the state and
+     starts `t2`, and `retained/2` reads it, so the host has a way on; (b) refused by
+     both too, the host making a new instance. As built.
+  5. *A counter, or a timer's member, the state lacks* (654). A box counter's `ctu n 5`,
+     `n` missing from the state, sets `q` at once; a timer held as `%{}` reads a preset
+     of 0. (a) Both refused as a missing timer is; (b) as built: a missing timer alone.
+  6. *How `status/1` tells it* (669). (a) A key of `retain`, `unchecked`, true or false;
+     (b) a sentence in `warning`, sent to each subscriber of `:retain` too. As built.
+  7. *Which stores are told so* (669). A lamp panel's store of version 2. (a) Every store
+     that holds no digest, of version 3, 2 or 1; (b) version 3 alone. As built.
+  8. *What a name is* (648). A host's table holds the key `"a b"`. (a) A letter or `_`,
+     then letters, digits or `_`, as a tag is declared: refused; (b) only a key that is
+     no text refused. As built.
+  9. *The other conditionals* (655). `||` chooses a value too. (a) Left, as decision 655
+     names `with` and `&&` alone; (b) caught with them. A draw may hold either. As built.
 
 ### Milestones 6 to 13 — proposed 2026-10-27
 
