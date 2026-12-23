@@ -2635,13 +2635,25 @@ defmodule Logex.ApiContractTest do
   # interval. M2-6: each task with a single keeps its trigger's last sample, 0 at start,
   # and counts the due times it skipped, phase points passed while its trigger samples 1
   # (decisions 39 and 51), apart from its periodic runs.
+  # A task's first due time, `at`, and none for a task with no interval.
+  defp due_at(nil, _at), do: nil
+  defp due_at(_interval, at), do: at
+
+  # A task's sample of its trigger's global, none for a task with no trigger.
+  defp sampled(nil, _globals), do: nil
+  defp sampled(trigger, globals), do: globals[trigger]
+
+  # The continuous task's name, nil for any other.
+  defp continuous_of(%{continuous: true, name: name}), do: name
+  defp continuous_of(_task), do: nil
+
   defp model(config),
     do: %{
       now: 0,
       globals: Map.new(config.globals, &{&1.name, Map.get(@initials, &1.name, 0)}),
       states: Map.new(config.instances, &{&1.name, Runtime.instance(config.programs[&1.type])}),
       anchor: Map.new(config.tasks, &{&1.name, 0}),
-      next: Map.new(config.tasks, &{&1.name, &1.interval && 0}),
+      next: Map.new(config.tasks, &{&1.name, due_at(&1.interval, 0)}),
       last: Map.new(config.tasks, &{&1.name, 0}),
       overlaps: Map.new(config.tasks, &{&1.name, 0}),
       runs: Map.new(config.tasks, &{&1.name, 0}),
@@ -2665,7 +2677,7 @@ defmodule Logex.ApiContractTest do
             {name, Runtime.restart(config.programs[state.type], %{state | now: model.now}, mode)}
           end),
         anchor: Map.new(config.tasks, &{&1.name, model.now}),
-        next: Map.new(config.tasks, &{&1.name, &1.interval && model.now}),
+        next: Map.new(config.tasks, &{&1.name, due_at(&1.interval, model.now)}),
         last: Map.new(config.tasks, &{&1.name, 0}),
         overlaps: Map.new(config.tasks, &{&1.name, 0}),
         runs: Map.new(config.tasks, &{&1.name, 0}),
@@ -2689,7 +2701,7 @@ defmodule Logex.ApiContractTest do
       config.tasks
       |> Enum.with_index()
       |> Enum.map_reduce(model, fn {task, index}, model ->
-        sample = task.single && globals[task.single]
+        sample = sampled(task.single, globals)
         edge? = task.single != nil and model.last[task.name] == 0 and sample == 1
         come? = task.interval != nil and model.next[task.name] <= now
         model = %{model | last: Map.put(model.last, task.name, sample || 0)}
@@ -3646,7 +3658,7 @@ defmodule Logex.ApiContractTest do
 
     fb_pulse!(
       [:ons_x_changed_ran | late],
-      body && x_ran == true,
+      body and x_ran == true,
       wrote.x not in [:any, x_chain],
       later.env["x"]
     )
@@ -3657,7 +3669,7 @@ defmodule Logex.ApiContractTest do
 
     fb_pulse!(
       [:ons_inner_changed_ran | late],
-      body && inner_ran == true,
+      body and inner_ran == true,
       wrote.inner not in [:any, inner_chain],
       later.env["w"]["inner"]
     )
@@ -5066,7 +5078,7 @@ defmodule Logex.ApiContractTest do
 
     # Decision 129, restated: an instance runs untimed where it has no task or names the
     # continuous task, and one that names a task whose kind changed is told nothing more.
-    untimed = fn config -> Enum.find_value(config.tasks, :none, &(&1.continuous && &1.name)) end
+    untimed = fn config -> Enum.find_value(config.tasks, :none, &continuous_of/1) end
 
     rekinded =
       for t <- c.tasks, w = tasks[t.name], w != nil, w.continuous != t.continuous, do: t.name
@@ -6364,7 +6376,7 @@ defmodule Logex.ApiContractTest do
     # Decision 129: the untimed instances, with no task or `with` the continuous task, are
     # one order, under its name or :none.
     by_task = fn config ->
-      untimed = Enum.find_value(config.tasks, :none, &(&1.continuous && &1.name))
+      untimed = Enum.find_value(config.tasks, :none, &continuous_of/1)
 
       Enum.group_by(
         config.instances,
@@ -6762,7 +6774,7 @@ defmodule Logex.ApiContractTest do
       config.tasks
       |> Enum.with_index()
       |> Enum.map_reduce(model, fn {task, index}, model ->
-        sample = task.single && globals[task.single]
+        sample = sampled(task.single, globals)
         edge? = task.single != nil and model.last[task.name] == 0 and sample == 1
         come? = task.interval != nil and model.next[task.name] <= now
         model = %{model | last: Map.put(model.last, task.name, sample || 0)}
@@ -6787,7 +6799,7 @@ defmodule Logex.ApiContractTest do
 
     # M4-2: the untimed instances, with no task or `with` the continuous task, last, under
     # its name, or :none where none is declared.
-    untimed = Enum.find_value(config.tasks, :none, &(&1.continuous && &1.name))
+    untimed = Enum.find_value(config.tasks, :none, &continuous_of/1)
 
     {model, events} =
       Enum.reduce(
@@ -15894,9 +15906,11 @@ defmodule Logex.ApiContractTest.RunnerWalk do
   # nothing, the runner waiting for an open in real time within the device's own limit.
   defp late_open do
     late = :rand.uniform(6) == 1
-    late && :ets.insert(@table, {{self(), :late}, 700})
-    late
+    marked(late)
   end
+
+  defp marked(true), do: :ets.insert(@table, {{self(), :late}, 700})
+  defp marked(false), do: false
 
   defp ended(w) do
     w = settled(w)
@@ -16201,10 +16215,13 @@ defmodule Logex.ApiContractTest.RunnerWalk do
 
   defp kicks?(%{status: :running} = w, name, value) do
     reads = Map.get_lazy(w.forces, name, fn -> Runtime.get!(w.rt, name) end)
-    ((name in triggers(w.config) and value != reads) && 1) || 0
+    kicked(name in triggers(w.config) and value != reads)
   end
 
   defp kicks?(_tripped, _name, _value), do: 0
+
+  defp kicked(true), do: 1
+  defp kicked(false), do: 0
 
   # The forces file holds every force, one a line, in name order (decision 140).
   defp forced(w) do
@@ -16329,7 +16346,7 @@ defmodule Logex.ApiContractTest.RunnerWalk do
 
     reach(:step_tripped, w.status == :tripped)
     config = ConfigEdit.running(edit)
-    running = (step == :test && w.draws.candidate) || w.draws.original
+    running = stepped_to(step == :test, w.draws)
     w = %{w | edit: edit, rt: rt, expect: [{:edit, step, report}]}
 
     crash_under_test(
@@ -16341,10 +16358,16 @@ defmodule Logex.ApiContractTest.RunnerWalk do
   defp edited(w, step, {config, rt, report}, reply) do
     assert reply == {:ok, report}
     reach(step, true)
-    running = (step == :assemble && w.draws.candidate) || w.draws.original
+    running = stepped_to(step == :assemble, w.draws)
     w = %{w | edit: nil, rt: rt, expect: [{:edit, step, report}]}
     checked(consumed(reconfigured(put_in(w.draws.running, running), config)))
   end
+
+  defp stage_of(nil), do: nil
+  defp stage_of(edit), do: ConfigEdit.stage(edit)
+
+  defp stepped_to(true, %{candidate: candidate}), do: candidate
+  defp stepped_to(false, %{original: original}), do: original
 
   # M6-7's review: a test that gives `keep`'s count `retain` or takes it away, in a walk
   # with a store, is followed one time in two, by the walk's own stream, by a period's
@@ -19301,7 +19324,10 @@ defmodule Logex.ApiContractTest.RunnerWalk do
   defp continuous(false, _config), do: nil
 
   defp continuous(true, config),
-    do: Enum.find_value(config.tasks, :none, &(&1.continuous && &1.name))
+    do: Enum.find_value(config.tasks, :none, &named_continuous/1)
+
+  defp named_continuous(%{continuous: true, name: name}), do: name
+  defp named_continuous(_task), do: nil
 
   defp watchdog(:none, _config), do: 500
 
@@ -19344,8 +19370,11 @@ defmodule Logex.ApiContractTest.RunnerWalk do
         Map.has_key?(inputs, name) and inputs[name] != Runtime.get!(w.rt, name)
       end)
 
-    (changed && :trigger) || :scheduled
+    due_to(changed)
   end
+
+  defp due_to(true), do: :trigger
+  defp due_to(false), do: :scheduled
 
   defp timed!(_w, :first, elapsed, _at), do: assert(elapsed == 0)
 
@@ -19576,7 +19605,7 @@ defmodule Logex.ApiContractTest.RunnerWalk do
              now: w.logical,
              overlaps: Runtime.overlaps(w.rt),
              forces: w.forces,
-             edit: w.edit && ConfigEdit.stage(w.edit)
+             edit: stage_of(w.edit)
            }
 
     assert status.runs ==
@@ -20775,15 +20804,19 @@ defmodule Logex.ApiContractTest.CrossTypeWalk do
     {:fault, {:bit_out_of_range, n}}
   end
 
+  # The next step of a rung where the last gave a value, and its fault where it met one.
+  defp then_ok({:ok, value}, next), do: next.(value)
+  defp then_ok(fault, _next), do: fault
+
   defp read({:tag, tag}, env, _spec), do: {:ok, env[tag]}
 
   defp read({:el, array, subs}, env, spec) do
-    with {:ok, at} <- index(array, subs, env, spec), do: {:ok, env[array][at]}
+    then_ok(index(array, subs, env, spec), &{:ok, env[array][&1]})
   end
 
   defp read({:mem, instance, sub, m}, env, spec) do
     reached_when(match?({:tag, _}, sub), :member_through_tag)
-    with {:ok, at} <- index(instance, [sub], env, spec), do: {:ok, env[instance][at][m]}
+    then_ok(index(instance, [sub], env, spec), &{:ok, env[instance][&1][m]})
   end
 
   defp read({:smem, instance, m}, env, _spec), do: {:ok, env[instance][m]}
@@ -20792,11 +20825,12 @@ defmodule Logex.ApiContractTest.CrossTypeWalk do
     type = type_of(container, spec)
     reached_when(match?({:el, _, _}, container), :element_bit)
 
-    with {:ok, value} <- read(container, env, spec),
-         {:ok, n} <- bit_number(number, type, env) do
-      member_bit(container, n, bit_at(type, value, n))
-      {:ok, bit_at(type, value, n)}
-    end
+    then_ok(read(container, env, spec), fn value ->
+      then_ok(bit_number(number, type, env), fn n ->
+        member_bit(container, n, bit_at(type, value, n))
+        {:ok, bit_at(type, value, n)}
+      end)
+    end)
   end
 
   # A member's bit above 31 set, of an element's member and of a scalar instance's.
@@ -20816,21 +20850,21 @@ defmodule Logex.ApiContractTest.CrossTypeWalk do
   defp write({:tag, tag}, value, env, _spec), do: {:ok, Map.put(env, tag, value)}
 
   defp write({:el, array, subs}, value, env, spec) do
-    with {:ok, at} <- index(array, subs, env, spec),
-         do: {:ok, put_in(env, [array, at], value)}
+    then_ok(index(array, subs, env, spec), &{:ok, put_in(env, [array, &1], value)})
   end
 
   defp write({:mem, instance, sub, m}, value, env, spec) do
-    with {:ok, at} <- index(instance, [sub], env, spec),
-         do: {:ok, put_in(env, [instance, at, m], value)}
+    then_ok(index(instance, [sub], env, spec), &{:ok, put_in(env, [instance, &1, m], value)})
   end
 
   defp write({:bit, container, number}, value, env, spec) do
     type = type_of(container, spec)
 
-    with {:ok, was} <- read(container, env, spec),
-         {:ok, n} <- bit_number(number, type, env),
-         do: write(container, with_bit(type, was, n, value), env, spec)
+    then_ok(read(container, env, spec), fn was ->
+      then_ok(bit_number(number, type, env), fn n ->
+        write(container, with_bit(type, was, n, value), env, spec)
+      end)
+    end)
   end
 
   defp written(operand, value, env, spec) do
@@ -20880,35 +20914,34 @@ defmodule Logex.ApiContractTest.CrossTypeWalk do
     type = type_of(to, spec)
     reached_when(type_of(from, spec) not in [nil, type], :widened_move)
 
-    with {:ok, value} <- source(from, type, env, spec),
-         {:ok, env} <- written(to, held(type, value), env, spec),
-         do: {:ok, true, env}
+    then_ok(source(from, type, env, spec), fn value ->
+      then_ok(written(to, held(type, value), env, spec), &{:ok, true, &1})
+    end)
   end
 
   defp run({:conv, _word, {from, to, truncates}, operand, destination}, env, spec) do
-    with {:ok, value} <- source(operand, from, env, spec) do
+    then_ok(source(operand, from, env, spec), fn value ->
       {power, value} = converted(from, to, truncates, held(from, value))
-
-      with {:ok, env} <- written(destination, value, env, spec), do: {:ok, power, env}
-    end
+      then_ok(written(destination, value, env, spec), &{:ok, power, &1})
+    end)
   end
 
   defp run({:add, x, y, to}, env, spec) do
     type = type_of(to, spec)
 
-    with {:ok, a} <- source(x, type, env, spec),
-         {:ok, b} <- source(y, type, env, spec) do
-      {power, value} = sum(type, a, b)
-
-      with {:ok, env} <- written(to, value, env, spec), do: {:ok, power, env}
-    end
+    then_ok(source(x, type, env, spec), fn a ->
+      then_ok(source(y, type, env, spec), fn b ->
+        {power, value} = sum(type, a, b)
+        then_ok(written(to, value, env, spec), &{:ok, power, &1})
+      end)
+    end)
   end
 
   defp run({:cal, from, to}, env, spec) do
     {i, o} = spec.block
     reached(:called)
 
-    with {:ok, value} <- source(from, i, env, spec) do
+    then_ok(source(from, i, env, spec), fn value ->
       inside = held(i, value)
       out = held(o, inside)
 
@@ -20916,16 +20949,17 @@ defmodule Logex.ApiContractTest.CrossTypeWalk do
         Map.merge(env, %{"b" => %{"i" => inside, "o" => out, "w" => @block_w}, "zw" => @block_w})
 
       called_out(to, out, env, spec)
-    end
+    end)
   end
 
   defp run({op, x, y, to}, env, spec) when op in [:and, :or, :xor] do
     type = type_of(to, spec)
 
-    with {:ok, a} <- source(x, type, env, spec),
-         {:ok, b} <- source(y, type, env, spec),
-         {:ok, env} <- written(to, masked_value(op, type, a, b), env, spec),
-         do: {:ok, true, env}
+    then_ok(source(x, type, env, spec), fn a ->
+      then_ok(source(y, type, env, spec), fn b ->
+        then_ok(written(to, masked_value(op, type, a, b), env, spec), &{:ok, true, &1})
+      end)
+    end)
   end
 
   # Decisions 214 and 165, restated: `not` and a shift in their source's own bits, a
@@ -20937,9 +20971,12 @@ defmodule Logex.ApiContractTest.CrossTypeWalk do
     from = type_of(x, spec) || type
     reached_when(from != type, :not_wider)
 
-    with {:ok, a} <- source(x, type, env, spec),
-         {:ok, env} <- written(to, valued(from, ones(from) - pattern(from, a)), env, spec),
-         do: {:ok, true, env}
+    then_ok(source(x, type, env, spec), fn a ->
+      then_ok(
+        written(to, valued(from, ones(from) - pattern(from, a)), env, spec),
+        &{:ok, true, &1}
+      )
+    end)
   end
 
   defp run({op, x, n, to}, env, spec) when op in [:shl, :shr, :rol, :ror] do
@@ -20947,11 +20984,12 @@ defmodule Logex.ApiContractTest.CrossTypeWalk do
     from = type_of(x, spec) || type
     reached_when(from != type, :shift_wider)
 
-    with {:ok, a} <- source(x, type, env, spec),
-         {:ok, count} <- source(n, nil, env, spec) do
-      {power, value} = shift(op, from, a, count)
-      with {:ok, env} <- written(to, value, env, spec), do: {:ok, power, env}
-    end
+    then_ok(source(x, type, env, spec), fn a ->
+      then_ok(source(n, nil, env, spec), fn count ->
+        {power, value} = shift(op, from, a, count)
+        then_ok(written(to, value, env, spec), &{:ok, power, &1})
+      end)
+    end)
   end
 
   defp ones(type), do: Integer.pow(2, width(type)) - 1
@@ -20981,8 +21019,7 @@ defmodule Logex.ApiContractTest.CrossTypeWalk do
   end
 
   defp called_out(to, out, env, spec) do
-    with {:ok, env} <- written(to, held(type_of(to, spec), out), env, spec),
-         do: {:ok, true, env}
+    then_ok(written(to, held(type_of(to, spec), out), env, spec), &{:ok, true, &1})
   end
 
   # An integer sum wrapped into its type, with no power where it did not fit (decision
@@ -22276,7 +22313,10 @@ defmodule Logex.ApiContractTest.HoldWalk do
   defp other_side(_spec, w), do: w.original.spec
 
   defp type_of(spec, instance),
-    do: Enum.find_value(spec.instances, fn i -> i.name == instance && i.type end)
+    do: Enum.find_value(spec.instances, &type_of_named(&1, instance))
+
+  defp type_of_named(%{name: name, type: type}, name), do: type
+  defp type_of_named(_other, _name), do: nil
 
   defp held?(held, point),
     do: is_map_key(held, point) or is_map_key(held, hd(String.split(point, "[")))
@@ -22321,7 +22361,10 @@ defmodule Logex.ApiContractTest.HoldWalk do
   defp first(lines), do: Enum.min(lines)
 
   defp rung_at(reads, line),
-    do: Enum.find_value(reads, fn {_key, {l, text}} -> l == line && text end)
+    do: Enum.find_value(reads, &text_at(&1, line))
+
+  defp text_at({_key, {line, text}}, line), do: text
+  defp text_at(_other, _line), do: nil
 
   defp version_of(spec, instance),
     do: spec.types[Enum.find(spec.instances, &(&1.name == instance)).type]
@@ -22429,11 +22472,16 @@ defmodule Logex.ApiContractTest.HoldWalk do
   defp line_of("", line), do: line
   defp line_of(running, _line), do: String.to_integer(running)
 
-  defp configured_line(config, {instance, member, global}),
-    do:
-      Enum.find_value(config.connections, fn c ->
-        {c.instance, c.member, c.to} == {instance, member, global} && c.line
-      end)
+  defp configured_line(config, connected),
+    do: Enum.find_value(config.connections, &line_connecting(&1, connected))
+
+  defp line_connecting(
+         %{instance: instance, member: member, to: global, line: line},
+         {instance, member, global}
+       ),
+       do: line
+
+  defp line_connecting(_other, _connected), do: nil
 
   # The connection of `member`, or of its array wired whole for an element `la[k]`.
   defp connection(spec, {instance, member, global}),

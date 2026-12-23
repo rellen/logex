@@ -239,9 +239,13 @@ defmodule Page do
   end
 
   defp inner(line, quoted, indent) do
-    {_quoted, body} = unquoted(quoted && Regex.run(@quote, line), line)
+    {_quoted, body} = unquoted(quote_of(quoted, line), line)
     String.replace_prefix(body, indent, "")
   end
+
+  # The quote's marker of a line inside a quoted block, false outside one.
+  defp quote_of(true, line), do: Regex.run(@quote, line)
+  defp quote_of(false, _line), do: false
 
   defp lang(info), do: info |> String.split(~r/\s+/, parts: 2) |> hd()
   defp word?(info), do: Regex.match?(~r/^[A-Za-z0-9_+-]*$/, info)

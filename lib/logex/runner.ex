@@ -3510,7 +3510,7 @@ defmodule Logex.Runner do
   # the continuous task's name, or `:none` where none is declared, `continuous`, nil for
   # none; and each task's watchdog (decisions 111 and 129).
   defp timing(%Configuration{tasks: tasks, instances: instances} = configuration) do
-    named = Enum.find_value(tasks, :none, &(&1.continuous && &1.name))
+    named = Enum.find_value(tasks, :none, &continuous_name/1)
     timed = for %Configuration.Task{continuous: false, name: name} <- tasks, do: name
     untimed = Enum.any?(instances, &(&1.task not in timed))
 
@@ -3538,6 +3538,9 @@ defmodule Logex.Runner do
 
   # A continuous line that runs no instance times no round: its watchdog then times
   # nothing (decision 111), and a round of timed tasks alone is no round of its.
+  defp continuous_name(%Configuration.Task{continuous: true, name: name}), do: name
+  defp continuous_name(%Configuration.Task{}), do: nil
+
   defp continuous(false, _named), do: nil
   defp continuous(true, named), do: named
 
@@ -4127,7 +4130,7 @@ defmodule Logex.Runner do
   # The first device, in name order, heard within `limit` of `now`, or nil.
   defp heard_within(now, limit, %{devices: devices, heard: heard}) do
     Enum.find_value(devices, fn {name, _pid, _points} ->
-      now - Map.fetch!(heard, name) <= limit && name
+      given(now - Map.fetch!(heard, name) <= limit, name)
     end)
   end
 
@@ -4151,9 +4154,13 @@ defmodule Logex.Runner do
 
   defp unheard(now, limit, %{devices: devices, heard: heard}) do
     Enum.find_value(devices, fn {name, pid, _points} ->
-      now - Map.fetch!(heard, name) > limit && {name, pid}
+      given(now - Map.fetch!(heard, name) > limit, {name, pid})
     end)
   end
+
+  # What a search of the devices gives for one: `value` where the test holds, or nil.
+  defp given(true, value), do: value
+  defp given(false, _value), do: nil
 
   defp heard_at(at, nil), do: at
   defp heard_at(at, turn), do: max(at, turn)

@@ -27,7 +27,7 @@ This page uses these words of the code of the suite:
 
 | Word | Meaning |
 |---|---|
-| Conditional | A `case`, `cond`, `if` or `unless` expression of Elixir |
+| Conditional | A `case`, `cond`, `if`, `unless`, `with` or `&&` expression of Elixir |
 | ExUnit test | A test of the suite. This record uses "test" alone for no other thing |
 | Walk | An ExUnit test of `api_contract_test.exs` that makes random programs, [inputs](../../guides/reference/glossary.md#input) and steps from a seed. It compares each result with an oracle. It is not `Logex.Walk` |
 | Draw | A function of a walk that makes a random program, input, step or [fault](../../guides/reference/glossary.md#fault) |
@@ -59,7 +59,9 @@ is a rule for the Elixir code of logex, not for a ladder
 ### The rule
 
 Write each choice as a function with 1 clause for each case, with patterns and guards. Do
-not write `case`, `cond`, `if` or `unless`. This is also true for a conditional on 1 line,
+not write `case`, `cond`, `if`, `unless`, `with` or `&&`. Decision 655 added `with` and
+`&&`. A script under `scripts/` can hold them, except `scripts/page.exs`. The rule is also
+true for a conditional on 1 line,
 `if(x, do: 1, else: 0)`, and for a conditional through its module, `Kernel.if(x, do: 1)`.
 
 These 2 blocks show the change of commit `a9ae919`. Before it, 2 functions of
@@ -259,7 +261,7 @@ The costs:
 
 ## The decisions that this record sums up
 
-This record sums up decisions 264 and 656 of
+This record sums up decisions 264, 655 and 656 of
 [`docs/organisation.md`](../organisation.md#7-decisions). Decision 517 (b) puts the
 examples under `examples/`, and decision 546 (d) makes `scripts/page.exs` the reading of
 a page. `PLAN.md` keeps the history: question 5 of the review of M5-15, the review of

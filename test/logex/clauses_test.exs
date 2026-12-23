@@ -4,7 +4,7 @@ defmodule Logex.ClausesTest do
   the walks' and the end-to-end tests' oracles. Each module of `api_contract_test.exs`
   names its draws, the functions that draw a program, an input, a step or a fault at
   random or write a drawn program as text, in `@draws`; a `case`, `cond`, `if` or
-  `unless` lies only in one of them, and every other function, macro and test, each
+  `unless`, and since decision 655 a `with` or a `&&`, lies only in one of them, and every other function, macro and test, each
   oracle and the harness that compares it with logex, and every other form of a module's
   body, a `setup`, a module attribute's anonymous function or the body's own code, is
   clauses. `end_to_end_test.exs` holds none, nor does `readme_test.exs`, the harness that
@@ -12,14 +12,18 @@ defmodule Logex.ClausesTest do
   through, nor any example, a script under `examples/` (decision 517 (b)),
   and in each file the code outside every module, its top level, is
   read as a module's body is. A script under `scripts/` is in the manner of
-  `scripts/failed.exs`: it may hold a `case`, and no `cond`, `if` or `unless`. The files are read as syntax trees, so that a
+  `scripts/failed.exs`: it may hold a `case`, a `with` and a `&&`, and no `cond`, `if` or
+  `unless`. The files are read as syntax trees, so that a
   conditional in a string, a comment or a heredoc is none and one written inline,
   `if(x, do: 1, else: 0)`, or through its module, `Kernel.if(x, do: 1)`, is one.
   """
   use ExUnit.Case, async: true
 
   @root Path.expand("../..", __DIR__)
-  @kinds [:case, :cond, :if, :unless]
+  # Decision 655: `with` and `&&` are conditionals too, everywhere but in a script of
+  # scripts/ other than `page.exs`, and in a draw.
+  @kinds [:case, :cond, :if, :unless, :with, :&&]
+  @scripted [:cond, :if, :unless]
   @defs [:def, :defp, :defmacro, :defmacrop]
   @kernel [[:Kernel], [:Kernel, :SpecialForms]]
   @each_example "Module.concat(Logex.ReadmeTest, Logex.ReadmeTest.Examples.named(example))"
@@ -89,7 +93,7 @@ defmodule Logex.ClausesTest do
       for path <- scripts,
           {module, %{conditionals: conditionals}} <- modules(path),
           {owner, line, kind} <- conditionals,
-          kind != :case,
+          kind in @scripted,
           do: {Path.basename(path), module, owner, line, kind}
 
     assert found == []
@@ -228,6 +232,37 @@ defmodule Logex.ClausesTest do
              {:o, :cond},
              {"test t", :unless},
              {"the module's body", :if}
+           ]
+  end
+
+  # Decision 655: a `with` and a `&&` are found, written through their module too; a `||`
+  # and an `and`, a variable of the name `with` and a `&&` in a string are none.
+  test "the reading finds a with and a &&" do
+    source = ~S'''
+    defmodule M do
+      def w(x), do: with({:ok, y} <- x, do: y)
+
+      def block(x) do
+        with {:ok, y} <- x do
+          y
+        end
+      end
+
+      def a(x), do: x && 1
+      def k(x), do: Kernel.&&(x, 1)
+      def capture(x), do: Enum.map(x, &(&1 && 1))
+      def none(with), do: with || (with and "x && y")
+    end
+    '''
+
+    assert %{M => %{conditionals: found}} = read(source)
+
+    assert Enum.map(found, fn {name, _line, kind} -> {name, kind} end) == [
+             {:w, :with},
+             {:block, :with},
+             {:a, :&&},
+             {:k, :&&},
+             {:capture, :&&}
            ]
   end
 

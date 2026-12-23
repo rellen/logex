@@ -900,4 +900,5 @@ starts by deleting ExUnit's failures manifest, so the tests they name are that r
 - **`scripts/page.exs`** has no command: it is the one reading of a page's Markdown the
   four above and the examples' test share, and the page's name in the site. The scripts
   written in Elixir hold a `case` where a value is told apart, function clauses for the
-  rest, and no `cond`, `if` or `unless` (`test/logex/clauses_test.exs`).
+  rest, and no `cond`, `if` or `unless`; `scripts/page.exs` holds no conditional at all, a
+  `with` and a `&&` among them (`test/logex/clauses_test.exs`).

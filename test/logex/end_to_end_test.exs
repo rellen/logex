@@ -935,7 +935,10 @@ defmodule Logex.EndToEndTest do
       trace
     end
 
-    defp done_at(trace), do: Enum.find_value(trace, fn {now, out} -> out["done"] == 1 && now end)
+    defp done_at(trace), do: Enum.find_value(trace, &done_now/1)
+
+    defp done_now({now, %{"done" => 1}}), do: now
+    defp done_now({_now, _not_done}), do: nil
 
     # PLAN.md M1-6, decision 6: before the model is called settled, one program type, two
     # instances on 10 ms and 50 ms tasks, and .acc reaching the preset at the same logical
@@ -2915,7 +2918,7 @@ defmodule Logex.EndToEndTest do
       plant = files["plant.logex"]
       motor = files["motor.ld"]
 
-      assert Enum.map(diagnostics, &{&1.file && Path.basename(&1.file), &1.line, &1.message}) == [
+      assert Enum.map(diagnostics, &{base_name(&1.file), &1.line, &1.message}) == [
                {plant_file(refused), line_of(plant, "task trip"),
                 "task `trip`'s single changes from `estop` to `pb_reset`: a task's single changes only with a restart"},
                {plant_file(refused), line_of(plant, "task extra"),
@@ -2928,6 +2931,9 @@ defmodule Logex.EndToEndTest do
                 "`running_ms` is a dint in the running program and a bool in the candidate: a tag's type changes only with a restart"}
              ]
     end
+
+    defp base_name(nil), do: nil
+    defp base_name(file), do: Path.basename(file)
 
     defp plant_file(%Configuration{file: nil}), do: nil
     defp plant_file(%Configuration{}), do: "plant.logex"

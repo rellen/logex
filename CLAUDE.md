@@ -385,12 +385,12 @@ asserts its reach, and a growth test compares reductions at two sizes, never tim
   rule the diff adds (`scripts/mutate.sh`). Never skip, disable or weaken a test to get to
   green.
 - **Clauses, not conditionals.** Use pattern matching with multiple function clauses, not
-  `case`, `cond`, `if` or `unless`, in `lib/` and in every walk's and end-to-end test's
-  oracle and harness, README's included, and `scripts/page.exs`, which that harness reads
-  through; only a draw a walk's module names in `@draws` may hold one, never a `setup`,
-  a macro or an attribute's function, nor one written `Kernel.if`. Any other script
-  under `scripts/` may hold a `case`, and no `cond`, `if` or `unless`
-  (`clauses_test.exs`, decision 264).
+  `case`, `cond`, `if`, `unless`, `with` or `&&`, in `lib/`, the examples, every walk's and
+  end-to-end test's oracle and harness, README's included, and `scripts/page.exs`, which
+  that harness reads through; only a draw a walk's module names in `@draws` may hold one,
+  never a `setup`, a macro or an attribute's function, nor one written through `Kernel`.
+  Any other script under `scripts/` may hold a `case`, a `with` or a `&&`, and no `cond`,
+  `if` or `unless` (`clauses_test.exs`, decisions 264 and 655).
 - **Nothing compiles a user's program to BEAM.** Every front end ends in
   `%Logex.Program{}` data that `Logex.Runtime` interprets, and none puts the Elixir
   compiler on the path that changes a running program (`PLAN.md` §6, `docs/organisation.md`

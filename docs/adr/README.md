@@ -117,7 +117,8 @@ not split section 7 into 1 file for each decision, because each citation then mu
   as a [diagnostic](../../guides/reference/glossary.md#diagnostic). logex raises an
   `ArgumentError` for an error of the host.
 - **[0009. Clauses, not conditionals](0009-clauses-not-conditionals.md)**: the code of
-  `lib/` writes each choice as function clauses, not `case`, `cond`, `if` or `unless`.
+  `lib/` writes each choice as function clauses, not `case`, `cond`, `if`, `unless`,
+  `with` or `&&`.
   The 3 `case` expressions of the parser are the only exception.
   `test/logex/clauses_test.exs` checks it.
 - **[0010. A fault does not stop a scan](0010-a-fault-does-not-stop-a-scan.md)**: a
