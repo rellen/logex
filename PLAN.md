@@ -67,7 +67,8 @@ and the order from here, RV-34, RV-23, RV-25 and DOC-2.)* *(2026-12-23: RV-34 ha
 `ee60900`; the maintainer's answers to its questions 1 to 35 are recorded as decisions
 642–676; and the maintainer asked for the order from here to be RV-35, the build of seven
 of those answers, then RV-25. RV-23, DOC-2 and questions 36 to 44 wait.)* *(2026-12-23:
-RV-35 is built on branch `rv35`, "RV-35 as built" below, its questions not yet asked.)*
+RV-35 is built on branch `rv35`, "RV-35 as built" below, its questions not yet asked.)* *(2026-12-23: RV-25 is
+built on branch `rv25`, "RV-25 as built" below.)*
 
 **§2 (Milestone 0) is complete.** It is kept as the record of what was wrong and why each
 fix took the shape it did, so its present tense describes the code *before* those commits.
@@ -27023,6 +27024,28 @@ behaviour. Seven are not built yet, and RV-35 builds them. The maintainer asked 
   Found by the fix, not fixed: an `:added` report gives a block's array of an elementary
   type, `{:added, "s1.limits", {3, 4}}`, and every array inside an added instance's map,
   as the state's tuples, where a report gives a host a list (`Logex.Edit`'s "Arrays").
+
+**RV-25 as built** (2026-12-23, branch `rv25` over `afa9694`). A move: no rule, message
+or public function changes, and no test is added, removed or renamed.
+
+- `lib/logex/runner.ex` keeps `Logex.Runner`'s public calls, callbacks, types and
+  moduledoc. Its other functions are in fifteen internal modules under
+  `lib/logex/runner/`: `options`, `files`, `start`, `stop`, `times`, `schedule`,
+  `rounds`, `devices`, `outputs`, `trip`, `requests`, `events`, `forcing`, `forces` and
+  `store`. Read from the syntax trees, each function, attribute, type and spec is as it
+  was, each call across modules read as the local call it was and `Logex.Runner` as the
+  old `__MODULE__`; four modules that quote a word each hold `quoted/1`, and the file's
+  four section rules are gone.
+- The walks are in `test/logex/api_contract*.exs`, a file a family of walks, what more
+  than one uses in `api_contract_helper.exs`, which `mix test` passes over by its name,
+  `_helper.exs`, so `mix.exs` is unchanged. Each function and test body is as it was.
+  Eighteen tests are in new modules, `Logex.ApiContractTest.<Family>Walk`; each family's
+  modules run beside the others.
+- The tests that named where the runner's code stands follow it: the two clocks that read
+  a stack for a function of the runner, `dropped_answers_test.exs`'s marks,
+  `runtime_test.exs`'s readers of the time, where `Logex.Runner.Forces` stands for
+  `Logex.Runner`, and `clauses_test.exs`, which reads every file of the walks and names
+  the modules that hold draws.
 
 ### Milestones 6 to 13 — proposed 2026-10-27
 
