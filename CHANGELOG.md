@@ -211,6 +211,17 @@ API".
   ``no global `pbb` — did you mean `pb`?``, beside the compile's mistakes. Look for: a
   test or a tool that reads these messages whole, or counts a configuration's diagnostics.
 
+- **A conversion logex lacks, and a mnemonic of three letters, are told more** (decisions
+  643 and 644): an unknown word shaped as a conversion, `<from>_to_<to>` or
+  `<from>_trunc_<to>` with `<from>` a type, is told the conversions from that type,
+  ``unknown instruction `int_to_bool` — the conversions from `int` are `int_to_sint`,
+  ...``, where it was offered the nearest mnemonic, `int_to_lword`; a `bool`'s is told
+  nothing more, `bool` having none. A word of three letters is offered the mnemonic one
+  letter changed, left out or added, a coil first, ``unknown instruction `otx` — did you
+  mean `ote`?``, where it was offered none or the nearest by the search. These readings of
+  where the decisions are silent are provisional (`PLAN.md`'s RV-35, questions 1 to 3).
+  Look for: a test or a tool that reads these messages whole.
+
 ### The host's API
 
 - **`Logex.compile/2` takes `declared:`** (decision 607), the tags `Logex.Tag.new!/5`

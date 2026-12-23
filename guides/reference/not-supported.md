@@ -71,7 +71,7 @@ shorter than the time between 2 reads of its device, unless the device reports i
 | Structured Text, Function Block Diagram, Sequential Function Chart, Instruction List | A diagnostic. Example: ``illegal character ":"`` for an assignment `:=` (wrong text 1), ``unknown instruction `LD` `` (wrong text 2). | [Rungs](glossary.md#rung) in the dialect of logex. [Source syntax](source-syntax.md) gives the syntax. |
 | A graphical editor | logex has no editor. A program is a text file. | A text editor |
 | The text of IEC 61131-3, or the export file of a vendor tool | logex reads neither. It has the [mnemonics](glossary.md#mnemonic) of the [conventional set](glossary.md#conventional-set), but not its [operands](glossary.md#operand), such as `T4:5/DN`. | Write each rung again. [Port a program](../howto/port-a-program.md) gives the steps. |
-| A subroutine and `jsr` | ``unknown instruction `jsr` `` (wrong text 3) | A [function block](glossary.md#function-block), and `cal` to run it. [Function blocks](function-blocks.md) gives the rules. |
+| A subroutine and `jsr` | ``unknown instruction `jsr` `` (wrong text 3). `osr` is offered for its spelling and is no subroutine | A [function block](glossary.md#function-block), and `cal` to run it. [Function blocks](function-blocks.md) gives the rules. |
 | A function, IEC `FUNCTION` | A `.ld` file holds a program or a function block. logex reads `function` as an instruction: ``unknown instruction `function` ``. | A function block |
 
 [The dialect and IEC 61131-3](../explanation/the-dialect-and-iec.md) explains why logex
@@ -338,7 +338,7 @@ $ mix run not-supported-program.exs
  2  LD start
       line 17: unknown instruction `LD`
  3  xic start jsr belt
-      line 17: unknown instruction `jsr`
+      line 17: unknown instruction `jsr` — did you mean `osr`?
  4  var delay time
       line 17: unknown type `time`: logex has `bool`, `sint`, `int`, `dint`,
       `lint`, `usint`, `uint`, `udint`, `ulint`, `real`, `lreal`, `byte`,
@@ -427,15 +427,26 @@ $ mix run not-supported-program.exs
 31  xic start bool_to_int eye count
       line 17: unknown instruction `bool_to_int`
 32  xic start int_to_bool slot lamp
-      line 17: unknown instruction `int_to_bool` — did you mean
-      `int_to_lword`?
+      line 17: unknown instruction `int_to_bool` — the conversions from `int`
+      are `int_to_sint`, `int_to_dint`, `int_to_lint`, `int_to_usint`,
+      `int_to_uint`, `int_to_udint`, `int_to_ulint`, `int_to_real`,
+      `int_to_lreal`, `int_to_byte`, `int_to_word`, `int_to_dword`,
+      `int_to_lword`
 33  xic start bcd_to_int status slot
       line 17: unknown instruction `bcd_to_int`
 34  xic start int_to_bcd slot status
-      line 17: unknown instruction `int_to_bcd` — did you mean `int_to_byte`?
+      line 17: unknown instruction `int_to_bcd` — the conversions from `int`
+      are `int_to_sint`, `int_to_dint`, `int_to_lint`, `int_to_usint`,
+      `int_to_uint`, `int_to_udint`, `int_to_ulint`, `int_to_real`,
+      `int_to_lreal`, `int_to_byte`, `int_to_word`, `int_to_dword`,
+      `int_to_lword`
 35  xic start real_to_dword speed pattern
-      line 17: unknown instruction `real_to_dword` — did you mean
-      `real_to_dint`?
+      line 17: unknown instruction `real_to_dword` — the conversions from
+      `real` are `real_to_sint`, `real_to_int`, `real_to_dint`, `real_to_lint`,
+      `real_to_usint`, `real_to_uint`, `real_to_udint`, `real_to_ulint`,
+      `real_to_lreal`, `real_trunc_sint`, `real_trunc_int`, `real_trunc_dint`,
+      `real_trunc_lint`, `real_trunc_usint`, `real_trunc_uint`,
+      `real_trunc_udint`, `real_trunc_ulint`
 36  xic start res t1
       line 17: unknown instruction `res`
 37  xic start mcr

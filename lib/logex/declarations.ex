@@ -427,6 +427,10 @@ defmodule Logex.Declarations do
   def offer(name, names, shown, kind, build), do: {:offer, name, names, {shown, kind}, build}
 
   @doc false
+  # A did-you-mean found already (decision 644), one of the hundred as `offer/5`'s are.
+  def offer_found(suggestion, build), do: {:found, suggestion, build}
+
+  @doc false
   # A message an offer's `build` makes that ends with a list of names, `list` making it and
   # `key` naming it: given in full among the first hundred, and after them once.
   def listing(message, key, list), do: {:listing, message, key, list}
@@ -448,6 +452,13 @@ defmodule Logex.Declarations do
          made(d, build.(suggest(name, candidates(names), shown, kind)), {count + 1, listed}, true)
 
   defp offering(%Diagnostic{message: {:offer, _name, _names, _how, build}} = d, state),
+    do: made(d, build.(""), state, false)
+
+  defp offering(%Diagnostic{message: {:found, suggestion, build}} = d, {count, listed})
+       when count < @offered,
+       do: made(d, build.(suggestion), {count + 1, listed}, true)
+
+  defp offering(%Diagnostic{message: {:found, _suggestion, build}} = d, state),
     do: made(d, build.(""), state, false)
 
   defp offering(diagnostic, state), do: {diagnostic, state}

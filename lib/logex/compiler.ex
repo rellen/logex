@@ -539,6 +539,26 @@ defmodule Logex.Compiler do
   # The mnemonics in their order, the names an unknown instruction is offered (decision 599).
   @words @instructions |> Map.keys() |> Enum.sort()
 
+  # Decision 644: IEC's coils, and its pulse coils, offered before any other mnemonic.
+  @coils ~w(ote otl otu osr osf)
+  @coils_first @coils ++ (@words -- @coils)
+
+  # Decision 643: each type's word to the conversions from it, in the table's order, `[]`
+  # for a bool's.
+  @conversions_from (for %{word: from_word, type: from} <- Declarations.table(), into: %{} do
+                       to_each =
+                         for %{type: to} <- Declarations.table(),
+                             word = Declarations.conversion(from, to),
+                             do: word
+
+                       truncated =
+                         for to <- Declarations.integers(),
+                             from in @reals,
+                             do: "#{from}_trunc_#{to}"
+
+                       {from_word, {from_word, to_each ++ truncated}}
+                     end)
+
   # A proper list, each element passing `test`: Enum.all?/2 raises on an improper one.
   defp proper?([], _test), do: true
   defp proper?([element | rest], test), do: test.(element) and proper?(rest, test)
@@ -2970,13 +2990,71 @@ defmodule Logex.Compiler do
       "`#{word}` qualifies a declaration, straight after its section word, as in " <>
         "`var #{word} count dint`"
 
+  # Decision 643 (RV-35): a word shaped as a conversion, `<from>_to_<to>` or
+  # `<from>_trunc_<to>` with `<from>` a type, read in any case, is told the conversions from
+  # that type, and no other instruction: none where the type has none, a bool's.
+  defp unknown_word(_reserved, word) do
+    lowered = String.downcase(word)
+    converting_from(String.split(lowered, ["_to_", "_trunc_"], parts: 2), word, lowered)
+  end
+
+  defp converting_from([from, _to], word, lowered),
+    do: source_type(Map.fetch(@conversions_from, from), word, lowered)
+
+  defp converting_from(_no_conversion, word, lowered), do: nearest_word(word, lowered)
+
+  defp source_type({:ok, conversions}, word, _lowered), do: conversions_of(conversions, word)
+  defp source_type(:error, word, lowered), do: nearest_word(word, lowered)
+
+  # The list is one of the names a refusal of many gives once past the first hundred
+  # (decision 520), and no name is looked for.
+  defp conversions_of({_from, []}, word),
+    do: "unknown instruction `#{word}`"
+
+  defp conversions_of({from, words}, word),
+    do:
+      Declarations.offer(word, [], & &1, "instructions", fn _none ->
+        Declarations.listing("unknown instruction `#{word}`", {:conversions, from}, fn ->
+          " — the conversions from `#{from}` are " <> Enum.map_join(words, ", ", &"`#{&1}`")
+        end)
+      end)
+
+  # Decision 644 (RV-35): a word of three letters is offered the mnemonic one edit away,
+  # one letter changed, left out or added, the coils first and then the others in
+  # alphabetical order, under decision 520's hundred; where none is, as any other word.
+  defp nearest_word(word, lowered),
+    do: one_edit_away(one_edit(String.to_charlist(lowered)), word, lowered)
+
+  defp one_edit([_, _, _] = typed),
+    do: Enum.find(@coils_first, &one_edit?(typed, String.to_charlist(&1)))
+
+  defp one_edit(_not_three), do: nil
+
+  defp one_edit?([same | typed], [same | known]), do: one_edit?(typed, known)
+
+  defp one_edit?([_ | typed_rest] = typed, [_ | known_rest] = known),
+    do: typed_rest == known_rest or typed_rest == known or typed == known_rest
+
+  defp one_edit?([], [_]), do: true
+  defp one_edit?([_], []), do: true
+  defp one_edit?(_typed, _known), do: false
+
+  defp one_edit_away(nil, word, lowered), do: searched(word, lowered)
+
+  defp one_edit_away(mnemonic, word, _lowered),
+    do:
+      Declarations.offer_found(
+        " — did you mean `#{mnemonic}`?",
+        &("unknown instruction `#{word}`" <> &1)
+      )
+
   # Decision 599 (RV-34): an unknown instruction is offered the nearest mnemonic, read in
   # any case as a mnemonic is, by the bounded search a tag's name has (decision 520), so
   # `otee` is told `ote` as `mov` is told `move`.
-  defp unknown_word(_reserved, word),
+  defp searched(word, lowered),
     do:
       Declarations.offer(
-        String.downcase(word),
+        lowered,
         @words,
         & &1,
         "instructions",

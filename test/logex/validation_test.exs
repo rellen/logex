@@ -1625,6 +1625,109 @@ defmodule Logex.ValidationTest do
                  "line 3: unknown instruction `mov` — did you mean `move`? (renamed to its IEC name)"
                ]
     end
+
+    # Decision 643: a conversion logex lacks is told the conversions from its source type,
+    # truncations among a real's, the word read in any case; a bool has none; a word whose
+    # source is no type keeps the nearest mnemonic.
+    test "a conversion logex lacks is told the conversions from its source type" do
+      head = "var_input a bool\nvar_output x bool\n"
+      int = ~w(sint dint lint usint uint udint ulint real lreal byte word dword lword)
+      int_list = Enum.map_join(int, ", ", &"`int_to_#{&1}`")
+
+      for word <- ~w(int_to_bool INT_TO_STRING int_to_int int_trunc_sint) do
+        assert told(head <> "xic a #{word} x") == [
+                 "line 3: unknown instruction `#{word}` — the conversions from `int` are " <>
+                   int_list
+               ]
+      end
+
+      integers = ~w(sint int dint lint usint uint udint ulint)
+
+      real_list =
+        Enum.map_join(
+          Enum.map(integers ++ ["lreal"], &"real_to_#{&1}") ++
+            Enum.map(integers, &"real_trunc_#{&1}"),
+          ", ",
+          &"`#{&1}`"
+        )
+
+      assert told(head <> "xic a real_to_bool x") == [
+               "line 3: unknown instruction `real_to_bool` — the conversions from `real` are " <>
+                 real_list
+             ]
+
+      assert told(head <> "xic a bool_to_int x") ==
+               ["line 3: unknown instruction `bool_to_int`"]
+
+      assert told(head <> "xic a itn_to_int x") ==
+               ["line 3: unknown instruction `itn_to_int` — did you mean `dint_to_int`?"]
+    end
+
+    # Decision 643 within decision 520: each of the first hundred unknown words is given
+    # its list, and after them a list is given once.
+    test "past a hundred unknown words, a conversions' list is given once" do
+      head = "var_input a bool\nvar_output x bool\n"
+      rungs = fn words -> head <> Enum.map_join(words, "\n", &"xic a #{&1} x") end
+
+      words = List.duplicate("int_to_bool", 102) ++ ["byte_to_bool", "byte_to_bool", "otx"]
+      told = told(rungs.(words))
+
+      assert Enum.map(told, &(&1 =~ "the conversions from `int`")) ==
+               List.duplicate(true, 100) ++ List.duplicate(false, 5)
+
+      assert Enum.drop(told, 100) == [
+               "line 103: unknown instruction `int_to_bool`",
+               "line 104: unknown instruction `int_to_bool`",
+               "line 105: unknown instruction `byte_to_bool` — the conversions from `byte` are " <>
+                 Enum.map_join(
+                   ~w(sint int dint lint usint uint udint ulint word dword lword),
+                   ", ",
+                   &"`byte_to_#{&1}`"
+                 ),
+               "line 106: unknown instruction `byte_to_bool`",
+               "line 107: unknown instruction `otx`"
+             ]
+    end
+
+    # Decision 644: a word of three letters is offered the mnemonic one edit away, a
+    # letter changed, left out or added, a coil before any other; two letters swapped are
+    # two edits; a word of two or four letters is searched as before.
+    test "a word of three letters is offered the mnemonic one edit away, the coils first" do
+      head = "var_input a bool\nvar_output x bool\n"
+
+      offered = fn word, mnemonic ->
+        assert told(head <> "xic a #{word} x") == [
+                 "line 3: unknown instruction `#{word}` — did you mean `#{mnemonic}`?"
+               ]
+      end
+
+      # `ote`, `otl`, `otu` are each one edit from `otx`: the first coil is offered.
+      offered.("otx", "ote")
+      offered.("OTX", "ote")
+      # `oeq` is `eq` with a letter added, and no coil's: `eq` is offered.
+      offered.("oeq", "eq")
+      # `lte` is `le` and `lt` with a letter added, and `ote` with one changed: the coil,
+      # though the others come first in the alphabet.
+      offered.("lte", "ote")
+      # No coil is one edit away: the first mnemonic in the alphabet's order, `xic` of
+      # `xic` and `xio`.
+      offered.("xit", "xic")
+      # A letter added to `ne`, and one left out of `move`.
+      offered.("nex", "ne")
+      offered.("mve", "move")
+
+      assert told(head <> "xic a oet x") == ["line 3: unknown instruction `oet`"]
+      assert told(head <> "xic a zzz x") == ["line 3: unknown instruction `zzz`"]
+    end
+
+    # Decision 644 within decision 520: past a hundred unknown words none is offered.
+    test "past a hundred unknown words, a word of three letters is offered nothing" do
+      head = "var_input a bool\nvar_output x bool\n"
+      rungs = head <> Enum.map_join(1..101, "\n", fn _ -> "xic a otx x" end)
+
+      assert Enum.map(told(rungs), &(&1 =~ "did you mean")) ==
+               List.duplicate(true, 100) ++ [false]
+    end
   end
 
   # Decision 636 (RV-34): a list of names a diagnostic gives shows the first hundred in its

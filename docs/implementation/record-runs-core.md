@@ -219,7 +219,7 @@ t=30  k1=0 k2=1  boxes=0  ran c1 p1
 t=40  k1=0 k2=1  boxes=0  ran c1 p1
 t=50  k1=0 k2=1  boxes=0  ran c1 p1 c2
 line 4: `move` writes `boxes.cv`, but logic may write only `.r` and `.pv` of a ctu
-line 2: unknown instruction `jsr`
+line 2: unknown instruction `jsr` — did you mean `osr`?
 line 4: `g` cannot be a var_external in a function block's file: a block reaches no global of a configuration, so it takes one through a var_input, which the `cal` that runs it fills
 line 20: `c1.motor` is an instance's member: instances share a value only through a global, which one drives and the other reads
 line 19: `c2` leaves its var_input `stop` unconnected: connect it to a global or a constant, as in `c2.stop 0`

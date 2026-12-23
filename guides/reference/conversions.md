@@ -1520,37 +1520,67 @@ report.(16, rungs, &Logex.compile(tags <> &1, name: "wrong"))
 ```console
 $ mix run conversions-wrong-names.exs
 16  dint_to_dint a_dint d_dint
-      line 37: unknown instruction `dint_to_dint` — did you mean
-      `dint_to_udint`?
+      line 37: unknown instruction `dint_to_dint` — the conversions from
+      `dint` are `dint_to_sint`, `dint_to_int`, `dint_to_lint`, `dint_to_usint`,
+      `dint_to_uint`, `dint_to_udint`, `dint_to_ulint`, `dint_to_real`,
+      `dint_to_lreal`, `dint_to_byte`, `dint_to_word`, `dint_to_dword`,
+      `dint_to_lword`
 17  real_to_real a_real d_real
-      line 37: unknown instruction `real_to_real` — did you mean
-      `lreal_to_real`?
+      line 37: unknown instruction `real_to_real` — the conversions from
+      `real` are `real_to_sint`, `real_to_int`, `real_to_dint`, `real_to_lint`,
+      `real_to_usint`, `real_to_uint`, `real_to_udint`, `real_to_ulint`,
+      `real_to_lreal`, `real_trunc_sint`, `real_trunc_int`, `real_trunc_dint`,
+      `real_trunc_lint`, `real_trunc_usint`, `real_trunc_uint`,
+      `real_trunc_udint`, `real_trunc_ulint`
 18  bool_to_int a_bool d_int
       line 37: unknown instruction `bool_to_int`
 19  int_to_bool a_int d_bool
-      line 37: unknown instruction `int_to_bool` — did you mean
-      `int_to_lword`?
+      line 37: unknown instruction `int_to_bool` — the conversions from `int`
+      are `int_to_sint`, `int_to_dint`, `int_to_lint`, `int_to_usint`,
+      `int_to_uint`, `int_to_udint`, `int_to_ulint`, `int_to_real`,
+      `int_to_lreal`, `int_to_byte`, `int_to_word`, `int_to_dword`,
+      `int_to_lword`
 20  bool_to_word a_bool d_word
       line 37: unknown instruction `bool_to_word`
 21  word_to_bool a_word d_bool
-      line 37: unknown instruction `word_to_bool` — did you mean
-      `word_to_lword`?
+      line 37: unknown instruction `word_to_bool` — the conversions from
+      `word` are `word_to_sint`, `word_to_int`, `word_to_dint`, `word_to_lint`,
+      `word_to_usint`, `word_to_uint`, `word_to_udint`, `word_to_ulint`,
+      `word_to_byte`, `word_to_dword`, `word_to_lword`
 22  dword_to_real a_dword d_real
-      line 37: unknown instruction `dword_to_real` — did you mean
-      `dword_to_lword`?
+      line 37: unknown instruction `dword_to_real` — the conversions from
+      `dword` are `dword_to_sint`, `dword_to_int`, `dword_to_dint`,
+      `dword_to_lint`, `dword_to_usint`, `dword_to_uint`, `dword_to_udint`,
+      `dword_to_ulint`, `dword_to_byte`, `dword_to_word`, `dword_to_lword`
 23  real_to_dword a_real d_dword
-      line 37: unknown instruction `real_to_dword` — did you mean
-      `real_to_dint`?
+      line 37: unknown instruction `real_to_dword` — the conversions from
+      `real` are `real_to_sint`, `real_to_int`, `real_to_dint`, `real_to_lint`,
+      `real_to_usint`, `real_to_uint`, `real_to_udint`, `real_to_ulint`,
+      `real_to_lreal`, `real_trunc_sint`, `real_trunc_int`, `real_trunc_dint`,
+      `real_trunc_lint`, `real_trunc_usint`, `real_trunc_uint`,
+      `real_trunc_udint`, `real_trunc_ulint`
 24  int_to_bcd a_int d_word
-      line 37: unknown instruction `int_to_bcd` — did you mean `int_to_byte`?
+      line 37: unknown instruction `int_to_bcd` — the conversions from `int`
+      are `int_to_sint`, `int_to_dint`, `int_to_lint`, `int_to_usint`,
+      `int_to_uint`, `int_to_udint`, `int_to_ulint`, `int_to_real`,
+      `int_to_lreal`, `int_to_byte`, `int_to_word`, `int_to_dword`,
+      `int_to_lword`
 25  bcd_to_int a_word d_int
       line 37: unknown instruction `bcd_to_int`
 26  real_trunc_real a_real d_real
-      line 37: unknown instruction `real_trunc_real` — did you mean
-      `real_trunc_lint`?
+      line 37: unknown instruction `real_trunc_real` — the conversions from
+      `real` are `real_to_sint`, `real_to_int`, `real_to_dint`, `real_to_lint`,
+      `real_to_usint`, `real_to_uint`, `real_to_udint`, `real_to_ulint`,
+      `real_to_lreal`, `real_trunc_sint`, `real_trunc_int`, `real_trunc_dint`,
+      `real_trunc_lint`, `real_trunc_usint`, `real_trunc_uint`,
+      `real_trunc_udint`, `real_trunc_ulint`
 27  real_trunc_word a_real d_word
-      line 37: unknown instruction `real_trunc_word` — did you mean
-      `real_trunc_dint`?
+      line 37: unknown instruction `real_trunc_word` — the conversions from
+      `real` are `real_to_sint`, `real_to_int`, `real_to_dint`, `real_to_lint`,
+      `real_to_usint`, `real_to_uint`, `real_to_udint`, `real_to_ulint`,
+      `real_to_lreal`, `real_trunc_sint`, `real_trunc_int`, `real_trunc_dint`,
+      `real_trunc_lint`, `real_trunc_usint`, `real_trunc_uint`,
+      `real_trunc_udint`, `real_trunc_ulint`
 28  trunc_int a_real d_int
       line 37: unknown instruction `trunc_int`
 29  round a_real d_int
