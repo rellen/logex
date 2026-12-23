@@ -440,6 +440,12 @@ API".
   keys or holds one more, `%{__struct__: Logex.Tag}` or `Map.delete(tag, :type)`, which
   passed for a tag. Look for: a `rescue` of `FunctionClauseError` around those calls.
 
+- **`Logex.Runner.status/1`'s `retain` tells where no digest was checked** (decision
+  669), a new key, `unchecked`, `true` where a warm fresh start read a store of version 3,
+  2 or 1, a lamp panel's store of version 4 relabelled `logex retain 3` with its `digest`
+  line taken out among them, and `false` otherwise. The key, and that versions 2 and 1
+  count, are provisional (`PLAN.md`'s RV-35, questions 6 and 7). Look for: code that
+  compares the whole map of `retain`.
 - **`Logex.Runner.status/1`'s `forces_unknown` is a list of every set a cut write of the
   forces file held** (decision 600), newest first and each once, `[]` where none stands,
   where it was the newest set alone, or `nil`: an operator's panel whose writes of `eye`
@@ -596,11 +602,11 @@ API".
   publish.
 - **The answers to RV-34's questions** (decisions 642–676): each takes what RV-34 built,
   so that nothing a program or a host's call did is changed by their record, but for seven
-  that are not built yet and that RV-35 builds: a did-you-mean for a conversion logex
-  lacks (643) and for a mnemonic of three letters (644), the golden record's rule widened
-  (646), a key of the tag table that is no name (648), a host's state with no timer in it
-  (654), `with` and `&&` in the clauses check (655), and a store relabelled `logex retain
-  3` told by `status/1` (669). The others are a list's ten and a count (642), a `cal`
+  that RV-35 built: a did-you-mean for a conversion logex lacks (643) and for a mnemonic
+  of three letters (644), the golden record's rule widened (646), a key of the tag table
+  that is no name (648), a host's state with no timer in it (654), `with` and `&&` in the
+  clauses check (655), and a store relabelled `logex retain 3` told by `status/1` (669).
+  The others are a list's ten and a count (642), a `cal`
   beside a `move` (645), a ring of block files (647), the count's words (649), a retained
   array with an element out of range (650), the store's copies and digests (651, 652),
   `child_spec/1` (653), the parser's `case`s (656), the forces file's refusal (657–659),

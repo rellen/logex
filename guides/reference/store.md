@@ -1175,7 +1175,11 @@ start is a fresh start. It is warm unless the options give `start: :cold`.
 | `dropped` | What the fresh start dropped from the store, as `{path, reason}` |
 | `copy` | The copy that the fresh start made, or `nil` |
 | `warning` | The warning of a different program, or `nil` |
+| `unchecked` | `true` if the fresh start read a store that holds no digest, of `logex retain 3`, `logex retain 2` or `logex retain 1`. Else `false` |
 
+- `unchecked` is `true` for a store of `logex retain 4` that a person changed to
+  `logex retain 3` without its `digest` line. The start reads its values, with no check of
+  a digest.
 - `copy` is `nil` while the copy is owed, and if the start dropped nothing. `dropped` and
   `failed` tell the 2 cases apart.
 - `unknown` stays until a later write of that file succeeds or fails.

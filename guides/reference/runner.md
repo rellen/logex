@@ -636,7 +636,7 @@ answered.(answered, Task.yield(task, 10))
 | `forces_unread` | `{path, reason}` or `nil`: the forces file that the last start or restart did not read |
 | `forces_unknown` | A list of maps, or `[]`: the forces of each write of the forces file that took longer than `write_limit:`, the newest first |
 | `forcing` | A map or `nil`: the forces of the write of the forces file that is not complete |
-| `retain` | `nil` for a runner with no store. Else a map with the keys `path`, `written_at`, `failed`, `dropped`, `copy`, `unknown` and `warning`. [The store](store.md#the-status-of-the-store) gives each one. |
+| `retain` | `nil` for a runner with no store. Else a map with the keys `path`, `written_at`, `failed`, `dropped`, `copy`, `unknown`, `warning` and `unchecked`. [The store](store.md#the-status-of-the-store) gives each one. |
 
 The `watchdog` of each task and `idle:` must be more than the values of `runs` and
 `latest_wake` on the target computer.

@@ -1107,7 +1107,8 @@ defmodule Logex.Runner do
           dropped: Runtime.dropped(),
           copy: String.t() | nil,
           unknown: String.t() | nil,
-          warning: String.t() | nil
+          warning: String.t() | nil,
+          unchecked: boolean
         }
 
   @typedoc """
@@ -1480,7 +1481,11 @@ defmodule Logex.Runner do
   assembled online that never reached the files (decision 527), the message that says
   which differs (the moduledoc's "A fresh start"), for the runner's life, as `dropped` is,
   and since decision 528 sent to each subscription that takes `:retain` as it subscribes,
-  `{:retain, {:warning, message}}` (`subscribe/2`).
+  `{:retain, {:warning, message}}` (`subscribe/2`); and since decision 669 (RV-35)
+  `unchecked`, `true` where a warm fresh start read a store of version 3, 2 or 1, which
+  holds no digest, so that no digest was checked, a store of version 4 relabelled by hand
+  with its `digest` line taken out among them, and `false` otherwise, for the runner's
+  life, as `dropped` is.
   """
   @spec status(runner) :: status
   def status(runner), do: call(runner, :status)
@@ -5979,8 +5984,11 @@ defmodule Logex.Runner do
 
   defp matched!({:matched, runtime, written_at, stored, dropped}, text, path, configuration, _),
     do:
-      {runtime, matched_store(path, written_at, stored, dropped, configuration), nil,
-       copied(dropped, text)}
+      {runtime,
+       %{
+         matched_store(path, written_at, stored, dropped, configuration)
+         | unchecked: unchecked(text)
+       }, nil, copied(dropped, text)}
 
   defp matched!({:refused, message}, _text, _path, _configuration, _runtime),
     do: raise(ArgumentError, message)
@@ -5992,6 +6000,13 @@ defmodule Logex.Runner do
 
   defp matched!({:error, {:down, reason}}, _text, _path, _configuration, _runtime),
     do: exit(reason)
+
+  # Decision 669 (RV-35): no digest was checked in a store that reads and whose header is
+  # not version 4's: one of version 3, 2 or 1, which holds none, a store of version 4
+  # relabelled by hand with its `digest` line taken out among them. A store that reads has
+  # its header as its first line, so that alone is read.
+  defp unchecked("logex retain 4" <> _lines), do: false
+  defp unchecked(_older), do: true
 
   defp matched_store({given, _at} = path, written_at, stored, dropped, configuration) do
     by = Logex.Retain.written_by(configuration)
@@ -6050,6 +6065,7 @@ defmodule Logex.Runner do
       copy: nil,
       unknown: nil,
       warning: warning,
+      unchecked: false,
       owed: nil,
       by: by,
       edit_by: nil

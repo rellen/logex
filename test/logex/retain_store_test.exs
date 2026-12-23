@@ -2342,6 +2342,49 @@ defmodule Logex.RetainStoreTest do
       assert ["digest md5 " <> _, "end 16 lines", ""] = Enum.take(rest, -3)
     end
 
+    # Decision 669 (RV-35; the maintainer, 2026-11-27): a lamp panel's store relabelled
+    # `logex retain 3`, its `digest` line taken out and a value in it changed, is read,
+    # and `status/1` tells that no digest was checked; so of every
+    # store that holds none, version 2's and 1's; a store of version 4, a start with no
+    # store file and a cold start give false.
+    test "status/1 tells where no digest was checked", %{tmp_dir: dir} do
+      v1 =
+        @main_v2
+        |> String.replace("logex retain 2", "logex retain 1")
+        |> String.replace("end 13 lines\n", "")
+
+      edited = String.replace(@main_v3, "global total_boxes dint 41", "global total_boxes dint 7")
+
+      for {name, text, total} <- [{"v3", edited, 7}, {"v2", @main_v2, 41}, {"v1", v1, 41}] do
+        path = Path.join(dir, name)
+        File.mkdir_p!(path)
+        rig = rig(path)
+        File.write!(rig.store, text)
+        {:ok, runner} = Runner.start_link(rig.opts)
+        assert %{unchecked: true, warning: nil, dropped: []} = Runner.status(runner).retain
+        assert [^total | _] = values(runner)
+
+        # The stop writes version 4, which the next start checks.
+        assert Runner.stop(runner) == :ok
+        assert "logex retain 4\n" <> _ = File.read!(rig.store)
+
+        {:ok, again} = Runner.start_link(rig.opts)
+        assert %{unchecked: false} = Runner.status(again).retain
+        assert Runner.stop(again) == :ok
+
+        File.write!(rig.store, text)
+        {:ok, cold} = Runner.start_link(rig.opts ++ [start: :cold])
+        assert %{unchecked: false} = Runner.status(cold).retain
+        assert Runner.stop(cold) == :ok
+      end
+
+      path = Path.join(dir, "none")
+      File.mkdir_p!(path)
+      {:ok, runner} = Runner.start_link(rig(path).opts)
+      assert %{unchecked: false} = Runner.status(runner).retain
+      assert Runner.stop(runner) == :ok
+    end
+
     # Through the runner: a store whose scheme this logex does not read, a later logex's
     # after a rollback, refuses a warm start, no device read and the store as it was; a
     # cold start copies it first and writes a new store, naming md5; and a store whose
@@ -2789,7 +2832,8 @@ defmodule Logex.RetainStoreTest do
                dropped: [{"t1.boxes", {:retyped, "ctu", "ctu_int"}}],
                copy: copy,
                unknown: nil,
-               warning: warned(rig.store)
+               warning: warned(rig.store),
+               unchecked: false
              }
 
       # The store itself as it was until the first write over it, the period's, which
@@ -3613,7 +3657,8 @@ defmodule Logex.RetainStoreTest do
                dropped: [],
                copy: nil,
                unknown: nil,
-               warning: nil
+               warning: nil,
+               unchecked: false
              }
 
       assert Runner.stop(runner) == :ok
@@ -3645,7 +3690,8 @@ defmodule Logex.RetainStoreTest do
                dropped: [],
                copy: nil,
                unknown: nil,
-               warning: nil
+               warning: nil,
+               unchecked: false
              }
 
       assert Runner.stop(runner) == :ok
@@ -4026,7 +4072,8 @@ defmodule Logex.RetainStoreTest do
                dropped: [],
                copy: nil,
                unknown: nil,
-               warning: warning
+               warning: warning,
+               unchecked: false
              }
 
       assert values(runner) == kept
