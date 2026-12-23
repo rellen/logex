@@ -1,6 +1,6 @@
 # The documentation's site (decision 548), apart from CI's gates, which stay as they are.
 # Every push and pull request builds the site with scripts/docs.sh, on the toolchain
-# ci.yml pins, Erlang/OTP 28 and Elixir 1.20.4: the build is red on a warning or a dead
+# ci.yml pins, Erlang/OTP 28 and Elixir 1.20.5: the build is red on a warning or a dead
 # link docs/site-warnings.txt does not list, no step skipped and no failure let pass
 # (test/logex/docs_test.exs). A push to main then publishes the built site to GitHub
 # Pages, with GitHub's own actions and the least permissions they need.
@@ -27,7 +27,7 @@ jobs:
       pages: read
     env:
       OTP_VERSION: "28"
-      ELIXIR_VERSION: "1.20.4"
+      ELIXIR_VERSION: "1.20.5"
     outputs:
       publish: ${{ steps.pages.outputs.publish }}
     steps:

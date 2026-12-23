@@ -1051,7 +1051,7 @@ defmodule Logex.DocsTest do
 
       assert elem(docs, 0) == [
                ~S|      OTP_VERSION: "28"|,
-               ~S|      ELIXIR_VERSION: "1.20.4"|
+               ~S|      ELIXIR_VERSION: "1.20.5"|
              ]
     end
 

@@ -3,7 +3,7 @@
 # code, the suite's step naming the tests a red run failed, and the fifth OTP's own
 # Dialyzer (decision 515 (c)), behind its PLT's cache. Every push and pull request runs
 # them all, no step skipped and no failure let pass (test/logex/scripts_test.exs). The
-# toolchain is the pair mix.exs and shell.nix pin: Erlang/OTP 28 and Elixir 1.20.4.
+# toolchain is the pair mix.exs and shell.nix pin: Erlang/OTP 28 and Elixir 1.20.5.
 name: CI
 
 on:
@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       OTP_VERSION: "28"
-      ELIXIR_VERSION: "1.20.4"
+      ELIXIR_VERSION: "1.20.5"
     steps:
       - uses: actions/checkout@v6
 

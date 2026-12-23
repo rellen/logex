@@ -14,7 +14,7 @@ checks at each commit. It also gives the script that makes the Git tag of a rele
 > #### Caution {: .error}
 >
 > Install the pinned versions. Do not change the bound `elixir: "~> 1.20"` in `mix.exs`.
-> CI builds and tests logex on Elixir 1.20.4 only. A lower bound lets Mix build logex on
+> CI builds and tests logex on Elixir 1.20.5 only. A lower bound lets Mix build logex on
 > an Elixir that no check uses.
 
 ## What the toolchain and the gates do
@@ -46,14 +46,14 @@ logex builds on Elixir 1.20 on Erlang/OTP 28. These files name the versions:
 |---|---|
 | `mix.exs` | `elixir: "~> 1.20"` |
 | `examples/mix.exs`, the project of the examples | `elixir: "~> 1.20"` |
-| `.tool-versions` | `erlang 28.5.0.6` and `elixir 1.20.4-otp-28` |
+| `.tool-versions` | `erlang 28.5.0.11` and `elixir 1.20.5-otp-28` |
 | `shell.nix` | `erlang_28` and `elixir_1_20` of nixpkgs |
 | `flake.nix` | nixpkgs of the channel `nixos-26.05` |
-| `.github/workflows/ci.yml` and `docs.yml` | `OTP_VERSION: "28"` and `ELIXIR_VERSION: "1.20.4"` |
+| `.github/workflows/ci.yml` and `docs.yml` | `OTP_VERSION: "28"` and `ELIXIR_VERSION: "1.20.5"` |
 
 With the bound `~> 1.20`, Mix runs on Elixir 1.20.0 and on each later 1.x version. It
 refuses 1.19 and 2.0. In CI, the action `erlef/setup-beam@v1.24.1` installs Elixir
-1.20.4 and OTP `28`, at the patch release of OTP that it chooses.
+1.20.5 and OTP `28`, at the patch release of OTP that it chooses.
 
 Outside the `docs` environment, logex has no dependency. In the environments `dev` and
 `test`, `mix deps` prints nothing, and Mix fetches nothing. The build generates no
@@ -101,7 +101,7 @@ With Nix, the shell also has `elixir-ls`, `rebar3` and, on Linux, `inotify-tools
 files of Mix and Hex are in `.nix-mix` and `.nix-hex`, which Git ignores.
 
 Another way to install is possible, for example a package of your system, if it gives
-Elixir 1.20 on Erlang/OTP 28. CI checks only Elixir 1.20.4.
+Elixir 1.20 on Erlang/OTP 28. CI checks only Elixir 1.20.5.
 
 To make sure of the toolchain, do this command. The first line names the Erlang/OTP that
 runs. The last line names the Elixir, and the Erlang/OTP that compiled it:
@@ -109,9 +109,9 @@ runs. The last line names the Elixir, and the Erlang/OTP that compiled it:
 <!-- unchecked: what the command prints differs by machine -->
 ```console
 $ elixir --version
-Erlang/OTP 28 [erts-16.4.0.7] [source] [64-bit] [smp:4:4] [ds:4:4:10] [async-threads:1] [jit:ns]
+Erlang/OTP 28 [erts-16.4.0.10] [source] [64-bit] [smp:4:4] [ds:4:4:10] [async-threads:1] [jit:ns]
 
-Elixir 1.20.4 (compiled with Erlang/OTP 28)
+Elixir 1.20.5 (compiled with Erlang/OTP 28)
 ```
 
 ## Build, test and format
@@ -261,7 +261,7 @@ This test fails on a wrong change:
 
 | Change | Test that fails |
 |---|---|
-| `docs.yml` with versions that are not those of `ci.yml`, or not `28` and `1.20.4` | `docs_test.exs`: `its toolchain is the pair CI pins, set up as CI sets it up` |
+| `docs.yml` with versions that are not those of `ci.yml`, or not `28` and `1.20.5` | `docs_test.exs`: `its toolchain is the pair CI pins, set up as CI sets it up` |
 
 No test finds a stale version in the other files or in a page.
 

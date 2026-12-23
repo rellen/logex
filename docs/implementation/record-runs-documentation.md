@@ -52,7 +52,7 @@ guide. The draft had these 5 sentences:
 | Decision | The site |
 |---|---|
 | 556 | The older documents other than `README.md` are not in the site. A link to one goes to GitHub |
-| 562 | Mermaid 11.4.1 comes from jsDelivr, with a check of its hash. A reader with no network sees the text of a diagram |
+| 562 | Mermaid 11.17.2 comes from jsDelivr, with a check of its hash. A reader with no network sees the text of a diagram |
 | 563 | HTML only, no EPUB |
 | 564 | A picture is 1 file with its own light panel, the same in the light and the dark theme |
 | 567 | A page's name in the site: see [Add and check a page](../check-a-page.md#the-name-of-a-page-in-the-site) |

@@ -73,7 +73,7 @@ A search of the output cannot judge a run. A search for `[0-9]+ passed` reads
 
 ## Decision
 
-logex builds on 1 toolchain: Elixir 1.20.4 on Erlang/OTP 28. Each commit passes 5 gates,
+logex builds on 1 toolchain: Elixir 1.20.5 on Erlang/OTP 28. Each commit passes 5 gates,
 and a script judges each gate by its exit code. CI runs the same 5 gates on the last
 commit of each push. The suite compares `CHANGELOG.md` with section 7 at each commit. A
 release step exists, and the maintainer plans no release.

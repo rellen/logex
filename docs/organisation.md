@@ -16010,6 +16010,13 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      recipe; GitHub draws the same blocks itself. Not taken: the 2.6 MB file kept in the
      repository; no Mermaid.
 
+     *(Amended 2026-12-23, at the maintainer's ask to check for CVEs: the version is
+     11.17.2, still from jsDelivr and held to its hash. 11.4.1 had nine published
+     advisories, two of them script injection through a diagram's label or icon text
+     (CVE-2025-54880, CVE-2025-54881); the last of their fixes is 11.16.1. A diagram
+     here is drawn from the repository's own pages, so a reader was open to them only
+     through a page's text.)*
+
 563. **The site's forms (DOC-1),** step 1's question 8.
 
      **Taken: as built, HTML alone (a)** (the maintainer, 2026-11-16). Not taken: an EPUB

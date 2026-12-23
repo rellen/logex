@@ -28,7 +28,7 @@ You must have:
   project. This guide uses the name `plant`. Do the steps in this directory.
 
 logex needs Elixir 1.20 or a later version 1.x, for example 1.21. The checks of the
-repository run only on Elixir 1.20.4 and Erlang/OTP 28.
+repository run only on Elixir 1.20.5 and Erlang/OTP 28.
 
 > #### Note {: .info}
 >
@@ -72,7 +72,7 @@ step 5, that copy is your clone of the repository.
 
 | Version manager | File that it reads | What you get |
 |---|---|---|
-| asdf or mise | `.tool-versions` | Erlang/OTP 28.5.0.6 and Elixir 1.20.4 |
+| asdf or mise | `.tool-versions` | Erlang/OTP 28.5.0.11 and Elixir 1.20.5 |
 | Nix | `flake.nix`, which uses `shell.nix` | A shell that has Erlang/OTP 28 and Elixir 1.20 |
 
 1. For asdf or mise, make the file `.tool-versions` in your directory, with these 2
@@ -80,8 +80,8 @@ step 5, that copy is your clone of the repository.
 
 <!-- unchecked: the 2 lines of the file .tool-versions of the repository, which the reader writes -->
 ```text
-erlang 28.5.0.6
-elixir 1.20.4-otp-28
+erlang 28.5.0.11
+elixir 1.20.5-otp-28
 ```
 
 The file `.tool-versions` of the repository has the same 2 lines. asdf and mise use

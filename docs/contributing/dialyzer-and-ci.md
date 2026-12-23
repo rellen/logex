@@ -42,7 +42,7 @@ Do not hide it with an `@dialyzer` attribute, a wider `@spec` or `no_return()`.
 ### The 2 workflows
 
 GitHub Actions runs 2 workflows on each push and each pull request. Each workflow uses
-`ubuntu-latest`, Erlang/OTP 28 and Elixir 1.20.4.
+`ubuntu-latest`, Erlang/OTP 28 and Elixir 1.20.5.
 
 `ci.yml`, the workflow "CI":
 
@@ -98,7 +98,7 @@ These tests fail on a wrong change:
 
 | Change | Test that fails |
 |---|---|
-| `docs.yml` with versions that are not those of `ci.yml`, or not `28` and `1.20.4` | `docs_test.exs`: `its toolchain is the pair CI pins, set up as CI sets it up` |
+| `docs.yml` with versions that are not those of `ci.yml`, or not `28` and `1.20.5` | `docs_test.exs`: `its toolchain is the pair CI pins, set up as CI sets it up` |
 | A step of `ci.yml` removed, or with `if:` or `continue-on-error:` | `scripts_test.exs`: `CI's workflow (decision 515 (e))` |
 
 ## See also

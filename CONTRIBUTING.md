@@ -76,7 +76,7 @@ that command, until you do.
 
 ### The toolchain
 
-Elixir 1.20.4 on Erlang/OTP 28, the pair `mix.exs`, `shell.nix`, `flake.nix`,
+Elixir 1.20.5 on Erlang/OTP 28, the pair `mix.exs`, `shell.nix`, `flake.nix`,
 `.tool-versions` and CI pin; `guides/howto/install-and-run.md` shows a reader's
 `.tool-versions` with the same two lines, which a change of the pair changes too. `nix develop` (or `nix-shell`) gives it, and so does
 [asdf](https://asdf-vm.com) from `.tool-versions`: `asdf plugin add erlang`, `asdf plugin
@@ -378,7 +378,7 @@ choice, not an oversight to fix.
 ## Things that will bite you
 
 - **Do not relax `mix.exs`.** On an older toolchain `mix compile` aborts and the obvious
-  fix is to loosen `elixir: "~> 1.20"`. Install the pinned pair instead, Elixir 1.20.4 on
+  fix is to loosen `elixir: "~> 1.20"`. Install the pinned pair instead, Elixir 1.20.5 on
   OTP 28, with `nix develop` or `asdf install` ("The toolchain", above). The code itself
   needs it: `lib/` calls `Map.split_with/2`, new in 1.15, so no sandbox that patches the
   bound on an older Elixir builds it either. An automated audit of this repo once
@@ -678,7 +678,7 @@ and the fifth is OTP's own Dialyzer over the dev build (decision 549; below).
 below).
 CI (`.github/workflows/ci.yml`) runs the same five, each a step of its own judged by its
 exit code, on every push and pull request, on Erlang/OTP
-28 and Elixir 1.20.4 through `erlef/setup-beam`: a red run there is a red commit, whatever
+28 and Elixir 1.20.5 through `erlef/setup-beam`: a red run there is a red commit, whatever
 ran green here, and a work item's report says so. Its test step ends a red run's log with
 each test that failed, `file:line: Module: test name` a line, as `scripts/gate.sh` does
 here: it deletes ExUnit's

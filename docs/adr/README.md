@@ -163,7 +163,7 @@ not split section 7 into 1 file for each decision, because each citation then mu
 - **[0020. Verify by a run](0020-verify-by-executing.md)**: each claim and each change
   needs a run that shows it. A fix needs an ExUnit test that fails when you revert the fix.
 - **[0021. A pinned toolchain and the gates](0021-pinned-toolchain-and-gates.md)**: logex
-  pins Elixir 1.20.4 on Erlang/OTP 28 and keeps no other toolchain working. `mix.exs`
+  pins Elixir 1.20.5 on Erlang/OTP 28 and keeps no other toolchain working. `mix.exs`
   refuses an Elixir older than 1.20. A commit passes the gates of `scripts/gate.sh`, and a
   script judges each gate by its exit code.
 - **[0022. Typespecs and Dialyzer](0022-typespecs-and-dialyzer.md)**: each public function
