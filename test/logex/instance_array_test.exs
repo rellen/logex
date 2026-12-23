@@ -1999,7 +1999,11 @@ defmodule Logex.InstanceArrayTest do
                  {6,
                   "`grid` is an array of 2 by 2 tps, but no `tp` runs `grid[0,0]`, `grid[0,1]` or `grid[1,0]`: they never time"},
                  {7, "`idle` is declared but no rung uses it"},
-                 {8, "`unused` is declared but no rung uses it"}
+                 {8, "`unused` is declared but no rung uses it"},
+                 # Decision 626 (RV-34): the `cal`'s write of `q` and the `ote` on it.
+                 {12,
+                  "`q` is already written by the `cal` on line 11: the last one in the scan " <>
+                    "decides it"}
                ]
 
       assert warnings(
@@ -2143,8 +2147,13 @@ defmodule Logex.InstanceArrayTest do
              [{13, "`lane_c[1].pv.3` already has an `ote` on line 12: #{last}"}]},
             {"xic go ote lane_c[1].pv.3\nxio go ote lane_c[01].pv.03",
              [{13, "`lane_c[01].pv.03` already has an `ote` on line 12: #{last}"}]},
+            # Decision 597 (RV-34): told at the write's line that it writes the word whole.
             {"xic go ote lane_c[1].pv.3\nxio go move 5 lane_c[1].pv",
-             [{13, "`lane_c[1].pv.3` already has an `ote` on line 12: #{last}"}]},
+             [
+               {13,
+                "`lane_c[1].pv` is written whole by the `move`, and its bit `lane_c[1].pv.3` " <>
+                  "already has an `ote` on line 12: #{last}"}
+             ]},
             {"xic go move 5 lane_c[1].pv\nxio go ote lane_c[1].pv.3",
              [
                {13,
@@ -2540,7 +2549,17 @@ defmodule Logex.InstanceArrayTest do
                "`m1` runs under the event task `t`, and `m` runs an `ons` on line 8 of block " <>
                  "`seal`, whose storage bit is `lanes[1].e`: an ons sees its rung only at the " <>
                  "task's runs, so a pulse between two runs never fires it, and a rung that is " <>
-                 "the task's trigger is true at every run and never fires it"
+                 "the task's trigger is true at every run and never fires it",
+               # Decision 638 (RV-34): the program type's own warnings, after the
+               # configuration's, each naming it.
+               "program type `m`: `lane_t` is an array of 2 tons, but no `ton` runs " <>
+                 "`lane_t[0]`: it never times",
+               "program type `m`: `lane_c` is an array of 2 ctus, but no `ctu` runs " <>
+                 "`lane_c[1]`: it never counts",
+               "program type `m`: `lanes` is an array of 2 instances of `seal`, but no `cal` " <>
+                 "runs `lanes[0]`: it never runs, and its members stay at their initial values",
+               "program type `m`: `q` is already written by the `cal` on line 9: the last one " <>
+                 "in the scan decides it"
              ]
     end
 
@@ -2835,26 +2854,56 @@ defmodule Logex.InstanceArrayTest do
 
   describe "the code" do
     # CLAUDE.md: multiple function clauses, not conditionals. M5-14 brought seven `case`
-    # expressions into `lib/`, which its review found; the four this test names are older,
-    # the parser's three and the runner's one, and no new one joins them unseen. The
-    # runner's is an example in its moduledoc, which this reading of lines takes for code,
-    # and a conditional written inline it does not see; `clauses_test.exs` reads `lib/`'s
-    # syntax trees, the parser's three alone (the review after Milestone 6, a7-docs-9).
-    test "lib/ holds no case, cond, if or unless but the parser's three and the runner's one" do
+    # expressions into `lib/`, which its review found; the three this test names are older,
+    # the parser's, and no new one joins them unseen. Since RV-34 (decision 596, DOC-1's
+    # close) each is found in its file's syntax tree, as `clauses_test.exs` finds them, so
+    # that an example in a moduledoc, the runner's, which a reading of lines took for code,
+    # is none, and a conditional written inline, `if(x, do: 1)`, is one.
+    test "lib/ holds no case, cond, if or unless but the parser's three" do
       found =
         for path <- Path.wildcard("lib/**/*.ex"),
-            {line, number} <- Enum.with_index(File.read!(path) |> String.split("\n"), 1),
-            Regex.match?(~r/^[^#"]*\b(case|cond|if|unless)\b[^#"]*\bdo\s*$/, line),
-            do: {path, number}
+            {kind, line} <- conditionals(Code.string_to_quoted!(File.read!(path))),
+            do: {path, kind, line}
 
-      assert Enum.map(found, &elem(&1, 0)) |> Enum.sort() == [
-               "lib/logex/parser.ex",
-               "lib/logex/parser.ex",
-               "lib/logex/parser.ex",
-               "lib/logex/runner.ex"
-             ]
+      assert Enum.map(found, &Tuple.delete_at(&1, 2)) |> Enum.sort() ==
+               List.duplicate({"lib/logex/parser.ex", :case}, 3)
+    end
+
+    test "the reading finds a conditional inline and none in a string or a moduledoc" do
+      source = ~S'''
+      defmodule M do
+        @moduledoc """
+            case x do
+              _ -> 1
+            end
+        """
+        def f(x), do: if(x, do: "case x do")
+        def g(x), do: Kernel.unless(x, do: 1)
+      end
+      '''
+
+      assert conditionals(Code.string_to_quoted!(source)) == [{:if, 7}, {:unless, 8}]
     end
   end
+
+  @conditionals [:case, :cond, :if, :unless]
+
+  # Each `case`, `cond`, `if` and `unless` of a syntax tree, written bare or through
+  # `Kernel`, with its line, in the order the tree holds them.
+  defp conditionals(ast) do
+    {_ast, found} = Macro.prewalk(ast, [], &conditional/2)
+    Enum.reverse(found)
+  end
+
+  defp conditional({kind, meta, args} = node, found)
+       when kind in @conditionals and is_list(args),
+       do: {node, [{kind, meta[:line]} | found]}
+
+  defp conditional({{:., _, [{:__aliases__, _, [:Kernel]}, kind]}, meta, _args} = node, found)
+       when kind in @conditionals,
+       do: {node, [{kind, meta[:line]} | found]}
+
+  defp conditional(node, found), do: {node, found}
 
   describe "growth, in the words a step allocates" do
     # M5-14's review: an edit that moved each element by a put into its array's tuple copied

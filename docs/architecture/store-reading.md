@@ -18,7 +18,8 @@ A fresh start reads the store raw, and checks its text before it uses a value:
 | The end line counts the lines of the store | The start refuses the store |
 | Each line has a form of [the lines of the store](store-and-files.md#the-text-of-the-store) | The start refuses the store |
 | The `configuration` line names the configuration of the start | The start refuses the store |
-| A store of `logex retain 3` has a `resource` line and a `program` line ([The versions](#the-versions)) | The start refuses the store |
+| A store of `logex retain 4` or `logex retain 3` has a `resource` line and a `program` line ([The versions](#the-versions)) | The start refuses the store |
+| The `digest` line of a store of `logex retain 4` holds the digest of its value lines | The start refuses the store |
 | Each digest is the digest of the program of the start | The start continues, and warns |
 
 The internal module [`retain.ex`](../../lib/logex/retain.ex) holds the reader, and
@@ -65,7 +66,7 @@ This table gives what a fresh start does when the store and the start are differ
 | The name on the `configuration` line | Refused, with the cold-start sentence |
 | A `resource` or `program` digest | The start continues, and warns |
 | A program type that only the store or only the start has | The start continues, and warns |
-| A store of `logex retain 3` with no `resource` line or with no `program` line | Refused, with the cold-start sentence |
+| A store of `logex retain 4` or `logex retain 3` with no `resource` line or with no `program` line | Refused, with the cold-start sentence |
 
 The warning is in `retain.warning` of `Logex.Runner.status/1`. The runner also sends it
 as `{:retain, {:warning, message}}` to each subscriber that takes `:retain`. It starts
@@ -78,12 +79,39 @@ than the one this start was given: `tally`'s text
 differs; ...
 ```
 
+### The schemes
+
+A scheme is the method that makes a digest. The schemes are 1 table, `schemes/0` of
+`retain.ex`. A row is a scheme: its word, its function and the number of digits of its
+digest. The 1 row is `md5`, `:erlang.md5/1` and 32, which needs no `crypto` application.
+
+| Part | Rule |
+|---|---|
+| The writer | Writes the word of the first row before each digest of version 4 |
+| The reader | Reads the word of each row, in each case. Each line names its own scheme. |
+| A line of version 4 with no scheme | Refused. The refusal gives the form with the scheme. |
+| A scheme that is no row | Refused. The refusal names the scheme and the rows, and gives the cold-start sentence. |
+| The warning | The start digests its program by the scheme of each naming line. |
+
 ### The versions
 
-The reader takes 3 headers. Each write makes a store of `logex retain 3`.
+The reader takes 4 headers. Each write that names a program makes a store of `logex retain
+4`.
 
-- **`logex retain 3`** has an end line and names its program by printed digests. The
-  reader refuses it in these 3 cases:
+- **`logex retain 4`** is a store of `logex retain 3` with a `digest` line before its end
+  line. The line holds the digest of the value lines by its scheme. The reader computes
+  it again. It refuses a store whose `digest` line does not hold it or does not read, and
+  a store with no `digest` line. The header is provisional (PLAN.md's RV-34).
+  - The refusal of a wrong digest, or of one that does not read, gives the `digest`
+    line to write and the cold-start sentence. A scheme that is no row gets no line.
+  - The refusal of no `digest` line says that the end of the store can be lost. It gives
+    the cold-start sentence and no digest. A digest written into a store that was cut
+    short and given an end line reads the lost values at their initial values.
+  - The digest waits for each other problem. For a store with another problem, the
+    refusal gives that problem, and a `digest` line that does not read with no digest.
+- **`logex retain 3`** has an end line and names its program by printed digests. It has
+  no `digest` line, and its digests name no scheme. The reader refuses it, and a store of
+  `logex retain 4`, in these 3 cases:
   - It names no program.
   - It names program types and no `resource`.
   - It names its `resource` and no program type.
@@ -158,9 +186,12 @@ to start cold. It gives that sentence 1 time, also when it lists more than 1 pro
 These refusals give it:
 
 - a store that is cut short
-- a store of `logex retain 3` that names no program, names program types and no
-  `resource`, or names its `resource` and no program type
+- a store of `logex retain 4` or `logex retain 3` that names no program, names program
+  types and no `resource`, or names its `resource` and no program type
 - a store of a different configuration
+- a store of `logex retain 4` whose `digest` line does not hold the digest of its value
+  lines, or that has no `digest` line
+- a line whose scheme the reader does not read
 
 <!-- unchecked: the end of a refusal, from the run of the example of store-and-files.md, wrapped at 56 columns -->
 ```text
@@ -189,12 +220,20 @@ log.
   program by bytes. Decisions 531, 535 and 539 refuse a store that names a part of its
   program. Decisions 538 and 544 make those refusals wait for the count. Decisions 540
   and 545 give the cold-start sentence.
+- **A hand edit.** Decision 604 adds the digest of the value lines. An end line added to
+  a cut store, or a value line removed with its count mended, read as whole before it.
+- **A scheme that can change.** Decision 641 names the scheme of each digest of version
+  4.
 
 ## How to change it
 
 Follow the steps of [The architecture of the store and its files](store-and-files.md#how-to-change-it).
 A change of the text needs a new header if an earlier logex must refuse it.
 `retain_store_test.exs` fails on a wrong header, end line, digest or refusal.
+
+A new scheme is a decision of §7, a row of `schemes/0` and a row of the table of
+[The schemes](../../guides/reference/store.md#the-schemes). `retain_store_test.exs`
+reads a store of a second row. Keep the row `md5` for versions 3 and 2.
 
 ## See also
 

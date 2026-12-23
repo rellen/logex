@@ -200,6 +200,57 @@ defmodule Logex.RetainStoreTest do
   # Decision 517 (c) (RV-21): the MD5 of a text as `md5sum` prints it, restated.
   defp md5(text), do: Base.encode16(:erlang.md5(text), case: :lower)
 
+  # Decision 604 (RV-34): a store's digest line restated, the MD5 of its value lines, every
+  # line after the configuration's but a `resource`, a `program` and a `digest` line, each
+  # ended by LF.
+  defp sealed(values),
+    do: md5(for(line <- values, not sealing?(line), do: line <> "\n"))
+
+  defp sealing?(line), do: String.starts_with?(line, ["resource ", "program ", "digest "])
+
+  # A store the runner wrote, of version 4, edited by hand and its digest then mended to
+  # its lines, as a hand that means its edit does (decision 604), so that a test of what
+  # an edit's store holds reads it.
+  defp resealed(text) do
+    [header, configuration | rest] = String.split(text, "\n")
+    {values, [ending, ""]} = Enum.split(rest, -2)
+    lines = for line <- values, do: resealed_line(line, values)
+    Enum.join([header, configuration | lines] ++ [ending, ""], "\n")
+  end
+
+  defp resealed_line("digest " <> _digest, values), do: "digest md5 #{sealed(values)}"
+  defp resealed_line(line, _values), do: line
+
+  # The same store as a logex of version 3 wrote it, before decision 604: its header
+  # `logex retain 3`, no digest line and its count one less, which this logex reads as
+  # before, so that each test of version 3's rules, written when the runner wrote it, holds
+  # them still; and, before decision 641, each naming line's digest alone, no scheme's word
+  # before it.
+  defp as_v3(text) do
+    ["logex retain 4" | rest] = String.split(text, "\n")
+    {lines, ["end " <> count, ""]} = Enum.split(rest, -2)
+    [n, "lines"] = String.split(count, " ")
+
+    kept =
+      for line <- lines, not String.starts_with?(line, "digest "), do: unschemed(line)
+
+    Enum.join(
+      ["logex retain 3" | kept] ++ ["end #{String.to_integer(n) - 1} lines", ""],
+      "\n"
+    )
+  end
+
+  # Decision 641 (RV-34): a naming line of version 4, its digest after the scheme's word,
+  # as version 3 and version 2 wrote it, the digest alone.
+  defp unschemed("resource md5 " <> digest), do: "resource " <> digest
+  defp unschemed("program " <> named), do: "program " <> unschemed_program(named)
+  defp unschemed(line), do: line
+
+  defp unschemed_program(named) do
+    [type, "md5", digest] = String.split(named, " ")
+    type <> " " <> digest
+  end
+
   # Decision 527 (RV-26): a program's text as a store's digest reads it, restated from the
   # text: each rung a line, a line's end however it ends, a comment and an empty line
   # dropped, each element one space from the next, a group's `(`, `|` and `)` elements of
@@ -302,23 +353,34 @@ defmodule Logex.RetainStoreTest do
 
   # Decision 539 (RV-28): what a store of `logex retain 3` that names its resource and no
   # program type is told at its `resource` line, the line given, ending with decision
-  # 540's way out.
-  defp names_no_program(resource),
+  # 540's way out; and what one of `logex retain 4` is, the forms it gives naming each
+  # digest's scheme (decision 641).
+  defp names_no_program(resource, version \\ 3),
     do:
       "`#{resource}` names the resource of the store's writer, and the store names no " <>
-        "program type: a store that names the program that wrote it gives `resource " <>
-        "<digest>` straight after its configuration's line, and then a `program <type> " <>
-        "<digest>` a type: " <> @way_out
+        "program type: " <> gives(version) <> ": " <> @way_out
 
   # Decision 531: what a store of `logex retain 3` that names a program type and no
   # resource is told at its first `program` line, the line given, ending with decision
-  # 540's way out.
-  defp names_no_resource(program),
+  # 540's way out; and what one of `logex retain 4` is (decision 641).
+  defp names_no_resource(program, version \\ 3),
     do:
       "`#{program}` names a program type of the store's writer, and the store names no " <>
-        "resource: a store that names the program that wrote it gives `resource <digest>` " <>
-        "straight after its configuration's line, and then a `program <type> <digest>` a " <>
-        "type: " <> @way_out
+        "resource: " <> gives(version) <> ": " <> @way_out
+
+  # What each refusal of the naming lines says a store that names its program gives: in a
+  # store of version 3 each digest alone, and in one of version 4 after its scheme's word
+  # (decision 641).
+  defp gives(3),
+    do:
+      "a store that names the program that wrote it gives `resource <digest>` straight " <>
+        "after its configuration's line, and then a `program <type> <digest>` a type"
+
+  defp gives(4),
+    do:
+      "a store that names the program that wrote it gives `resource <scheme> <digest>` " <>
+        "straight after its configuration's line, and then a `program <type> <scheme> " <>
+        "<digest>` a type"
 
   # What a store of `logex retain 3` is told where its last line, `text`, is no end line.
   defp cut_short(text),
@@ -456,9 +518,10 @@ defmodule Logex.RetainStoreTest do
 
     # Every line a store cannot be read by, each a line of one ArgumentError, in line
     # order, the store's path and the line's number before each (decisions 276 and 285).
+    # Since decision 604 (RV-34) the version this logex does not read 5, 4 being read.
     test "a store that does not read is refused, a line each" do
       text = """
-      logex retain 4
+      logex retain 5
       configuration other written junk
       global x foo 1
       m1.a dint 1
@@ -480,8 +543,8 @@ defmodule Logex.RetainStoreTest do
       raises(
         Enum.join(
           [
-            "s: line 1: the store is of version 4, which this logex does not read: it reads " <>
-              "`logex retain 3`, `logex retain 2` and `logex retain 1`",
+            "s: line 1: the store is of version 5, which this logex does not read: it reads " <>
+              "`logex retain 4`, `logex retain 3`, `logex retain 2` and `logex retain 1`",
             "s: line 2: the store is of configuration `other`, and this configuration is " <>
               "`plant`: a store starts only the configuration it was written for, so a " <>
               "renamed configuration starts only cold: start it with start: :cold to start " <>
@@ -515,13 +578,13 @@ defmodule Logex.RetainStoreTest do
         fn -> Retain.decode!(text, {"s", "plant"}) end
       )
 
-      raises("s: line 1: the store is empty: its first line is `logex retain 3`", fn ->
+      raises("s: line 1: the store is empty: its first line is `logex retain 4`", fn ->
         Retain.decode!("", {"s", "plant"})
       end)
 
       raises(
         "s: line 1: `logex forces 1` is no store's header: a store's first line is " <>
-          "`logex retain 3`\ns: line 2: the store names no configuration: its second line " <>
+          "`logex retain 4`\ns: line 2: the store names no configuration: its second line " <>
           "is `configuration <name> written <time>`",
         fn -> Retain.decode!("logex forces 1\n", {"s", "plant"}) end
       )
@@ -720,7 +783,8 @@ defmodule Logex.RetainStoreTest do
     # Every store the runner writes is of version 2, its last line counting its lines as
     # `wc -l` does, the header and the end line among them; since decision 517 (c) (RV-21)
     # the program that wrote it among them, its configuration's own lines, here its whole
-    # text, and its one program type's text.
+    # text, and its one program type's text; and since decision 604 (RV-34) of version 4,
+    # the digest of its value lines just before its end line, counted.
     test "a store's last line counts its lines", %{tmp_dir: dir} do
       rig = counted_rig(dir)
       {:ok, runner} = Runner.start_link(rig.opts)
@@ -728,17 +792,26 @@ defmodule Logex.RetainStoreTest do
       assert Runner.stop(runner) == :ok
       text = File.read!(rig.store)
 
+      values = [
+        "global total dint 123557",
+        "instance t1 counting",
+        "t1.lamp bool 1",
+        "t1.n dint 101",
+        "t1.w real[3] 0.25 -2.5 3.4e38"
+      ]
+
       assert text == """
-             logex retain 3
+             logex retain 4
              configuration plant written 2026-10-30T14:00:01Z
-             resource #{md5(@counted)}
-             program counting #{md5(printed(@counting))}
+             resource md5 #{md5(@counted)}
+             program counting md5 #{md5(printed(@counting))}
              global total dint 123557
              instance t1 counting
              t1.lamp bool 1
              t1.n dint 101
              t1.w real[3] 0.25 -2.5 3.4e38
-             end 10 lines
+             digest md5 #{sealed(values)}
+             end 11 lines
              """
 
       lines = String.split(text, "\n", trim: true)
@@ -916,11 +989,12 @@ defmodule Logex.RetainStoreTest do
       # store's shape there, told since RV-5's review as an end line its header does not
       # take, where it was told, though last, as one before the store's last; since
       # decision 536 (RV-27) as one a store of either header that takes one ends with,
-      # where it named `logex retain 2` alone.
+      # where it named `logex retain 2` alone; since decision 604 (RV-34) beside `logex
+      # retain 4`.
       raises(
         "s: line 3: `end 3 lines` is an end line, which a store whose first line is " <>
-          "`logex retain 3` or `logex retain 2` ends with, and this store's first line is " <>
-          "neither",
+          "`logex retain 4`, `logex retain 3` or `logex retain 2` ends with, and this store's " <>
+          "first line is none of them",
         fn ->
           Retain.decode!(
             "logex retain 1\nconfiguration plant written 2026-10-30T14:00:00Z\nend 3 lines\n",
@@ -939,18 +1013,20 @@ defmodule Logex.RetainStoreTest do
       body = "configuration plant written 2026-10-30T14:00:00Z\nglobal total dint 0\n"
       end_told = "`end 4 lines` is an end line, which a store whose first line is"
 
+      # Since decision 604 (RV-34) the version past it 5, and `logex retain 4` among the
+      # headers read and taking an end line.
       for {header, first} <- [
-            {"logex retain 4",
-             "the store is of version 4, which this logex does not read: it reads `logex " <>
-               "retain 3`, `logex retain 2` and `logex retain 1`"},
+            {"logex retain 5",
+             "the store is of version 5, which this logex does not read: it reads `logex " <>
+               "retain 4`, `logex retain 3`, `logex retain 2` and `logex retain 1`"},
             {"Logex retain 2",
-             "`Logex retain 2` is no store's header: a store's first line is `logex retain 3`"},
+             "`Logex retain 2` is no store's header: a store's first line is `logex retain 4`"},
             {"logex retain 2 ",
-             "`logex retain 2 ` is no store's header: a store's first line is `logex retain 3`"}
+             "`logex retain 2 ` is no store's header: a store's first line is `logex retain 4`"}
           ] do
         raises(
-          "s: line 1: #{first}\ns: line 4: #{end_told} `logex retain 3` or `logex retain 2` " <>
-            "ends with, and this store's first line is neither",
+          "s: line 1: #{first}\ns: line 4: #{end_told} `logex retain 4`, `logex retain 3` or " <>
+            "`logex retain 2` ends with, and this store's first line is none of them",
           fn -> Retain.decode!(header <> "\n" <> body <> "end 4 lines\n", {"s", "plant"}) end
         )
       end
@@ -985,7 +1061,8 @@ defmodule Logex.RetainStoreTest do
     # pointed at version 2's alone, which reads a store's program as RV-21's digests of its
     # bytes; and since decision 536 (RV-27) in a store of `logex retain 1`, which takes none,
     # too, one message for every header that takes none, where it was told as decision 355
-    # told it, naming version 2 alone.
+    # told it, naming version 2 alone; since decision 604 (RV-34) `logex retain 4` among
+    # them, 4 read and 5 the version past it.
     test "an end line under a header this logex does not read names both headers that take " <>
            "one" do
       body =
@@ -993,7 +1070,7 @@ defmodule Logex.RetainStoreTest do
           "program tally #{String.duplicate("b", 32)}\nglobal total dint 0\nend 6 lines\n"
 
       header_told = fn header ->
-        "`#{header}` is no store's header: a store's first line is `logex retain 3`"
+        "`#{header}` is no store's header: a store's first line is `logex retain 4`"
       end
 
       for {header, first} <- [
@@ -1001,23 +1078,23 @@ defmodule Logex.RetainStoreTest do
             {"Logex retain 3", header_told.("Logex retain 3")},
             {"logex retain 03",
              "the store is of version 03, which this logex does not read: it reads `logex " <>
-               "retain 3`, `logex retain 2` and `logex retain 1`"},
-            {"logex retain 4",
-             "the store is of version 4, which this logex does not read: it reads `logex " <>
-               "retain 3`, `logex retain 2` and `logex retain 1`"}
+               "retain 4`, `logex retain 3`, `logex retain 2` and `logex retain 1`"},
+            {"logex retain 5",
+             "the store is of version 5, which this logex does not read: it reads `logex " <>
+               "retain 4`, `logex retain 3`, `logex retain 2` and `logex retain 1`"}
           ] do
         raises(
           "s: line 1: #{first}\ns: line 6: `end 6 lines` is an end line, which a store whose " <>
-            "first line is `logex retain 3` or `logex retain 2` ends with, and this store's " <>
-            "first line is neither",
+            "first line is `logex retain 4`, `logex retain 3` or `logex retain 2` ends with, " <>
+            "and this store's first line is none of them",
           fn -> Retain.decode!(header <> "\n" <> body, {"s", "plant"}) end
         )
       end
 
       raises(
         "s: line 6: `end 6 lines` is an end line, which a store whose first line is " <>
-          "`logex retain 3` or `logex retain 2` ends with, and this store's first line is " <>
-          "neither",
+          "`logex retain 4`, `logex retain 3` or `logex retain 2` ends with, and this store's " <>
+          "first line is none of them",
         fn -> Retain.decode!("logex retain 1\n" <> body, {"s", "plant"}) end
       )
 
@@ -1232,7 +1309,7 @@ defmodule Logex.RetainStoreTest do
 
       raises(
         "s: line 1: the store is of version \\xFF\\x01, which this logex does not read: it " <>
-          "reads `logex retain 3`, `logex retain 2` and `logex retain 1`",
+          "reads `logex retain 4`, `logex retain 3`, `logex retain 2` and `logex retain 1`",
         fn ->
           Retain.decode!(
             "logex retain \xFF\x01\nconfiguration plant written 2026-10-30T14:00:00Z\n",
@@ -1352,8 +1429,12 @@ defmodule Logex.RetainStoreTest do
       )
 
       # Through a fresh start, and with what the image refuses, `Logex.Runtime.start/2`'s
-      # lines, bounded the same, each naming the store.
-      rig = rig(dir)
+      # lines, bounded the same, each naming the store. Since decision 603 (RV-34) the
+      # store's match, its read back of the hundred thousand lines among it, is within the
+      # write limit, some 1 s here and past the default 5000 ms in 2 of 24 runs of
+      # scripts/load.sh, where it answered `{:error, {:retain, :timeout}}`: a store this
+      # large is given the limit it needs, as the runner's documentation tells a host to.
+      rig = rig(dir, write_limit: 60_000)
       File.write!(rig.store, text)
       message = refused(fn -> Runner.start_link(rig.opts) end)
       assert length(String.split(message, "\n")) == 51
@@ -1422,6 +1503,1158 @@ defmodule Logex.RetainStoreTest do
   # store's line, made with the runner stopped (a7-docs-2): an edit made while it runs is
   # lost, a warm restart starting from what the runner holds and tripping again, its trip
   # writing the value back, and a stop writing it over the edit as it stops.
+  # Decision 604 (RV-34): every store the runner writes holds the digest of its value
+  # lines, `digest md5 <digest>` just before its end line, its scheme's word before it
+  # since decision 641, and a fresh start refuses one whose
+  # lines a hand edited, added or removed without mending it, at its digest line, told the
+  # digest its lines give and the way out, where decision 355's end line, which guards a
+  # cut, let a hand's edit pass: a value line removed and the count lowered read its tag
+  # at the initial value unreported, and an end line added to a store cut short read the
+  # lost instance at its initial values, `dropped: []`. A store with no digest line is
+  # refused at its header; a digest line that does not read is told as itself; the digest
+  # is told only once every other line reads, the last word on a store; and a store of
+  # version 3, 2 or 1, which holds none, is read as before (provisional, its version
+  # `logex retain 4`, `PLAN.md`'s RV-34).
+  describe "a hand edit the digest catches (decision 604)" do
+    defp written_store do
+      config = configured()
+      image = Runtime.retained(Runtime.start(config))
+      image = put_in(image, [:globals, "total_boxes"], {:dint, 41})
+      Retain.encode(image, ~U[2026-10-30 14:00:00Z], Retain.written_by(config))
+    end
+
+    defp sealed_lines(text) do
+      [_header, _configuration | rest] = String.split(text, "\n")
+      Enum.drop(rest, -2)
+    end
+
+    defp mismatch(n, given, digest),
+      do:
+        "s: line #{n}: `digest md5 #{given}` is not the digest of the store's value lines, " <>
+          "which is `md5 #{digest}`: a value line was edited, added or removed by hand and " <>
+          "the digest not mended, so the store is not read; to keep the edit write `digest " <>
+          "md5 #{digest}` in its place, and to start anyway: " <> @way_out
+
+    test "the store a runner writes holds the digest of its value lines, and reads back" do
+      text = written_store()
+      lines = sealed_lines(text)
+      digest = sealed(lines)
+      assert List.last(lines) == "digest md5 #{digest}"
+
+      assert {%{globals: %{"total_boxes" => {:dint, 41}}}, _at, _by} =
+               Retain.decoded!(text, {"s", "plant"})
+
+      # Saved with CRLF or a lone CR (decision 410), the same lines, the same digest.
+      for ending <- ["\r\n", "\r"] do
+        assert {%{globals: %{"total_boxes" => {:dint, 41}}}, _at, _by} =
+                 Retain.decoded!(String.replace(text, "\n", ending), {"s", "plant"})
+      end
+    end
+
+    test "a value edited, a line removed and the count lowered, or an end line added to a " <>
+           "store cut short, each refused at the digest line, told the digest its lines give" do
+      text = written_store()
+      lines = String.split(text, "\n")
+      digest = sealed(sealed_lines(text))
+      n = Enum.find_index(lines, &(&1 == "digest md5 #{digest}")) + 1
+
+      edited = String.replace(text, "global total_boxes dint 41", "global total_boxes dint 42")
+      new = sealed(sealed_lines(edited))
+      raises(mismatch(n, digest, new), fn -> Retain.decoded!(edited, {"s", "plant"}) end)
+
+      # Mended to the digest it was told, the edit is read.
+      mended = String.replace(edited, "digest md5 #{digest}", "digest md5 #{new}")
+
+      assert {%{globals: %{"total_boxes" => {:dint, 42}}}, _at, _by} =
+               Retain.decoded!(mended, {"s", "plant"})
+
+      # The global's line removed and the end line's count lowered, as decision 604's hand
+      # did: its tag was read at its initial value, unreported.
+      removed =
+        lines
+        |> Enum.reject(&(&1 == "global total_boxes dint 41"))
+        |> Enum.map(
+          &String.replace(&1, ~r/\Aend (\d+) lines\z/, "end #{length(lines) - 2} lines")
+        )
+        |> Enum.join("\n")
+
+      raises(
+        mismatch(n - 1, digest, sealed(sealed_lines(removed))),
+        fn -> Retain.decoded!(removed, {"s", "plant"}) end
+      )
+
+      # Cut after the global's line and an end line added: the instance's values were lost
+      # at their initial values, `dropped: []`.
+      {kept, _cut} = Enum.split_while(lines, &(not String.starts_with?(&1, "instance ")))
+
+      ended =
+        Enum.join(kept ++ ["digest md5 #{digest}", "end #{length(kept) + 2} lines", ""], "\n")
+
+      raises(
+        mismatch(length(kept) + 1, digest, sealed(sealed_lines(ended))),
+        fn -> Retain.decoded!(ended, {"s", "plant"}) end
+      )
+    end
+
+    # Since RV-34's second host lane's review: a store with no digest line is told
+    # that its end may have been lost and the values after its last line with it, and the
+    # way out alone, where it was told the digest its lines give, which written as told
+    # read a store cut short, an end line written after the cut, with the values the cut
+    # took at their initial values; and a digest line that does not read is told the
+    # digest its lines give and the way out, as one that is not their digest is, where it
+    # was told its form alone, and so still beside another problem.
+    defp no_digest(last),
+      do:
+        "s: line 1: `logex retain 4` heads a store that holds the digest of its value lines, " <>
+          "and the store holds no `digest` line: its end was lost, the store cut short and an " <>
+          "end line written after the cut, or its `digest` line was taken away, so the values " <>
+          "that stood after line #{last} may be lost and the store is not read; to start " <>
+          "anyway: " <> @way_out
+
+    defp unread_digest(n, told, digest),
+      do:
+        "s: line #{n}: #{told}, and the store's value lines' digest is `md5 #{digest}`: to " <>
+          "keep them write `digest md5 #{digest}` in its place, and to start anyway: " <> @way_out
+
+    test "no digest line, one that does not read, two, or one in a store of version 3" do
+      text = written_store()
+      lines = String.split(text, "\n")
+      digest = sealed(sealed_lines(text))
+      count = length(lines) - 1
+
+      none =
+        lines
+        |> Enum.reject(&(&1 == "digest md5 #{digest}"))
+        |> Enum.map(&String.replace(&1, "end #{count} lines", "end #{count - 1} lines"))
+        |> Enum.join("\n")
+
+      raises(no_digest(count - 2), fn -> Retain.decoded!(none, {"s", "plant"}) end)
+
+      # Cut after the global's line and an end line written after the cut: the values that
+      # stood after it, the instance's, may be lost, and no digest is offered that would
+      # read them at their initial values.
+      {kept, _cut} = Enum.split_while(lines, &(not String.starts_with?(&1, "instance ")))
+      ended = Enum.join(kept ++ ["end #{length(kept) + 1} lines", ""], "\n")
+      message = refused(fn -> Retain.decoded!(ended, {"s", "plant"}) end)
+      assert message == no_digest(length(kept))
+      refute message =~ ~r/[0-9a-f]{32}/
+
+      unread =
+        String.replace(text, "digest md5 #{digest}", "digest md5 #{String.upcase(digest)}")
+
+      raises(
+        unread_digest(
+          count - 1,
+          "`#{String.upcase(digest)}` is no `md5` digest: one is 32 lowercase hexadecimal " <>
+            "digits",
+          digest
+        ),
+        fn -> Retain.decoded!(unread, {"s", "plant"}) end
+      )
+
+      short =
+        String.replace(
+          text,
+          "digest md5 #{digest}",
+          "digest md5 #{binary_part(digest, 0, 31)}"
+        )
+
+      raises(
+        unread_digest(
+          count - 1,
+          "`#{binary_part(digest, 0, 31)}` is no `md5` digest: one is 32 lowercase " <>
+            "hexadecimal digits",
+          digest
+        ),
+        fn -> Retain.decoded!(short, {"s", "plant"}) end
+      )
+
+      worded = String.replace(text, "digest md5 #{digest}", "digest md5 #{digest} x")
+
+      raises(
+        unread_digest(
+          count - 1,
+          "`digest md5 #{digest} x` is no digest's line of a store of `logex retain 4`, " <>
+            "which names each digest's scheme: it is `digest <scheme> <digest>`, as `digest " <>
+            "md5 <32 lowercase hexadecimal digits>`",
+          digest
+        ),
+        fn -> Retain.decoded!(worded, {"s", "plant"}) end
+      )
+
+      # Beside another problem, a digest that does not read is told its form alone, as
+      # before, the digest its lines give waiting for the line that does not read.
+      both = String.replace(unread, "global total_boxes dint 41", "global total_boxes dint x")
+
+      raises(
+        "s: line 5: `x` is no number\n" <>
+          "s: line #{count - 1}: `#{String.upcase(digest)}` is no `md5` digest: one is 32 " <>
+          "lowercase hexadecimal digits",
+        fn -> Retain.decoded!(both, {"s", "plant"}) end
+      )
+
+      # A digest line that reads after one that does not keeps it from being told.
+      after_unread =
+        String.replace(
+          unread,
+          "\nend #{count} lines",
+          "\ndigest md5 #{digest}\nend #{count + 1} lines"
+        )
+
+      raises(
+        unread_digest(
+          count - 1,
+          "`#{String.upcase(digest)}` is no `md5` digest: one is 32 lowercase hexadecimal " <>
+            "digits",
+          digest
+        ),
+        fn -> Retain.decoded!(after_unread, {"s", "plant"}) end
+      )
+
+      # A digest line that does not read after another digest line is told its form alone,
+      # at once, the first kept: after one that reads, no way out, the store having a
+      # problem; after one that does not, each its form alone.
+      read_then_unread =
+        String.replace(
+          text,
+          "\nend #{count} lines",
+          "\ndigest md5 #{String.upcase(digest)}\nend #{count + 1} lines"
+        )
+
+      raises(
+        "s: line #{count}: `#{String.upcase(digest)}` is no `md5` digest: one is 32 " <>
+          "lowercase hexadecimal digits",
+        fn -> Retain.decoded!(read_then_unread, {"s", "plant"}) end
+      )
+
+      unread_twice =
+        String.replace(
+          unread,
+          "\nend #{count} lines",
+          "\ndigest md5 #{binary_part(digest, 0, 31)}\nend #{count + 1} lines"
+        )
+
+      raises(
+        "s: line #{count - 1}: `#{String.upcase(digest)}` is no `md5` digest: one is 32 " <>
+          "lowercase hexadecimal digits\n" <>
+          "s: line #{count}: `#{binary_part(digest, 0, 31)}` is no `md5` digest: one is 32 " <>
+          "lowercase hexadecimal digits",
+        fn -> Retain.decoded!(unread_twice, {"s", "plant"}) end
+      )
+
+      twice =
+        String.replace(
+          text,
+          "digest md5 #{digest}\n",
+          "digest md5 #{digest}\ndigest md5 #{digest}\n"
+        )
+        |> String.replace("end #{count} lines", "end #{count + 1} lines")
+
+      raises(
+        "s: line #{count}: `digest md5 #{digest}` names what line #{count - 1} names already",
+        fn -> Retain.decoded!(twice, {"s", "plant"}) end
+      )
+
+      # A store of version 3 holds none: one a hand gave it is told so, and it is read
+      # without one, as before.
+      v3 = as_v3(text)
+
+      assert {%{globals: %{"total_boxes" => {:dint, 41}}}, _at, _by} =
+               Retain.decoded!(v3, {"s", "plant"})
+
+      v3_lines = String.split(v3, "\n")
+      v3_count = length(v3_lines) - 1
+
+      given =
+        v3_lines
+        |> List.insert_at(-3, "digest #{digest}")
+        |> Enum.map(&String.replace(&1, "end #{v3_count} lines", "end #{v3_count + 1} lines"))
+        |> Enum.join("\n")
+
+      raises(
+        "s: line #{v3_count}: `digest #{digest}` is a digest line, which a store whose first " <>
+          "line is `logex retain 4` holds, and this store's first line is not",
+        fn -> Retain.decoded!(given, {"s", "plant"}) end
+      )
+    end
+
+    # The digest the last word: a store with a line that does not read is told that line
+    # alone, not also that its digest is not its lines', which mending that line may make
+    # it again; a store cut short is told its cut alone.
+    test "the digest told only once every other line reads" do
+      text = written_store()
+      junk = String.replace(text, "global total_boxes dint 41", "global total_boxes dint x")
+
+      raises("s: line 5: `x` is no number", fn -> Retain.decoded!(junk, {"s", "plant"}) end)
+
+      cut = String.replace(text, ~r/end \d+ lines\n\z/, "")
+      message = refused(fn -> Retain.decoded!(cut, {"s", "plant"}) end)
+      assert message =~ "is the store's last line, and no end line"
+      refute message =~ "is not the digest"
+    end
+
+    # Through the runner: a warm start refused, naming the store, no device read and the
+    # store as it was; a cold start copies it first, as the way out says, and starts from
+    # the initial values; the store mended starts warm with the edit.
+    test "a warm start over a store its hand did not mend is refused, and a cold start " <>
+           "copies it first",
+         %{tmp_dir: dir} do
+      rig = rig(dir)
+      {:ok, runner} = Runner.start_link(rig.opts)
+      pressed(rig, [1, 0, 1])
+      assert Runner.stop(runner) == :ok
+      opener_down(rig.panel)
+      text = File.read!(rig.store)
+      assert text =~ "\nt1.boxes.cv dint 2\n"
+      edited = String.replace(text, "\nt1.boxes.cv dint 2\n", "\nt1.boxes.cv dint 7\n")
+      File.write!(rig.store, edited)
+      reads = Sim.reads(rig.panel)
+      message = refused(fn -> Runner.start_link(rig.opts) end)
+
+      assert message =~
+               ~r/\A#{Regex.escape(rig.store)}: line \d+: `digest md5 [0-9a-f]{32}` is not the digest of the store's value lines/
+
+      assert String.ends_with?(message, @way_out)
+      assert Sim.reads(rig.panel) == reads
+      assert File.read!(rig.store) == edited
+
+      {:ok, runner} = Runner.start_link(rig.opts ++ [start: :cold])
+      copy = rig.store <> ".dropped.1"
+      assert Runner.status(runner).retain.copy == copy
+      assert File.read!(copy) == edited
+      assert [0, 0 | _] = values(runner)
+      assert Runner.stop(runner) == :ok
+      opener_down(rig.panel)
+
+      File.write!(rig.store, resealed(edited))
+      {:ok, runner} = Runner.start_link(rig.opts)
+      assert [_total, 7 | _] = values(runner)
+      assert Runner.stop(runner) == :ok
+    end
+  end
+
+  # Decision 641 (RV-34): every digest of a store of `logex retain 4` stands after the word
+  # of its scheme, `resource md5 <digest>`, `program <type> md5 <digest>` and `digest md5
+  # <digest>`, so that the scheme can change one day and a store written before the change
+  # still be read. The schemes are one table, `Logex.Retain.schemes/0`, a row a scheme, its
+  # word, its function and its digest's form; the writer writes the first row's; the reader
+  # reads any row's, its word in any case, each line naming its own; a line of version 4
+  # that is not its form, one with no scheme among them, is refused at that line and told
+  # the form with the scheme; a scheme that is no row is refused at its line, naming it
+  # and the rows, with the way out; every refusal that gives the digest of the value lines
+  # gives the scheme's word with it, the whole of what to write; and a store of version 3,
+  # 2 or 1, whose digests name none, is read as before, a scheme's word in one refused as a
+  # line of that version that does not read.
+  describe "the scheme a digest names (decision 641)" do
+    # What a line of a store of version 4 that is not its form is told: the form that names
+    # the scheme, and the line as the writer writes it, restated.
+    defp no_line(text, "resource"),
+      do:
+        "`#{text}` is no resource's line of a store of `logex retain 4`, which names each " <>
+          "digest's scheme: it is `resource <scheme> <digest>`, as `resource md5 <32 " <>
+          "lowercase hexadecimal digits>`"
+
+    defp no_line(text, "program"),
+      do:
+        "`#{text}` is no program's line of a store of `logex retain 4`, which names each " <>
+          "digest's scheme: it is `program <type> <scheme> <digest>`, as `program <type> " <>
+          "md5 <32 lowercase hexadecimal digits>`"
+
+    defp no_line(text, "digest"),
+      do:
+        "`#{text}` is no digest's line of a store of `logex retain 4`, which names each " <>
+          "digest's scheme: it is `digest <scheme> <digest>`, as `digest md5 <32 lowercase " <>
+          "hexadecimal digits>`"
+
+    # What a line whose scheme this logex does not read is told, the line quoted as a
+    # refusal quotes a text, at most 60 bytes and then `…` (RV-5).
+    defp unread_scheme(text, scheme),
+      do:
+        "#{cut_at_60(text)} names the scheme #{cut_at_60(scheme)}, which this logex does " <>
+          "not read: it reads `md5`"
+
+    defp cut_at_60(<<shown::binary-size(60), _, _::binary>>), do: "`#{shown}…`"
+    defp cut_at_60(text), do: "`#{text}`"
+
+    # A line of the store, by its first words, replaced whole.
+    defp relined(text, starts, line) do
+      [found] = for l <- String.split(text, "\n"), String.starts_with?(l, starts), do: l
+      String.replace(text, "\n" <> found <> "\n", "\n" <> line <> "\n")
+    end
+
+    test "the schemes are one table, MD5 by :erlang.md5/1 its one row, each row's function " <>
+           "giving its digest's form" do
+      assert [{"md5", function, 32}] = Retain.schemes()
+      assert function.(["a", "bc"]) == :erlang.md5("abc")
+
+      for {word, function, digits} <- Retain.schemes() do
+        assert word =~ ~r/\A[a-z][a-z0-9]*\z/
+        assert digits == 2 * byte_size(function.(""))
+      end
+    end
+
+    test "every digest the writer writes stands after `md5`, and a scheme's word is read " <>
+           "in any case" do
+      text = written_store()
+      config = configured()
+      by = Retain.written_by(config)
+      lines = String.split(text, "\n")
+      assert Enum.at(lines, 2) == "resource md5 " <> md5(String.replace(@plant, "\n  ", "\n"))
+      assert Enum.at(lines, 3) == "program tally md5 " <> md5(printed(@tally))
+      assert Enum.at(lines, -3) == "digest md5 " <> sealed(sealed_lines(text))
+      assert {image, at, ^by} = Retain.decoded!(text, {"s", "plant"})
+      assert Enum.sort(Map.keys(by)) == [:programs, :resource]
+      assert Retain.warning(by, Retain.compared(by, by, config), "s") == nil
+
+      for word <- ["MD5", "Md5", "mD5"], line <- ["resource", "program tally", "digest"] do
+        cased = String.replace(text, "\n#{line} md5 ", "\n#{line} #{word} ")
+        refute cased == text
+        assert Retain.decoded!(cased, {"s", "plant"}) == {image, at, by}
+      end
+
+      assert Retain.decoded!(String.replace(text, " md5 ", " MD5 "), {"s", "plant"}) ==
+               {image, at, by}
+    end
+
+    test "a line of version 4 that names no scheme, or is not its form, is refused at that " <>
+           "line and told the form with the scheme" do
+      text = written_store()
+      lines = String.split(text, "\n")
+      [_, _, "resource md5 " <> resource, "program tally md5 " <> program | _] = lines
+      digest = sealed(sealed_lines(text))
+      count = length(lines) - 1
+
+      raises("s: line 3: " <> no_line("resource #{resource}", "resource"), fn ->
+        Retain.decoded!(String.replace(text, "resource md5 ", "resource "), {"s", "plant"})
+      end)
+
+      raises("s: line 4: " <> no_line("program tally #{program}", "program"), fn ->
+        Retain.decoded!(
+          String.replace(text, "program tally md5 ", "program tally "),
+          {"s", "plant"}
+        )
+      end)
+
+      # The digest line alone, nothing else wrong: told what to write, whole, and the way
+      # out, as a digest mistyped is.
+      raises(unread_digest(count - 1, no_line("digest #{digest}", "digest"), digest), fn ->
+        Retain.decoded!(String.replace(text, "digest md5 ", "digest "), {"s", "plant"})
+      end)
+
+      # The store as RV-34's logex wrote version 4 before decision 641, no line naming a
+      # scheme, which no release holds: each line told, the digest line its form alone.
+      raises(
+        "s: line 3: " <>
+          no_line("resource #{resource}", "resource") <>
+          "\ns: line 4: " <>
+          no_line("program tally #{program}", "program") <>
+          "\ns: line #{count - 1}: " <> no_line("digest #{digest}", "digest"),
+        fn -> Retain.decoded!(String.replace(text, " md5 ", " "), {"s", "plant"}) end
+      )
+
+      # A scheme's word with no digest after it, and a word more than the form's.
+      for {starts, line, n, kind} <- [
+            {"resource ", "resource md5", 3, "resource"},
+            {"resource ", "resource md5 #{resource} x", 3, "resource"},
+            {"resource ", "resource", 3, "resource"},
+            {"program ", "program tally md5", 4, "program"},
+            {"program ", "program tally md5 #{program} x", 4, "program"},
+            {"program ", "program md5", 4, "program"}
+          ] do
+        raises("s: line #{n}: " <> no_line(line, kind), fn ->
+          Retain.decoded!(relined(text, starts, line), {"s", "plant"})
+        end)
+      end
+
+      # The word alone among them, which is no value line either: the digest told is of
+      # the lines without it, so that written in its place it reads (at RV-34's build the
+      # word alone was digested as a value line, and the digest told did not read).
+      for line <- ["digest md5", "digest md5 #{digest} x", "digest"] do
+        raises(unread_digest(count - 1, no_line(line, "digest"), digest), fn ->
+          Retain.decoded!(relined(text, "digest ", line), {"s", "plant"})
+        end)
+      end
+
+      # Under a header this logex does not read, a later version's or one mistyped, the
+      # store is told its header, its digest line and its end line, as before, and not
+      # also that its naming lines are none: either form of them is read.
+      for {header, told} <- [
+            {"logex retain 5",
+             "the store is of version 5, which this logex does not read: it reads `logex " <>
+               "retain 4`, `logex retain 3`, `logex retain 2` and `logex retain 1`"},
+            {"logex  retain 4",
+             "`logex  retain 4` is no store's header: a store's first line is `logex retain 4`"}
+          ],
+          store <- [text, String.replace(text, ~r/^(resource|program tally) md5 /m, "\\1 ")] do
+        raises(
+          "s: line 1: #{told}\n" <>
+            "s: line #{count - 1}: `digest md5 #{digest}` is a digest line, which a store " <>
+            "whose first line is `logex retain 4` holds, and this store's first line is not\n" <>
+            "s: line #{count}: `end #{count} lines` is an end line, which a store whose first " <>
+            "line is `logex retain 4`, `logex retain 3` or `logex retain 2` ends with, and " <>
+            "this store's first line is none of them",
+          fn ->
+            Retain.decoded!(String.replace(store, "logex retain 4", header), {"s", "plant"})
+          end
+        )
+      end
+
+      # A line of no shape names the forms of its store's version, the digest line's
+      # among them since decision 641's review: a digest line whose words are not one
+      # space apart is one, told no digest.
+      shapeless = fn line ->
+        "`#{line}` is no line of a store: a line is `global <name> <type> <value>`, " <>
+          "`trigger <name> <sample>`, `resource <scheme> <digest>`, `program <type> " <>
+          "<scheme> <digest>`, `digest <scheme> <digest>`, `instance <name> <program " <>
+          "type>`, `<path> <kind>` or `<path> <type> <value>`"
+      end
+
+      raises("s: line 5: " <> shapeless.("global  total_boxes dint 41"), fn ->
+        Retain.decoded!(String.replace(text, "global total", "global  total"), {"s", "plant"})
+      end)
+
+      for line <- [
+            "digest md5  #{digest}",
+            "digest md5 #{digest} ",
+            " digest md5 #{digest}",
+            "digest  #{digest}"
+          ] do
+        raises("s: line #{count - 1}: " <> shapeless.(line), fn ->
+          Retain.decoded!(relined(text, "digest ", line), {"s", "plant"})
+        end)
+      end
+
+      # Under a header this logex does not read a naming line that is neither form is told
+      # version 3's, as before 641 (decision 641's review).
+      raises(
+        "s: line 1: the store is of version 5, which this logex does not read: it reads " <>
+          "`logex retain 4`, `logex retain 3`, `logex retain 2` and `logex retain 1`\n" <>
+          "s: line 3: `resource` is no resource's line: it is `resource <digest>`\n" <>
+          "s: line 4: `program tally` is no program's line: it is `program <type> <digest>`\n" <>
+          "s: line #{count - 1}: `digest md5 #{digest}` is a digest line, which a store " <>
+          "whose first line is `logex retain 4` holds, and this store's first line is not\n" <>
+          "s: line #{count}: `end #{count} lines` is an end line, which a store whose first " <>
+          "line is `logex retain 4`, `logex retain 3` or `logex retain 2` ends with, and " <>
+          "this store's first line is none of them",
+        fn ->
+          text
+          |> String.replace("logex retain 4", "logex retain 5")
+          |> relined("resource ", "resource")
+          |> relined("program ", "program tally")
+          |> Retain.decoded!({"s", "plant"})
+        end
+      )
+    end
+
+    test "a digest that is not its scheme's form is told the form its scheme gives" do
+      text = written_store()
+
+      [_, _, "resource md5 " <> resource, "program tally md5 " <> program | _] =
+        String.split(text, "\n")
+
+      for {starts, line, n, shown} <- [
+            {"resource ", "resource md5 #{String.upcase(resource)}", 3, String.upcase(resource)},
+            {"resource ", "resource md5 #{binary_part(resource, 0, 31)}", 3,
+             binary_part(resource, 0, 31)},
+            {"program ", "program tally md5 #{program}0", 4, program <> "0"},
+            {"program ", "program tally md5 #{program}00", 4, program <> "00"},
+            {"program ", "program tally md5 #{binary_part(program, 0, 30)}", 4,
+             binary_part(program, 0, 30)},
+            {"program ", "program tally MD5 zz", 4, "zz"}
+          ] do
+        raises(
+          "s: line #{n}: `#{shown}` is no `md5` digest: one is 32 lowercase hexadecimal digits",
+          fn -> Retain.decoded!(relined(text, starts, line), {"s", "plant"}) end
+        )
+      end
+    end
+
+    test "a scheme this logex does not read is refused at its line, naming it and those it " <>
+           "reads, with the way out and no digest" do
+      text = written_store()
+      lines = String.split(text, "\n")
+      digest = sealed(sealed_lines(text))
+      count = length(lines) - 1
+      sha = String.duplicate("ab", 32)
+
+      unread = [
+        {"resource ", "resource sha256 #{sha}", 3},
+        {"program ", "program tally sha256 #{sha}", 4},
+        {"digest ", "digest sha256 #{sha}", count - 1}
+      ]
+
+      for {starts, line, n} <- unread do
+        message = refused(fn -> Retain.decoded!(relined(text, starts, line), {"s", "plant"}) end)
+        assert message == "s: line #{n}: " <> unread_scheme(line, "sha256") <> ": " <> @way_out
+        refute message =~ "to keep"
+      end
+
+      # Each line of one store: told each, the way out once, at the first, and not that the
+      # store names no resource, no program type or no digest.
+      all =
+        Enum.reduce(unread, text, fn {starts, line, _n}, text -> relined(text, starts, line) end)
+
+      raises(
+        Enum.map_join(unread, "\n", fn
+          {_starts, line, 3} -> "s: line 3: " <> unread_scheme(line, "sha256") <> ": " <> @way_out
+          {_starts, line, n} -> "s: line #{n}: " <> unread_scheme(line, "sha256")
+        end),
+        fn -> Retain.decoded!(all, {"s", "plant"}) end
+      )
+
+      # A short word, shown whole; a digest in the scheme's place, a word after it; and a
+      # word of 5,000 bytes, each quoted bounded, the way out kept whole.
+      raises(
+        "s: line #{count - 1}: " <>
+          unread_scheme("digest crc32 6f377247", "crc32") <> ": " <> @way_out,
+        fn ->
+          Retain.decoded!(relined(text, "digest ", "digest crc32 6f377247"), {"s", "plant"})
+        end
+      )
+
+      raises(
+        "s: line #{count - 1}: " <>
+          unread_scheme("digest #{digest} x", digest) <> ": " <> @way_out,
+        fn -> Retain.decoded!(relined(text, "digest ", "digest #{digest} x"), {"s", "plant"}) end
+      )
+
+      long = String.duplicate("s", 5000)
+
+      for {starts, line, n} <- [
+            {"resource ", "resource #{long} #{sha}", 3},
+            {"program ", "program tally #{long} #{sha}", 4},
+            {"digest ", "digest #{long} #{digest}", count - 1}
+          ] do
+        message = refused(fn -> Retain.decoded!(relined(text, starts, line), {"s", "plant"}) end)
+        assert message == "s: line #{n}: " <> unread_scheme(line, long) <> ": " <> @way_out
+        assert byte_size(message) < 500
+      end
+
+      # Beside a store cut short the way out is told once, at the line of the scheme.
+      cut =
+        relined(text, "resource ", "resource sha256 #{sha}")
+        |> String.replace(~r/end \d+ lines\n\z/, "")
+
+      raises(
+        "s: line 3: " <>
+          unread_scheme("resource sha256 #{sha}", "sha256") <>
+          ": " <>
+          @way_out <>
+          "\ns: line #{count - 1}: `digest md5 #{digest}` is the store's last line, and no " <>
+          "end line: a store of `logex retain 4` ends with `end <count> lines`, its count of " <>
+          "lines, so this one was cut short, and a store cut short is not read",
+        fn -> Retain.decoded!(cut, {"s", "plant"}) end
+      )
+
+      # A digest line that reads after one whose scheme does not is kept from taking its
+      # place; and one whose scheme does not read after one that reads is told at once.
+      unread_then_read =
+        relined(text, "digest ", "digest sha256 #{sha}\ndigest md5 #{digest}")
+        |> String.replace("end #{count} lines", "end #{count + 1} lines")
+
+      raises(
+        "s: line #{count - 1}: " <>
+          unread_scheme("digest sha256 #{sha}", "sha256") <> ": " <> @way_out,
+        fn -> Retain.decoded!(unread_then_read, {"s", "plant"}) end
+      )
+
+      read_then_unread =
+        relined(text, "digest ", "digest md5 #{digest}\ndigest sha256 #{sha}")
+        |> String.replace("end #{count} lines", "end #{count + 1} lines")
+
+      raises(
+        "s: line #{count}: " <>
+          unread_scheme("digest sha256 #{sha}", "sha256") <> ": " <> @way_out,
+        fn -> Retain.decoded!(read_then_unread, {"s", "plant"}) end
+      )
+    end
+
+    test "a refusal that gives the digest of the value lines gives the whole of what to " <>
+           "write, by the scheme the digest line names" do
+      text = written_store()
+      digest = sealed(sealed_lines(text))
+      n = length(String.split(text, "\n")) - 2
+      edited = String.replace(text, "global total_boxes dint 41", "global total_boxes dint 42")
+      new = sealed(sealed_lines(edited))
+
+      # Written as told, the scheme's word and the digest, the edit is read.
+      for wrong <- [
+            edited,
+            String.replace(edited, "digest md5 ", "digest "),
+            String.replace(edited, "digest md5 #{digest}", "digest md5 #{digest}0")
+          ] do
+        message = refused(fn -> Retain.decoded!(wrong, {"s", "plant"}) end)
+        assert [_whole, told] = Regex.run(~r/write `(digest [^`]+)` in its place/, message)
+        assert told == "digest md5 #{new}"
+        assert message =~ "which is `md5 #{new}`" or message =~ "digest is `md5 #{new}`"
+
+        assert {%{globals: %{"total_boxes" => {:dint, 42}}}, _at, _by} =
+                 Retain.decoded!(relined(wrong, "digest ", told), {"s", "plant"})
+      end
+
+      # The line quoted as the store holds it, its word in capitals; what to write, as the
+      # writer writes the word.
+      capitals = String.replace(edited, "digest md5 ", "digest MD5 ")
+
+      raises(
+        "s: line #{n}: `digest MD5 #{digest}` is not the digest of the store's value lines, " <>
+          "which is `md5 #{new}`: a value line was edited, added or removed by hand and " <>
+          "the digest not mended, so the store is not read; to keep the edit write `digest " <>
+          "md5 #{new}` in its place, and to start anyway: " <> @way_out,
+        fn -> Retain.decoded!(capitals, {"s", "plant"}) end
+      )
+    end
+
+    # The store of the plant above as `main`'s logex wrote it before RV-34 (`516afd7`),
+    # its bytes, of version 3, and the same naming no program, of version 2.
+    @main_v3 """
+    logex retain 3
+    configuration plant written 2026-10-30T14:00:00Z
+    resource c1bd01c26e75bdfb05a65062b9d70078
+    program tally c4a2b25778fd45fcec44f626d79bf38e
+    global total_boxes dint 41
+    instance t1 tally
+    t1.boxes ctu
+    t1.boxes.cu bool 0
+    t1.boxes.cv dint 0
+    t1.boxes.ov bool 0
+    t1.boxes.pv dint 1000
+    t1.boxes.q bool 0
+    t1.boxes.r bool 0
+    t1.lamp bool 0
+    end 15 lines
+    """
+
+    @main_v2 """
+    logex retain 2
+    configuration plant written 2026-10-30T14:00:00Z
+    global total_boxes dint 41
+    instance t1 tally
+    t1.boxes ctu
+    t1.boxes.cu bool 0
+    t1.boxes.cv dint 0
+    t1.boxes.ov bool 0
+    t1.boxes.pv dint 1000
+    t1.boxes.q bool 0
+    t1.boxes.r bool 0
+    t1.lamp bool 0
+    end 13 lines
+    """
+
+    defp ended("logex retain 1"), do: ""
+    defp ended(_version), do: "end 15 lines\n"
+
+    test "a store an earlier logex wrote, of version 3, 2 or 1, reads as before, byte for " <>
+           "byte, and is written again naming md5",
+         %{tmp_dir: dir} do
+      config = configured()
+      by = Retain.written_by(config)
+
+      assert by == %{
+               resource: "c1bd01c26e75bdfb05a65062b9d70078",
+               programs: %{"tally" => "c4a2b25778fd45fcec44f626d79bf38e"}
+             }
+
+      at = ~U[2026-10-30 14:00:00Z]
+      assert {image, ^at, ^by} = Retain.decoded!(@main_v3, {"s", "plant"})
+      assert image.globals == %{"total_boxes" => {:dint, 41}}
+
+      assert image ==
+               put_in(Runtime.retained(Runtime.start(config)).globals["total_boxes"], {:dint, 41})
+
+      assert Retain.decoded!(@main_v2, {"s", "plant"}) == {image, at, nil}
+
+      v1 =
+        @main_v2
+        |> String.replace("logex retain 2", "logex retain 1")
+        |> String.replace("end 13 lines\n", "")
+
+      assert Retain.decoded!(v1, {"s", "plant"}) == {image, at, nil}
+
+      # RV-21's store, version 2 naming its program, each type's digest of its text's bytes.
+      rv21 =
+        @main_v3
+        |> String.replace("logex retain 3", "logex retain 2")
+        |> String.replace("c4a2b25778fd45fcec44f626d79bf38e", md5(@tally))
+
+      assert {^image, ^at, stored} = Retain.decoded!(rv21, {"s", "plant"})
+      assert stored == %{by | programs: %{"tally" => md5(@tally)}} |> Map.put(:bytes, true)
+      assert Retain.warning(stored, Retain.compared(stored, by, config), "s") == nil
+
+      # A scheme's word in one of them is a line of that version that does not read, one
+      # of `logex retain 1` among them, which has no end line (decision 641's review).
+      for version <- ["logex retain 3", "logex retain 2", "logex retain 1"] do
+        store =
+          @main_v3
+          |> String.replace("logex retain 3", version)
+          |> String.replace(~r/end 15 lines\n\z/, ended(version))
+
+        raises(
+          "s: line 3: `resource md5 #{by.resource}` is no resource's line: it is `resource " <>
+            "<digest>`",
+          fn ->
+            Retain.decoded!(String.replace(store, "resource ", "resource md5 "), {"s", "plant"})
+          end
+        )
+
+        raises(
+          "s: line 4: `program tally md5 #{by.programs["tally"]}` is no program's line: it " <>
+            "is `program <type> <digest>`",
+          fn ->
+            Retain.decoded!(
+              String.replace(store, "program tally ", "program tally md5 "),
+              {"s", "plant"}
+            )
+          end
+        )
+      end
+
+      digest = sealed(Enum.drop(String.split(@main_v3, "\n", trim: true), 2) |> Enum.drop(-1))
+
+      raises(
+        "s: line 15: `digest md5 #{digest}` is a digest line, which a store whose first line " <>
+          "is `logex retain 4` holds, and this store's first line is not",
+        fn ->
+          Retain.decoded!(
+            String.replace(@main_v3, "end 15 lines", "digest md5 #{digest}\nend 16 lines"),
+            {"s", "plant"}
+          )
+        end
+      )
+
+      # Through the runner: a warm start from the version 3 store warns of nothing, drops
+      # nothing and keeps the total, and its stop writes version 4, each digest after md5.
+      rig = rig(dir)
+      File.write!(rig.store, @main_v3)
+      {:ok, runner} = Runner.start_link(rig.opts)
+      assert %{warning: nil, dropped: [], copy: nil} = Runner.status(runner).retain
+      assert [41 | _] = values(runner)
+      assert Runner.stop(runner) == :ok
+      written = File.read!(rig.store)
+
+      assert [
+               "logex retain 4",
+               "configuration plant written " <> _,
+               "resource md5 c1bd01c26e75bdfb05a65062b9d70078",
+               "program tally md5 c4a2b25778fd45fcec44f626d79bf38e"
+               | rest
+             ] = String.split(written, "\n")
+
+      assert ["digest md5 " <> _, "end 16 lines", ""] = Enum.take(rest, -3)
+    end
+
+    # Through the runner: a store whose scheme this logex does not read, a later logex's
+    # after a rollback, refuses a warm start, no device read and the store as it was; a
+    # cold start copies it first and writes a new store, naming md5; and a store whose
+    # words are in capitals starts warm and is written again in lowercase.
+    test "a warm start over a store of a scheme this logex does not read is refused, and " <>
+           "a cold start copies it first",
+         %{tmp_dir: dir} do
+      rig = rig(dir)
+      {:ok, runner} = Runner.start_link(rig.opts)
+      pressed(rig, [1, 0, 1])
+      kept = values(runner)
+      assert Runner.stop(runner) == :ok
+      opener_down(rig.panel)
+      text = File.read!(rig.store)
+      n = length(String.split(text, "\n")) - 2
+      later = relined(text, "digest ", "digest sha256 #{String.duplicate("0", 64)}")
+      File.write!(rig.store, later)
+      reads = Sim.reads(rig.panel)
+
+      raises(
+        "#{rig.store}: line #{n}: " <>
+          unread_scheme("digest sha256 #{String.duplicate("0", 64)}", "sha256") <>
+          ": " <> @way_out,
+        fn -> Runner.start_link(rig.opts) end
+      )
+
+      assert Sim.reads(rig.panel) == reads
+      assert File.read!(rig.store) == later
+
+      {:ok, runner} = Runner.start_link(rig.opts ++ [start: :cold])
+      copy = rig.store <> ".dropped.1"
+      assert Runner.status(runner).retain.copy == copy
+      assert File.read!(copy) == later
+      assert [0, 0 | _] = values(runner)
+      assert Runner.stop(runner) == :ok
+      opener_down(rig.panel)
+      assert named(rig.store) == named_by(@tally)
+
+      File.write!(rig.store, String.replace(text, " md5 ", " MD5 "))
+      {:ok, runner} = Runner.start_link(rig.opts)
+      assert %{warning: nil, dropped: []} = Runner.status(runner).retain
+      assert values(runner) == kept
+      assert Runner.stop(runner) == :ok
+      assert File.read!(rig.store) == text
+    end
+
+    # Another scheme is a row of the table and nothing else of the reader or the writer:
+    # `Logex.Retain` compiled here with a row added, the one line of its source that holds
+    # the table replaced, reads a store of that row's scheme, where this logex refuses it
+    # naming the scheme. The second scheme is CRC-32 by `:erlang.crc32/1`, 8 digits, no
+    # scheme for a store, only one the VM gives with no `crypto` application.
+    @one_row ~S|def schemes, do: [{"md5", &:erlang.md5/1, 32}]|
+    @md5_row ~S|{"md5", &:erlang.md5/1, 32}|
+    @crc32_row ~S|{"crc32", &<<:erlang.crc32(&1)::32>>, 8}|
+
+    defp with_rows(name, rows) do
+      source = File.read!(Path.expand("../../lib/logex/retain.ex", __DIR__))
+      assert [_before, _after] = String.split(source, @one_row)
+
+      source
+      |> String.replace("defmodule Logex.Retain do", "defmodule #{inspect(name)} do")
+      |> String.replace(@one_row, "def schemes, do: [#{Enum.join(rows, ", ")}]")
+      |> Code.compile_string("lib/logex/retain.ex")
+
+      name
+    end
+
+    # CRC-32 of a text as a store would hold it, restated: 8 lowercase hexadecimal digits.
+    defp crc32(text),
+      do:
+        :erlang.crc32(text)
+        |> Integer.to_string(16)
+        |> String.downcase()
+        |> String.pad_leading(8, "0")
+
+    # The store `text` as a logex whose first row is CRC-32 writes it, restated: each
+    # naming line's digest of the text it names, and the digest line's of the value lines.
+    defp as_crc32(text) do
+      values = for line <- sealed_lines(text), not sealing?(line), do: line <> "\n"
+
+      text
+      |> relined("resource ", "resource crc32 " <> crc32(String.replace(@plant, "\n  ", "\n")))
+      |> relined("program ", "program tally crc32 " <> crc32(printed(@tally)))
+      |> relined("digest ", "digest crc32 " <> crc32(values))
+    end
+
+    test "a row added to the table, and nothing else, reads a store of its scheme, which " <>
+           "this logex refuses naming it" do
+      reads = with_rows(Logex.RetainStoreTest.ReadsCrc32, [@md5_row, @crc32_row])
+      assert [{"md5", _md5, 32}, {"crc32", _crc32, 8}] = reads.schemes()
+      config = configured()
+      by = Retain.written_by(config)
+      text = written_store()
+      {image, at, ^by} = Retain.decoded!(text, {"s", "plant"})
+
+      # The writer writes the first row's, as before.
+      assert reads.written_by(config) == by
+      assert reads.encode(image, at, by) == text
+      assert reads.decoded!(text, {"s", "plant"}) == {image, at, by}
+
+      # A store of the row's scheme reads, its lines marked, and is laid beside the start's
+      # program digested by that scheme: the same program warns of nothing, an edited one
+      # of its text, a configuration changed of its lines.
+      crc = as_crc32(text)
+      marks = %{:resource => "crc32", {:program, "tally"} => "crc32"}
+
+      stored = %{
+        resource: crc32(String.replace(@plant, "\n  ", "\n")),
+        programs: %{"tally" => crc32(printed(@tally))},
+        schemes: marks
+      }
+
+      assert reads.decoded!(crc, {"s", "plant"}) == {image, at, stored}
+
+      assert reads.decoded!(String.replace(crc, "crc32", "CRC32"), {"s", "plant"}) ==
+               {image, at, stored}
+
+      assert reads.warning(stored, reads.compared(stored, by, config), "s") == nil
+
+      assert reads.warning(
+               stored,
+               reads.compared(stored, reads.written_by(edited()), edited()),
+               "s"
+             ) == warned("s")
+
+      rewired = configured(String.replace(@plant, "interval 10", "interval 20"))
+
+      assert reads.warning(
+               stored,
+               reads.compared(stored, reads.written_by(rewired), rewired),
+               "s"
+             ) ==
+               "s: the store was written by another program than the one this start was " <>
+                 "given: the configuration's tasks, globals, instances or connections " <>
+                 "differ; whether by a deploy of changed files, or an edit tested or " <>
+                 "assembled online that never reached the files, this start runs the " <>
+                 "program it was given, with the store's retained values laid over it by " <>
+                 "name and type"
+
+      # Each line names its own scheme: one line of the row's, the others md5's.
+      for {starts, mark} <- [{"resource ", :resource}, {"program ", {:program, "tally"}}] do
+        [line] = for l <- String.split(crc, "\n"), String.starts_with?(l, starts), do: l
+        {^image, ^at, mixed} = reads.decoded!(relined(text, starts, line), {"s", "plant"})
+        assert mixed.schemes == Map.take(marks, [mark])
+        assert reads.warning(mixed, reads.compared(mixed, by, config), "s") == nil
+      end
+
+      [digest_line] = for l <- String.split(crc, "\n"), String.starts_with?(l, "digest "), do: l
+
+      assert reads.decoded!(relined(text, "digest ", digest_line), {"s", "plant"}) ==
+               {image, at, by}
+
+      # A type of the row's scheme that the start does not run is told as not in it.
+      other =
+        crc
+        |> String.replace("\nglobal ", "\nprogram other crc32 00000000\nglobal ")
+        |> String.replace("end 16 lines", "end 17 lines")
+
+      {^image, ^at, more} = reads.decoded!(other, {"s", "plant"})
+
+      assert reads.warning(more, reads.compared(more, by, config), "s") =~
+               "start was given: `other` is not in this start; whether"
+
+      # The digest of the value lines is judged, and told, by the scheme its line names.
+      n = length(String.split(text, "\n")) - 2
+      edited = String.replace(crc, "global total_boxes dint 41", "global total_boxes dint 42")
+
+      "digest crc32 " <> new =
+        String.split(as_crc32(String.replace(text, "dint 41", "dint 42")), "\n") |> Enum.at(-3)
+
+      "digest crc32 " <> old = digest_line
+
+      assert refused(fn -> reads.decoded!(edited, {"s", "plant"}) end) ==
+               "s: line #{n}: `digest crc32 #{old}` is not the digest of the store's value " <>
+                 "lines, which is `crc32 #{new}`: a value line was edited, added or removed " <>
+                 "by hand and the digest not mended, so the store is not read; to keep the " <>
+                 "edit write `digest crc32 #{new}` in its place, and to start anyway: " <>
+                 @way_out
+
+      short = binary_part(old, 0, 7)
+
+      assert refused(fn ->
+               reads.decoded!(relined(crc, "digest ", "digest crc32 #{short}"), {"s", "plant"})
+             end) ==
+               "s: line #{n}: `#{short}` is no `crc32` digest: one is 8 lowercase hexadecimal " <>
+                 "digits, and the store's value lines' digest is `crc32 #{old}`: to keep " <>
+                 "them write `digest crc32 #{old}` in its place, and to start anyway: " <>
+                 @way_out
+
+      # A line that names no scheme is told the writer's, md5; one that names neither row,
+      # both.
+      md5_digest = sealed(sealed_lines(text))
+
+      assert refused(fn ->
+               reads.decoded!(relined(crc, "digest ", "digest #{old}"), {"s", "plant"})
+             end) == unread_digest(n, no_line("digest #{old}", "digest"), md5_digest)
+
+      assert refused(fn ->
+               reads.decoded!(relined(crc, "digest ", "digest sha1 #{old}"), {"s", "plant"})
+             end) ==
+               "s: line #{n}: `digest sha1 #{old}` names the scheme `sha1`, which this logex " <>
+                 "does not read: it reads `md5` and `crc32`: " <> @way_out
+
+      # This logex, whose table holds no such row, refuses the store, naming the scheme.
+      [_, _, resource_line, program_line | _] = String.split(crc, "\n")
+
+      raises(
+        "s: line 3: " <>
+          unread_scheme(resource_line, "crc32") <>
+          ": " <>
+          @way_out <>
+          "\ns: line 4: " <>
+          unread_scheme(program_line, "crc32") <>
+          "\ns: line #{n}: " <> unread_scheme(digest_line, "crc32"),
+        fn -> Retain.decoded!(crc, {"s", "plant"}) end
+      )
+    end
+
+    test "a row added first is the scheme the writer writes, md5 read still, a store of " <>
+           "version 3 or 2 among them" do
+      writes = with_rows(Logex.RetainStoreTest.WritesCrc32, [@crc32_row, @md5_row])
+      config = configured()
+      by = Retain.written_by(config)
+      text = written_store()
+      {image, at, ^by} = Retain.decoded!(text, {"s", "plant"})
+
+      own = %{
+        resource: crc32(String.replace(@plant, "\n  ", "\n")),
+        programs: %{"tally" => crc32(printed(@tally))}
+      }
+
+      assert writes.written_by(config) == own
+      crc = writes.encode(image, at, own)
+      assert crc == as_crc32(text)
+      assert writes.decoded!(crc, {"s", "plant"}) == {image, at, own}
+
+      # The store this logex writes, each line md5's, read and laid beside the start's
+      # program by md5.
+      marks = %{:resource => "md5", {:program, "tally"} => "md5"}
+      stored = Map.put(by, :schemes, marks)
+      assert writes.decoded!(text, {"s", "plant"}) == {image, at, stored}
+      assert writes.warning(stored, writes.compared(stored, own, config), "s") == nil
+
+      assert writes.warning(
+               stored,
+               writes.compared(stored, writes.written_by(edited()), edited()),
+               "s"
+             ) == warned("s")
+
+      # A store of version 3, whose digests name no scheme, is md5's; and RV-21's of
+      # version 2, each type's digest of its text's bytes, by md5.
+      assert writes.decoded!(@main_v3, {"s", "plant"}) == {image, at, stored}
+
+      rv21 =
+        @main_v3
+        |> String.replace("logex retain 3", "logex retain 2")
+        |> String.replace("c4a2b25778fd45fcec44f626d79bf38e", md5(@tally))
+
+      {^image, ^at, older} = writes.decoded!(rv21, {"s", "plant"})
+
+      assert older == %{
+               resource: by.resource,
+               programs: %{"tally" => md5(@tally)},
+               bytes: true,
+               schemes: marks
+             }
+
+      assert writes.warning(older, writes.compared(older, own, config), "s") == nil
+
+      assert writes.warning(
+               older,
+               writes.compared(older, writes.written_by(edited()), edited()),
+               "s"
+             ) == warned("s")
+
+      # A line that names no scheme is told the line as the writer writes it, and the
+      # digest of the value lines by the writer's scheme.
+      n = length(String.split(text, "\n")) - 2
+      "digest crc32 " <> crc_digest = String.split(crc, "\n") |> Enum.at(-3)
+
+      assert refused(fn ->
+               writes.decoded!(
+                 relined(crc, "resource ", "resource #{own.resource}"),
+                 {"s", "plant"}
+               )
+             end) ==
+               "s: line 3: `resource #{own.resource}` is no resource's line of a store of " <>
+                 "`logex retain 4`, which names each digest's scheme: it is `resource " <>
+                 "<scheme> <digest>`, as `resource crc32 <8 lowercase hexadecimal digits>`"
+
+      assert refused(fn ->
+               writes.decoded!(relined(crc, "digest ", "digest #{crc_digest}"), {"s", "plant"})
+             end) ==
+               "s: line #{n}: `digest #{crc_digest}` is no digest's line of a store of " <>
+                 "`logex retain 4`, which names each digest's scheme: it is `digest <scheme> " <>
+                 "<digest>`, as `digest crc32 <8 lowercase hexadecimal digits>`, and the " <>
+                 "store's value lines' digest is `crc32 #{crc_digest}`: to keep them write " <>
+                 "`digest crc32 #{crc_digest}` in its place, and to start anyway: " <> @way_out
+
+      # A scheme that names neither row is told both, the writer's first, `and` before the
+      # last (decision 641's review).
+      assert refused(fn ->
+               writes.decoded!(
+                 relined(crc, "digest ", "digest sha1 #{crc_digest}"),
+                 {"s", "plant"}
+               )
+             end) ==
+               "s: line #{n}: `digest sha1 #{crc_digest}` names the scheme `sha1`, which this " <>
+                 "logex does not read: it reads `crc32` and `md5`: " <> @way_out
+    end
+  end
+
   describe "a hand edit, with the runner stopped (decision 284)" do
     defp slotted(dir) do
       {:ok, scale} =
@@ -1443,11 +2676,13 @@ defmodule Logex.RetainStoreTest do
       rig(dir, configuration: configured(source, %{"scale" => scale}), write_limit: 5000)
     end
 
+    # Since decision 604 (RV-34) the edit mends the store's digest, as a hand that means
+    # it does, so that a fresh start reads it.
     defp edited(store),
       do:
         File.write!(
           store,
-          String.replace(File.read!(store), "\ns1.slot dint 8\n", "\ns1.slot dint 0\n")
+          resealed(String.replace(File.read!(store), "\ns1.slot dint 8\n", "\ns1.slot dint 0\n"))
         )
 
     test "an edit while the runner runs is lost; one made with it stopped is read",
@@ -1705,9 +2940,11 @@ defmodule Logex.RetainStoreTest do
 
       # Each start's store its own bytes, a total of its own, so that each makes a copy:
       # since decision 456 (RV-6) a start whose store holds the bytes of the highest copy
-      # makes none.
+      # makes none; since decision 604 (RV-34) each total's edit mends the digest.
       read =
-        &String.replace(read, ~r/global total_boxes dint \d+/, "global total_boxes dint 10#{&1}")
+        &resealed(
+          String.replace(read, ~r/global total_boxes dint \d+/, "global total_boxes dint 10#{&1}")
+        )
 
       for n <- 1..3 do
         File.write!(store, read.(n))
@@ -1938,10 +3175,14 @@ defmodule Logex.RetainStoreTest do
       opener_down(rig.panel)
       written = File.read!(rig.store)
       assert written =~ "\nt1.boxes.cv dint 1\n"
-      spelled = String.replace(written, "\nt1.boxes.cv dint 1\n", "\nt1.boxes.cv dint 16#01\n")
+      # Since decision 604 (RV-34) the respelling mends the digest, and the store of
+      # version 1 is made from the one version 3 wrote, which holds no digest line.
+      spelled =
+        resealed(String.replace(written, "\nt1.boxes.cv dint 1\n", "\nt1.boxes.cv dint 16#01\n"))
 
       v1 =
         written
+        |> as_v3()
         |> String.replace("logex retain 3", "logex retain 1")
         |> String.replace(~r/end \d+ lines\n\z/, "")
 
@@ -1967,7 +3208,8 @@ defmodule Logex.RetainStoreTest do
       opener_down(rig.panel)
       [header, named | rest] = String.split(File.read!(rig.store), "\n", trim: true)
       lines = [header, named, "trigger gone 1" | Enum.drop(rest, -1)]
-      text = Enum.join(lines, "\n") <> "\nend #{length(lines) + 1} lines\n"
+      # Since decision 604 (RV-34) the line added mends the digest.
+      text = resealed(Enum.join(lines, "\n") <> "\nend #{length(lines) + 1} lines\n")
       File.write!(rig.store, text)
 
       {:ok, runner} = Runner.start_link(rig.opts)
@@ -2611,8 +3853,9 @@ defmodule Logex.RetainStoreTest do
         {"global total_boxes dint 2\n", "global total_boxes dint 2\ntrigger clr 2\n"}
       ]
 
+      # Since decision 604 (RV-34) each line added mends the digest, so that the text reads.
       for {{from, to}, n} <- Enum.with_index(added, 1) do
-        text = counted(String.replace(whole, from, to))
+        text = resealed(counted(String.replace(whole, from, to)))
         refute text == whole
         assert {%{instances: %{"t1" => _}}, _at} = Retain.decode!(text, {rig.store, "plant"})
         File.write!(rig.store, text)
@@ -2707,8 +3950,8 @@ defmodule Logex.RetainStoreTest do
     # comment or empty line, and the program type's text.
     defp named_by(tally),
       do: [
-        "resource " <> md5(String.replace(@plant, "\n  ", "\n")),
-        "program tally " <> md5(printed(tally))
+        "resource md5 " <> md5(String.replace(@plant, "\n  ", "\n")),
+        "program tally md5 " <> md5(printed(tally))
       ]
 
     test "every write names the program the resource runs, after the configuration's line",
@@ -2716,11 +3959,12 @@ defmodule Logex.RetainStoreTest do
       rig = rig(dir)
       {:ok, runner} = Runner.start_link(rig.opts)
 
-      # The start's own write, the store's lines 3 and 4, the digests' text the files'.
+      # The start's own write, the store's lines 3 and 4, the digests' text the files'; since
+      # decision 604 (RV-34) of version 4.
       assert named(rig.store) == named_by(@tally)
 
       assert [
-               "logex retain 3",
+               "logex retain 4",
                "configuration plant " <> _,
                "resource " <> _,
                "program " <> _ | _
@@ -2924,7 +4168,9 @@ defmodule Logex.RetainStoreTest do
       pressed(rig, [1, 0, 1])
       kept = values(runner)
       assert Runner.stop(runner) == :ok
-      written = File.read!(rig.store)
+      # Since decision 604 (RV-34) the store version 3 wrote, which holds no digest line,
+      # made into one of version 2 that names no program.
+      written = as_v3(File.read!(rig.store))
 
       [head, by_lines, rest] =
         String.split(written, ~r/\nresource .*\nprogram .*\n/, include_captures: true)
@@ -3563,8 +4809,8 @@ defmodule Logex.RetainStoreTest do
       by = Retain.written_by(config)
       text = Retain.encode(Runtime.retained(Runtime.start(config)), at, by)
       [header, named, resource, program_end, program_ton | rest] = String.split(text, "\n")
-      assert program_end == "program end " <> by.programs["end"]
-      assert program_ton == "program ton " <> by.programs["ton"]
+      assert program_end == "program end md5 " <> by.programs["end"]
+      assert program_ton == "program ton md5 " <> by.programs["ton"]
       assert {_image, ^at, ^by} = Retain.decoded!(text, {"s", "plant"})
       assert Retain.warning(by, by, "s") == nil
 
@@ -3582,10 +4828,7 @@ defmodule Logex.RetainStoreTest do
         |> String.replace("end #{count} lines", "end #{String.to_integer(count) - 1} lines")
 
       raises(
-        "s: line 3: `#{program_end}` names a program type of the store's writer, and the " <>
-          "store names no resource: a store that names the program that wrote it gives " <>
-          "`resource <digest>` straight after its configuration's line, and then a `program " <>
-          "<type> <digest>` a type: " <> @way_out,
+        "s: line 3: #{names_no_resource(program_end, 4)}",
         fn -> Retain.decoded!(unresourced, {"s", "plant"}) end
       )
     end
@@ -3599,12 +4842,18 @@ defmodule Logex.RetainStoreTest do
     # line and decision 531's rules hold for version 3 as for 2: cut short, it is refused,
     # naming its own header; its `resource` line taken away, refused at its first `program`
     # line; its lines moved among the values, read; saved with CRLF (decision 410), read.
-    test "a store that names its program is version 3, and versions 3, 2 and 1 read alike" do
+    # Since decision 604 (RV-34) the store that names its program is written as version 4,
+    # its value lines digested, and version 3's, which holds no digest, read as before,
+    # each rule below of version 3.
+    test "a store that names its program is version 4, and versions 4, 3, 2 and 1 read alike" do
       config = configured()
       image = Runtime.retained(Runtime.start(config))
       at = ~U[2026-10-30 14:00:00Z]
       by = Retain.written_by(config)
-      v3 = Retain.encode(image, at, by)
+      v4 = Retain.encode(image, at, by)
+      assert "logex retain 4\nconfiguration plant written " <> _ = v4
+      assert Retain.decoded!(v4, {"s", "plant"}) == {image, at, by}
+      v3 = as_v3(v4)
       v2 = Retain.encode(image, at)
       assert "logex retain 3\nconfiguration plant written " <> _ = v3
       assert "logex retain 2\nconfiguration plant written " <> _ = v2
@@ -3671,9 +4920,13 @@ defmodule Logex.RetainStoreTest do
       pressed(rig, [1, 0, 1])
       kept = values(runner)
       assert Runner.stop(runner) == :ok
-      whole = File.read!(rig.store)
+      # Since decision 604 (RV-34) the store version 3 wrote, the runner's written as 4.
+      whole = as_v3(File.read!(rig.store))
       [header, named, resource, program | rest] = String.split(whole, "\n")
-      assert {header, resource, program} == {"logex retain 3", hd(named(rig.store)), program}
+
+      assert {header, resource, program} ==
+               {"logex retain 3", unschemed(hd(named(rig.store))), program}
+
       count = length(String.split(whole, "\n", trim: true))
 
       none =
@@ -3735,7 +4988,7 @@ defmodule Logex.RetainStoreTest do
       assert [0, 0 | _lamp_and_shown] = values(runner)
       assert [2, 2 | _] = kept
       assert Runner.stop(runner) == :ok
-      assert "logex retain 3\n" <> _ = File.read!(rig.store)
+      assert "logex retain 4\n" <> _ = File.read!(rig.store)
 
       # Its lines put back, the copy starts warm with the values it kept.
       File.write!(rig.store, whole)
@@ -3755,7 +5008,11 @@ defmodule Logex.RetainStoreTest do
            "none or no resource" do
       config = configured()
       at = ~U[2026-10-30 14:00:00Z]
-      v3 = Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+
+      v3 =
+        as_v3(
+          Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+        )
 
       ["logex retain 3", _named, "resource " <> resource, "program tally " <> program | _] =
         String.split(v3, "\n")
@@ -3805,7 +5062,12 @@ defmodule Logex.RetainStoreTest do
            "too" do
       config = configured()
       at = ~U[2026-10-30 14:00:00Z]
-      v3 = Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+
+      v3 =
+        as_v3(
+          Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+        )
+
       [header, named, resource, program | rest] = String.split(v3, "\n")
       values = Enum.drop(rest, -2)
       miscounted = fn lines -> Enum.join(lines, "\n") <> "\nend 99 lines\n" end
@@ -3834,7 +5096,12 @@ defmodule Logex.RetainStoreTest do
            "the count or the cut told alone and the way out once" do
       config = configured()
       at = ~U[2026-10-30 14:00:00Z]
-      v3 = Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+
+      v3 =
+        as_v3(
+          Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+        )
+
       [header, named, _resource, program | rest] = String.split(v3, "\n")
       lines = [header, named, program | Enum.drop(rest, -2)]
       n = length(lines) + 1
@@ -3923,13 +5190,18 @@ defmodule Logex.RetainStoreTest do
         Retain.decoded!(unmended, {"s", "plant"})
       end)
 
-      raises("s: line 3: #{names_no_resource(beta_line)}", fn ->
+      raises("s: line 3: #{names_no_resource(beta_line, 4)}", fn ->
         Retain.decoded!(Enum.join(lines, "\n") <> "\nend #{n} lines\n", {"s", "plant"})
       end)
 
       # LF, CRLF and a lone CR: miscounted, cut short, and mended.
       config = configured()
-      v3 = Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+
+      v3 =
+        as_v3(
+          Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+        )
+
       [header, named, _resource, program | rest] = String.split(v3, "\n")
       lines = [header, named, program | Enum.drop(rest, -2)]
       n = length(lines) + 1
@@ -3981,7 +5253,7 @@ defmodule Logex.RetainStoreTest do
 
       for {store, told, copy} <- [
             {unresourced, "line #{count - 1}: #{miscount.(count, count - 1)}", 1},
-            {mended, "line 3: #{names_no_resource(program)}", 2}
+            {mended, "line 3: #{names_no_resource(program, 4)}", 2}
           ] do
         File.write!(rig.store, store)
         opener_down(rig.panel)
@@ -4018,7 +5290,12 @@ defmodule Logex.RetainStoreTest do
            "lines, and beside a count that does not read 535's, 539's and 531's wait" do
       config = configured()
       at = ~U[2026-10-30 14:00:00Z]
-      v3 = Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+
+      v3 =
+        as_v3(
+          Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+        )
+
       [header, named, resource, program | rest] = String.split(v3, "\n")
       values = Enum.drop(rest, -2)
       empty = "an empty line, which a store never holds: its end line is last"
@@ -4072,7 +5349,12 @@ defmodule Logex.RetainStoreTest do
            "kind" do
       config = configured()
       at = ~U[2026-10-30 14:00:00Z]
-      v3 = Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+
+      v3 =
+        as_v3(
+          Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+        )
+
       [header, named, resource, program | rest] = String.split(v3, "\n")
       values = Enum.drop(rest, -2)
       counted = fn lines -> Enum.join(lines, "\n") <> "\nend #{length(lines) + 1} lines\n" end
@@ -4126,7 +5408,12 @@ defmodule Logex.RetainStoreTest do
            "the refusal's bounds" do
       config = configured()
       at = ~U[2026-10-30 14:00:00Z]
-      v3 = Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+
+      v3 =
+        as_v3(
+          Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+        )
+
       [header, named, resource, program | rest] = String.split(v3, "\n")
       values = Enum.drop(rest, -2)
       counted = fn lines -> Enum.join(lines, "\n") <> "\nend #{length(lines) + 1} lines\n" end
@@ -4205,7 +5492,12 @@ defmodule Logex.RetainStoreTest do
          %{tmp_dir: dir} do
       config = configured()
       at = ~U[2026-10-30 14:00:00Z]
-      v3 = Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+
+      v3 =
+        as_v3(
+          Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+        )
+
       [header, named, resource, program | rest] = String.split(v3, "\n")
       values = Enum.drop(rest, -2)
       counted = fn lines -> Enum.join(lines, "\n") <> "\nend #{length(lines) + 1} lines\n" end
@@ -4275,7 +5567,8 @@ defmodule Logex.RetainStoreTest do
       assert File.read!(rig.store <> ".dropped.1") == store
       assert [0, 0 | _lamp_and_shown] = values(runner)
       assert Runner.stop(runner) == :ok
-      assert "logex retain 3\nconfiguration plant written " <> _ = File.read!(rig.store)
+      # Since decision 604 (RV-34) the runner writes version 4.
+      assert "logex retain 4\nconfiguration plant written " <> _ = File.read!(rig.store)
     end
 
     # RV-29's review (F2): this configuration's own name is quoted in the renamed
@@ -4289,7 +5582,12 @@ defmodule Logex.RetainStoreTest do
     test "a long configuration name is quoted bounded, the way out kept whole" do
       config = configured()
       at = ~U[2026-10-30 14:00:00Z]
-      v3 = Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+
+      v3 =
+        as_v3(
+          Retain.encode(Runtime.retained(Runtime.start(config)), at, Retain.written_by(config))
+        )
+
       [header, named, resource, program | rest] = String.split(v3, "\n")
       values = Enum.drop(rest, -2)
       counted = fn lines -> Enum.join(lines, "\n") <> "\nend #{length(lines) + 1} lines\n" end
@@ -4341,7 +5639,8 @@ defmodule Logex.RetainStoreTest do
       pressed(rig, [1, 0, 1])
       kept = values(runner)
       assert Runner.stop(runner) == :ok
-      whole = File.read!(rig.store)
+      # Since decision 604 (RV-34) the store version 3 wrote, the runner's written as 4.
+      whole = as_v3(File.read!(rig.store))
 
       [header, named, resource, "program tally " <> _ = program | rest] =
         String.split(whole, "\n")
@@ -4479,8 +5778,11 @@ defmodule Logex.RetainStoreTest do
       kept = values(runner)
       assert Runner.stop(runner) == :ok
 
+      # Since decision 604 (RV-34) made from the store version 3 wrote, and written again
+      # as version 4.
       rv21 =
         File.read!(rig.store)
+        |> as_v3()
         |> String.replace("logex retain 3", "logex retain 2")
         |> String.replace(md5(printed(@tally)), md5(@tally))
 
@@ -4491,7 +5793,7 @@ defmodule Logex.RetainStoreTest do
       assert %{warning: nil, dropped: []} = Runner.status(runner).retain
       assert values(runner) == kept
       assert Runner.stop(runner) == :ok
-      assert "logex retain 3\n" <> _ = File.read!(rig.store)
+      assert "logex retain 4\n" <> _ = File.read!(rig.store)
       assert named(rig.store) == named_by(@tally)
 
       laid_out = String.replace("// laid out anew\n" <> @tally, "\n", "\r\n")
@@ -4586,6 +5888,44 @@ defmodule Logex.RetainStoreTest do
             "s: line 8: `resource` is no resource's line: it is `resource <digest>`",
             "s: line 9: `program tally` is no program's line: it is `program <type> <digest>`",
             "s: line 11: `resource #{digest}` names what line 10 names already"
+          ],
+          "\n"
+        ),
+        fn -> Retain.decode!(text, {"s", "plant"}) end
+      )
+    end
+
+    # Decision 641's review: the same in a store of `logex retain 4`, each digest after its
+    # scheme's word, by each clause that reads one, the scheme's word as the writer writes
+    # it and in capitals: a type's name that is no name, a line doubled, a digest not its
+    # scheme's form and a line of too few words, each told at its line.
+    test "a resource's or a program's line of version 4 that is none is refused, a line each" do
+      digest = String.duplicate("0", 32)
+      upper = String.upcase(String.duplicate("a", 32))
+
+      text =
+        "logex retain 4\nconfiguration plant written 2026-10-30T14:00:00Z\n" <>
+          "resource md5 #{upper}\nprogram tally md5 #{digest}\n" <>
+          "program tally md5 #{digest}\nprogram 9p md5 #{digest}\nprogram tally md5 0\n" <>
+          "resource md5\nprogram tally md5\nresource md5 #{digest}\nresource MD5 #{digest}\n" <>
+          "program 9q MD5 #{digest}\nprogram other MD5 0\nend 14 lines\n"
+
+      raises(
+        Enum.join(
+          [
+            "s: line 3: `#{upper}` is no `md5` digest: one is 32 lowercase hexadecimal digits",
+            "s: line 5: `program tally md5 #{digest}` names what line 4 names already",
+            "s: line 6: `9p` names no program type",
+            "s: line 7: `0` is no `md5` digest: one is 32 lowercase hexadecimal digits",
+            "s: line 8: `resource md5` is no resource's line of a store of `logex retain 4`, " <>
+              "which names each digest's scheme: it is `resource <scheme> <digest>`, as " <>
+              "`resource md5 <32 lowercase hexadecimal digits>`",
+            "s: line 9: `program tally md5` is no program's line of a store of `logex retain " <>
+              "4`, which names each digest's scheme: it is `program <type> <scheme> " <>
+              "<digest>`, as `program <type> md5 <32 lowercase hexadecimal digits>`",
+            "s: line 11: `resource MD5 #{digest}` names what line 10 names already",
+            "s: line 12: `9q` names no program type",
+            "s: line 13: `0` is no `md5` digest: one is 32 lowercase hexadecimal digits"
           ],
           "\n"
         ),
@@ -5887,7 +7227,105 @@ defmodule Logex.RetainStoreTest do
       for at <- 0..2,
           do: assert(elem(large, at) < 5 * elem(small, at), inspect({at, small, large}))
     end
+
+    # Decision 641 (RV-34): a naming line of version 4, its digest after the word of its
+    # scheme, reads for a word's few bytes more than the same line of version 3, whose
+    # digest stands alone: n program types that retain nothing, so that the store is its
+    # naming lines, and 4n, each store beside its twin of version 3 in the same run
+    # (decision 357), which makes every call it makes but those of the scheme's word, the
+    # least of nine pairs. The difference of the two grows by what a line's word costs,
+    # 308 reductions over the 48 lines more since decision 641's review, which found the
+    # word as the row spells it in the clause's head, where a look-up of the table, the
+    # word lowercased and compared with the writer's cost 452 as 641 was built; and
+    # against a twin whose names are each four bytes longer, `p1zzzz`, so that each line
+    # holds as many bytes, 289, the cost of a line's fourth word. Each with half a
+    # reduction a line under a call a line more, the least regression: the word lowercased
+    # at every line, where one as the writer writes it is found as it stands, is 4 a line.
+    test "a naming line's scheme costs its look-up, against the same store of version 3" do
+      [small, large] =
+        for n <- [16, 64] do
+          programs =
+            Map.new(1..n, fn k ->
+              {:ok, program} =
+                Logex.compile("var_input i bool\nvar c dint\nxic i add c #{k} c", name: "p#{k}")
+
+              {"p#{k}", program}
+            end)
+
+          config =
+            configured(
+              "task fast interval 10 priority 1\nvar_global a bool\n" <>
+                Enum.map_join(1..n, &"program m#{&1} p#{&1} with fast\n  m#{&1}.i a\n"),
+              programs
+            )
+
+          image = Runtime.retained(Runtime.start(config))
+          by = Retain.written_by(config)
+          at = ~U[2026-10-30 14:00:00Z]
+          v4 = Retain.encode(image, at, by)
+          v3 = as_v3(v4)
+          longer = String.replace(v3, ~r/^program (p\d+) /m, "program \\1zzzz ")
+          assert length(String.split(v4, "\n", trim: true)) == n + 5
+          programs_of = fn text -> for "program " <> _ = l <- String.split(text, "\n"), do: l end
+
+          assert Enum.map(programs_of.(longer), &byte_size/1) ==
+                   Enum.map(programs_of.(v4), &byte_size/1)
+
+          assert Retain.decoded!(v4, {"s", "plant"}) == {image, at, by}
+          assert Retain.decoded!(v3, {"s", "plant"}) == {image, at, by}
+          assert {^image, ^at, %{programs: renamed}} = Retain.decoded!(longer, {"s", "plant"})
+          assert map_size(renamed) == n
+          read = fn text -> fn -> Retain.decoded!(text, {"s", "plant"}) end end
+          {paired(read.(v4), read.(v3)), paired(read.(v4), read.(longer))}
+        end
+
+      {small_v3, small_longer} = small
+      {large_v3, large_longer} = large
+      assert large_v3 - small_v3 <= 308 + div(48, 2), inspect({small, large})
+      assert large_longer - small_longer <= 289 + div(48, 2), inspect({small, large})
+    end
+
+    # Decision 641's review: and a naming line of version 3 costs what it cost before 641,
+    # its digest read as before, the scheme's row in the reader's state, where the look-up
+    # of the table at every line, a call into the module's own table and the row's word
+    # compared with the writer's cost it some 19 reductions more, a cost both versions
+    # paid and that the test above, whose twin is of version 3, did not see. The twin is
+    # the same store with each `program` line but its first an `instance` line, which the
+    # reader reads by its own clause, naming no digest: n types and 4n, the difference
+    # growing by a `program` line's cost over an `instance` line's, 3,638 reductions over
+    # the 48 lines more as this was written, with half a reduction a line under a call a
+    # line more on the naming lines' path, the least regression, the read of both made
+    # dearer alike in both twins. The bound gives a lower one on that path: made cheaper,
+    # it is restated (decision 458).
+    test "a naming line of version 3 costs as before 641, against the same store's " <>
+           "instance lines" do
+      [small, large] =
+        for n <- [16, 64] do
+          hex = String.duplicate("0123456789abcdef", 2)
+
+          store = fn lines ->
+            "logex retain 3\nconfiguration plant written 2026-10-30T14:00:00Z\n" <>
+              "resource #{hex}\nprogram p1 #{hex}\n" <>
+              Enum.join(lines) <> "global g dint 1\nend #{n + 5} lines\n"
+          end
+
+          named = store.(for k <- 2..n, do: "program p#{k} #{hex}\n")
+          instanced = store.(for k <- 2..n, do: "instance i#{k} p#{k}\n")
+          assert {_image, _at, %{programs: programs}} = Retain.decoded!(named, {"s", "plant"})
+          assert map_size(programs) == n
+          assert {%{instances: instances}, _at, _by} = Retain.decoded!(instanced, {"s", "plant"})
+          assert map_size(instances) == n - 1
+          read = fn text -> fn -> Retain.decoded!(text, {"s", "plant"}) end end
+          paired(read.(named), read.(instanced))
+        end
+
+      assert large - small <= 3638 + div(48, 2), inspect({small, large})
+    end
   end
+
+  # Two counts made one after the other, the least of nine pairs' differences
+  # (`CONTRIBUTING.md`: a count moves with the VM's own state).
+  defp paired(fun, twin), do: Enum.min(for _ <- 1..9, do: reductions(fun) - reductions(twin))
 
   defp reductions(fun) do
     parent = self()

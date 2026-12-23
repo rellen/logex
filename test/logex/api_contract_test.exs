@@ -14560,6 +14560,9 @@ defmodule Logex.ApiContractTest.RunnerWalk do
     # naming its set unknown still, and a later write that knows it.
     :restart_after_cut_write,
     :cut_known_by_later_write,
+    # Decision 600 (RV-34), since its second host lane's review: two writes cut before the
+    # restart, each one's set named.
+    :two_writes_cut,
     :files_left_at_kill,
     # Decision 486 (RV-18), since its review: a step past the idle watchdog setting the
     # devices' turn at its end.
@@ -14917,8 +14920,9 @@ defmodule Logex.ApiContractTest.RunnerWalk do
       unread: nil,
       file_forces: nil,
       # Decision 502 (RV-19): the set a force's write the walk cut at its limit held,
-      # which status/1 names unknown until a later write of the file ends, and that force.
-      forces_unknown: nil,
+      # which status/1 names unknown until a later write of the file ends, and that force;
+      # since decision 600 (RV-34) every such set, newest first and each once, [] where none.
+      forces_unknown: [],
       cut_force: nil,
       # Decision 437 (RV-16): the forces file as the round in hand began, as the seam read
       # it (`on_file!/2`).
@@ -15077,6 +15081,8 @@ defmodule Logex.ApiContractTest.RunnerWalk do
   # store with its `resource` and `program` lines taken away and its count mended, as a
   # hand edit leaves it, and is refused at its first line, which says that a store of
   # `logex retain 3` names the program that wrote it, no device read or written, each
+  # (since decision 604, RV-34, of `logex retain 4`, the runner's version, the refusals
+  # waiting the digest's, which a store refused for another line is not told),
   # sim's reads and writes as they were (RV-27's review, where this said no device
   # opened and asserted none of it); the store put back, the start is made from it.
   # Decision 539, restated (RV-28): the other warm fresh start in two, by the same draw, is
@@ -15092,7 +15098,7 @@ defmodule Logex.ApiContractTest.RunnerWalk do
   defp unnamed_refused!(w, text, opts),
     do: unnamed_drawn!(rem(:erlang.phash2({text, :unnamed}), 2), w, text, opts)
 
-  defp unnamed_drawn!(0, w, "logex retain 3\n" <> _ = text, opts) do
+  defp unnamed_drawn!(0, w, "logex retain 4\n" <> _ = text, opts) do
     [header, configuration | rest] = String.split(text, "\n")
     kept = Enum.reject(rest, &String.match?(&1, ~r/\A(resource|program) /))
     {lines, ["end " <> _, ""]} = Enum.split(kept, -2)
@@ -15106,12 +15112,12 @@ defmodule Logex.ApiContractTest.RunnerWalk do
     devices = for {_name, sim} <- Enum.sort(w.sims), do: {Sim.reads(sim), Sim.writes(sim)}
 
     assert_raise ArgumentError,
-                 "#{w.store}: line 1: `logex retain 3` heads a store that names the program " <>
+                 "#{w.store}: line 1: `logex retain 4` heads a store that names the program " <>
                    "that wrote it, and the store names none: a store that names the program " <>
-                   "that wrote it gives `resource <digest>` straight after its configuration's " <>
-                   "line, and then a `program <type> <digest>` a type: start it with start: " <>
-                   ":cold to start over it, which copies it first to the next `.dropped.<n>` " <>
-                   "beside it and then writes a new store over it",
+                   "that wrote it gives `resource <scheme> <digest>` straight after its " <>
+                   "configuration's line, and then a `program <type> <scheme> <digest>` a " <>
+                   "type: start it with start: :cold to start over it, which copies it first " <>
+                   "to the next `.dropped.<n>` beside it and then writes a new store over it",
                  fn -> Runner.start_link(opts) end
 
     assert for({_name, sim} <- Enum.sort(w.sims), do: {Sim.reads(sim), Sim.writes(sim)}) ==
@@ -15121,7 +15127,7 @@ defmodule Logex.ApiContractTest.RunnerWalk do
     reach(:life_unnamed_refused, true)
   end
 
-  defp unnamed_drawn!(1, w, "logex retain 3\n" <> _ = text, opts) do
+  defp unnamed_drawn!(1, w, "logex retain 4\n" <> _ = text, opts) do
     [header, configuration | rest] = String.split(text, "\n")
     kept = Enum.reject(rest, &String.starts_with?(&1, "program "))
     {lines, ["end " <> _, ""]} = Enum.split(kept, -2)
@@ -15138,10 +15144,10 @@ defmodule Logex.ApiContractTest.RunnerWalk do
     assert_raise ArgumentError,
                  "#{w.store}: line #{at}: `#{resource}` names the resource of the store's " <>
                    "writer, and the store names no program type: a store that names the " <>
-                   "program that wrote it gives `resource <digest>` straight after its " <>
-                   "configuration's line, and then a `program <type> <digest>` a type: start " <>
-                   "it with start: :cold to start over it, which copies it first to the next " <>
-                   "`.dropped.<n>` beside it and then writes a new store over it",
+                   "program that wrote it gives `resource <scheme> <digest>` straight after " <>
+                   "its configuration's line, and then a `program <type> <scheme> <digest>` a " <>
+                   "type: start it with start: :cold to start over it, which copies it first " <>
+                   "to the next `.dropped.<n>` beside it and then writes a new store over it",
                  fn -> Runner.start_link(opts) end
 
     assert for({_name, sim} <- Enum.sort(w.sims), do: {Sim.reads(sim), Sim.writes(sim)}) ==
@@ -15180,7 +15186,7 @@ defmodule Logex.ApiContractTest.RunnerWalk do
   defp named_refused!(w, text, opts),
     do: named_drawn!(rem(:erlang.phash2({text, :named}), 2), w, text, opts)
 
-  defp named_drawn!(0, w, "logex retain 3\n" <> _ = text, opts) do
+  defp named_drawn!(0, w, "logex retain 4\n" <> _ = text, opts) do
     {lines, count} = unresourced(text)
     n = length(lines) + 1
 
@@ -15212,7 +15218,7 @@ defmodule Logex.ApiContractTest.RunnerWalk do
     reach(:life_unresourced_counted, true)
   end
 
-  defp named_drawn!(1, w, "logex retain 3\n" <> _ = text, opts) do
+  defp named_drawn!(1, w, "logex retain 4\n" <> _ = text, opts) do
     name = Keyword.fetch!(opts, :configuration).name
 
     renamed =
@@ -15247,6 +15253,60 @@ defmodule Logex.ApiContractTest.RunnerWalk do
 
   defp named_drawn!(_draw, _w, _text, _opts), do: :ok
 
+  # Decision 641, restated (RV-34): of the warm fresh starts that read a version 4 store,
+  # one in two, by the store's own text, so that no draw is taken, is first given the store
+  # with its `digest` line naming a scheme this logex does not read, `sha256` and 64
+  # digits, as a later logex might write it, and is refused at that line, which names the
+  # scheme and the one this logex reads, `md5`, with the way out and no digest. The other
+  # is first given the store with the word of the scheme taken from its `digest` line,
+  # and is told the form that names the scheme and the line to write, the scheme's word
+  # and the digest of its value lines, which is the store's own, with the way out. Each
+  # with no device read or written, the store then put back.
+  defp scheme_refused!(%{life: false}, _text, _opts), do: :ok
+  defp scheme_refused!(%{start: :cold}, _text, _opts), do: :ok
+  defp scheme_refused!(_w, nil, _opts), do: :ok
+
+  defp scheme_refused!(w, text, opts),
+    do: scheme_drawn!(rem(:erlang.phash2({text, :scheme}), 2), w, text, opts)
+
+  defp scheme_drawn!(0, w, "logex retain 4\n" <> _ = text, opts) do
+    [_line, digest] = Regex.run(~r/^digest md5 ([0-9a-f]{32})$/m, text)
+    n = length(String.split(text, "\n")) - 2
+    later = "digest sha256 " <> String.duplicate("0", 64)
+
+    refused_so!(
+      w,
+      opts,
+      String.replace(text, "\ndigest md5 #{digest}\n", "\n#{later}\n"),
+      "#{w.store}: line #{n}: #{life_quoted(later)} names the scheme `sha256`, which this " <>
+        "logex does not read: it reads `md5`: " <> @life_way_out
+    )
+
+    File.write!(w.store, text)
+    reach(:life_scheme_unread, true)
+  end
+
+  defp scheme_drawn!(1, w, "logex retain 4\n" <> _ = text, opts) do
+    [_line, digest] = Regex.run(~r/^digest md5 ([0-9a-f]{32})$/m, text)
+    n = length(String.split(text, "\n")) - 2
+
+    refused_so!(
+      w,
+      opts,
+      String.replace(text, "\ndigest md5 #{digest}\n", "\ndigest #{digest}\n"),
+      "#{w.store}: line #{n}: `digest #{digest}` is no digest's line of a store of `logex " <>
+        "retain 4`, which names each digest's scheme: it is `digest <scheme> <digest>`, as " <>
+        "`digest md5 <32 lowercase hexadecimal digits>`, and the store's value lines' " <>
+        "digest is `md5 #{digest}`: to keep them write `digest md5 #{digest}` in its place, " <>
+        "and to start anyway: " <> @life_way_out
+    )
+
+    File.write!(w.store, text)
+    reach(:life_scheme_unnamed, true)
+  end
+
+  defp scheme_drawn!(_draw, _w, _text, _opts), do: :ok
+
   # The store given `edited`, a warm start refused with `message`, whole, no device read or
   # written.
   defp refused_so!(w, opts, edited, message) do
@@ -15276,7 +15336,7 @@ defmodule Logex.ApiContractTest.RunnerWalk do
   defp life_cut(lines),
     do:
       "line #{length(lines)}: #{life_quoted(List.last(lines))} is the store's last line, and " <>
-        "no end line: a store of `logex retain 3` ends with `end <count> lines`, its count " <>
+        "no end line: a store of `logex retain 4` ends with `end <count> lines`, its count " <>
         "of lines, so this one was cut short, and a store cut short is not read"
 
   defp life_quoted(<<shown::binary-size(60), _, _::binary>>), do: "`#{shown}…`"
@@ -15288,8 +15348,8 @@ defmodule Logex.ApiContractTest.RunnerWalk do
 
     "line #{at + 1}: `#{Enum.at(lines, at)}` names a program type of the store's writer, " <>
       "and the store names no resource: a store that names the program that wrote it " <>
-      "gives `resource <digest>` straight after its configuration's line, and then a " <>
-      "`program <type> <digest>` a type"
+      "gives `resource <scheme> <digest>` straight after its configuration's line, and " <>
+      "then a `program <type> <scheme> <digest>` a type"
   end
 
   # Decision 410, restated (RV-13): a store and a forces file saved with CRLF line ends,
@@ -15317,8 +15377,14 @@ defmodule Logex.ApiContractTest.RunnerWalk do
   defp forces_ended!(nil, _ending), do: :ok
   defp forces_ended!(file, ending), do: forces_saved!(File.read(file), file, ending)
 
+  # The file's lines saved again with that line end, however they end as it stands: the
+  # runner writes the forces file only when a force changes, so the file an earlier start
+  # of the walk saved with CRLF may stand still, and its `\n` alone replaced again made
+  # `\r\r\n`, which decision 410 reads as a line left empty (found as decision 641
+  # changed the store's text, which chooses the line end, and two starts in a row over one
+  # forces file drew CRLF).
   defp forces_saved!({:ok, text}, file, ending) when text != "" do
-    File.write!(file, String.replace(text, "\n", ending))
+    File.write!(file, String.replace(text, ["\r\n", "\r", "\n"], ending))
     reach(:forces_crlf_read, ending == "\r\n")
   end
 
@@ -15393,7 +15459,7 @@ defmodule Logex.ApiContractTest.RunnerWalk do
     cut
   end
 
-  defp cold_cut(3, %{life: true} = w, "logex retain 3\n" <> _ = text) do
+  defp cold_cut(3, %{life: true} = w, "logex retain 4\n" <> _ = text) do
     {kind, unnamed} = unnamed_store(rem(:erlang.phash2({text, :unnamed}), 2), text)
     File.write!(w.store, unnamed)
     reach(kind, true)
@@ -15715,6 +15781,7 @@ defmodule Logex.ApiContractTest.RunnerWalk do
     cut_refused!(w, text, opts)
     unnamed_refused!(w, text, opts)
     named_refused!(w, text, opts)
+    scheme_refused!(w, text, opts)
     saved = line_ended!(w, text)
     w = %{w | saved: saved_as(saved, text)}
     cold = cold_cut!(w)
@@ -16533,12 +16600,17 @@ defmodule Logex.ApiContractTest.RunnerWalk do
 
   defp restart_cut(false, w), do: w
 
+  # Decision 600 (RV-34), restated: one cut restart in two, by the same stream, cuts a
+  # second force's write after the first, its own force drawn so: every write goes through
+  # the one `.tmp`, so the second's delete of the first's waits in the held server, where
+  # it is cut; once the server is let go the first's rename lands and the second's delete
+  # finds nothing, so the file holds the first's set, and status/1 names both sets, newest
+  # first and each once, through the restart, where it named the newest alone and so not
+  # the set the file then held; the later write that knows them asks the second's force
+  # again.
   defp restart_cut(true, w) do
     plain = Enum.sort(Map.keys(@inputs)) -- (["pt[0]", "pt[1]", "pt[2]"] ++ triggers(w.config))
-    name = Enum.at(plain, restart_cut_drawn(length(plain)) - 1)
-    {_device, _address, type} = @inputs[name]
-    values = paired_values(type)
-    value = Enum.at(values, restart_cut_drawn(length(values)) - 1)
+    cuts = for _cut <- 1..restart_cut_drawn(2), do: cut_drawn(plain)
     # No `.tmp` left standing, whose delete would wait in the held server ahead of the
     # write's rename.
     File.rm(w.file <> ".tmp")
@@ -16546,22 +16618,41 @@ defmodule Logex.ApiContractTest.RunnerWalk do
     :ok = :sys.suspend(server)
 
     try do
-      force = send_force(w.runner, name, value)
-      %{writing: %{write: {writer, ref}}} = :sys.get_state(w.runner)
-      rename_waiting(server, writer, System.monotonic_time(:millisecond) + 5000)
-      send(w.runner, {Logex.Runner.Writer, :forces_late, ref})
-      assert :gen_server.wait_response(force, 5000) == {:reply, {:error, {:forces, :timeout}}}
+      cuts
+      |> Enum.zip([:rename, :delete])
+      |> Enum.each(fn {{name, value}, waits} -> cut_force!(w, server, {name, value}, waits) end)
     after
       :sys.resume(server)
     end
 
-    held = Map.put(w.forces, name, value)
+    sets = for {name, value} <- cuts, do: Map.put(w.forces, name, value)
+    held = hd(sets)
     text = for {forced, at} <- Enum.sort(held), into: "", do: "#{forced} #{at}\n"
     assert File.read!(w.file) == text
-    assert %{forces: forces, forces_unknown: ^held} = Runner.status(w.runner)
+    unknown = Enum.uniq(Enum.reverse(sets))
+    assert %{forces: forces, forces_unknown: ^unknown} = Runner.status(w.runner)
     assert forces == w.forces
     reach(:restart_after_cut_write, true)
-    %{w | file_forces: held, forces_unknown: held, cut_force: {name, value}}
+    reach(:two_writes_cut, length(cuts) == 2)
+    %{w | file_forces: held, forces_unknown: unknown, cut_force: List.last(cuts)}
+  end
+
+  defp cut_drawn(plain) do
+    name = Enum.at(plain, restart_cut_drawn(length(plain)) - 1)
+    {_device, _address, type} = @inputs[name]
+    values = paired_values(type)
+    {name, Enum.at(values, restart_cut_drawn(length(values)) - 1)}
+  end
+
+  # A force whose write waits in the held file server's mailbox, in its rename or its
+  # delete of the `.tmp` (`waits`), cut there by its limit's own message: `{:error,
+  # {:forces, :timeout}}`, not taken.
+  defp cut_force!(w, server, {name, value}, waits) do
+    force = send_force(w.runner, name, value)
+    %{writing: %{write: {writer, ref}}} = :sys.get_state(w.runner)
+    rename_waiting(server, {writer, waits}, System.monotonic_time(:millisecond) + 5000)
+    send(w.runner, {Logex.Runner.Writer, :forces_late, ref})
+    assert :gen_server.wait_response(force, 5000) == {:reply, {:error, {:forces, :timeout}}}
   end
 
   defp restart_cut_drawn(n) do
@@ -16570,15 +16661,15 @@ defmodule Logex.ApiContractTest.RunnerWalk do
     drawn
   end
 
-  # The cut write's rename waiting in the held file server's mailbox, once it does, within
-  # the walk's own limit of real time.
+  # The cut write's rename, or since decision 600 its delete, waiting in the held file
+  # server's mailbox, once it does, within the walk's own limit of real time.
   defp rename_waiting(server, writer, until) do
     {:messages, messages} = Process.info(server, :messages)
     rename_found(Enum.any?(messages, &rename_of?(&1, writer)), server, writer, until)
   end
 
-  defp rename_of?({:"$gen_call", {pid, _tag}, request}, writer) when pid == writer,
-    do: elem(request, 0) == :rename
+  defp rename_of?({:"$gen_call", {pid, _tag}, request}, {writer, waits}) when pid == writer,
+    do: elem(request, 0) == waits
 
   defp rename_of?(_message, _writer), do: false
 
@@ -16597,7 +16688,7 @@ defmodule Logex.ApiContractTest.RunnerWalk do
   defp cut_known(%{cut_force: {name, value}} = w) do
     assert Runner.force(w.runner, name, value) == :ok
     reach(:cut_known_by_later_write, true)
-    forced(%{w | forces: Map.put(w.forces, name, value), forces_unknown: nil, cut_force: nil})
+    forced(%{w | forces: Map.put(w.forces, name, value), forces_unknown: [], cut_force: nil})
   end
 
   # Decision 439 (RV-16), restated: every device a restart reads again is limited by its
@@ -16840,7 +16931,12 @@ defmodule Logex.ApiContractTest.RunnerWalk do
     # and decision 545: a renamed configuration's store told the full way out, alone and
     # beside 531's refusal, once.
     :life_unresourced_counted,
-    :life_renamed_refused
+    :life_renamed_refused,
+    # Decision 641 (RV-34): a store whose `digest` line names a scheme this logex does not
+    # read, refused naming it, and one whose `digest` line names none, told the line to
+    # write.
+    :life_scheme_unread,
+    :life_scheme_unnamed
   ]
 
   # The life walk's body, which `Logex.ApiContractTest.LifeWalk`, below, runs in a module
@@ -17415,10 +17511,23 @@ defmodule Logex.ApiContractTest.RunnerWalk do
   defp misfit_store(:misfit, %{stored: {_kt, k}} = w) when is_integer(k) do
     text = on_disk(w)
     assert text =~ "\nk1.k dint #{k}\n"
-    File.write!(w.store, String.replace(text, "\nk1.k dint #{k}\n", "\nk1.k dint 3000000000\n"))
+    edited = String.replace(text, "\nk1.k dint #{k}\n", "\nk1.k dint 3000000000\n")
+    File.write!(w.store, life_resealed(edited))
   end
 
   defp misfit_store(_change, _w), do: :ok
+
+  # Since decision 604 (RV-34) a hand edit mends the store's digest, as the store's pages
+  # tell an operator to: the MD5 of every line after the configuration's but the naming
+  # lines, the digest's and the end line, each ended by LF; a store of a version that holds
+  # no digest is left as it is. Since decision 641 the digest stands after its scheme's
+  # word, `md5`.
+  defp life_resealed(text) do
+    [_header, _configuration | lines] = String.split(text, "\n", trim: true)
+    unsealed = ["resource ", "program ", "digest ", "end "]
+    values = for line <- lines, not String.starts_with?(line, unsealed), do: [line, ?\n]
+    Regex.replace(~r/^digest md5 [0-9a-f]{32}$/m, text, "digest md5 #{life_md5(values)}")
+  end
 
   # The model's last write as the hand edit left the store's text.
   defp misfit_shelved(:misfit, %{stored: {_kt, k}, shelf_stored: image} = w) when is_integer(k),
@@ -17508,16 +17617,21 @@ defmodule Logex.ApiContractTest.RunnerWalk do
   # line, the header, the configuration's line and the end line among them; and since
   # decision 517 (c) (RV-21) after the configuration's line the program that wrote it, the
   # configuration the resource ran at the model's last write (`life_by/1`), and since
-  # decision 530 (RV-26) under the header `logex retain 3`, a store that names its program.
+  # decision 530 (RV-26) under the header `logex retain 3`, a store that names its program;
+  # and since decision 604 (RV-34) under `logex retain 4`, the MD5 of its value lines, each
+  # after the program's lines ended by LF, just before the end line, counted; and since
+  # decision 641 (RV-34) each digest after the word of its scheme, `md5`.
   defp life_body!(image, by, text) do
-    [_text, body, count] =
+    [_text, body, digest, count] =
       Regex.run(
-        ~r/\Alogex retain 3\nconfiguration plant written \S+\n(.*)end (\d+) lines\n\z/s,
+        ~r/\Alogex retain 4\nconfiguration plant written \S+\n(.*)digest md5 ([0-9a-f]{32})\nend (\d+) lines\n\z/s,
         text
       )
 
-    assert body == life_by(by) <> life_body(image)
-    assert String.to_integer(count) == 3 + length(:binary.matches(body, "\n"))
+    values = life_body(image)
+    assert body == life_by(by) <> values
+    assert digest == life_md5(values)
+    assert String.to_integer(count) == 4 + length(:binary.matches(body, "\n"))
 
     reach(
       :life_trigger_kept,
@@ -17532,9 +17646,9 @@ defmodule Logex.ApiContractTest.RunnerWalk do
   # prints (`life_printed/1`).
   defp life_by(config),
     do:
-      "resource #{life_md5(life_lines(config))}\n" <>
+      "resource md5 #{life_md5(life_lines(config))}\n" <>
         Enum.map_join(Enum.sort(config.programs), fn {name, program} ->
-          "program #{name} #{life_md5(life_texts(program))}\n"
+          "program #{name} md5 #{life_md5(life_texts(program))}\n"
         end)
 
   defp life_md5(text), do: Base.encode16(:erlang.md5(text), case: :lower)
@@ -17667,14 +17781,28 @@ defmodule Logex.ApiContractTest.RunnerWalk do
   defp life_rv21(%{shelf_by: nil}, text), do: text
   defp life_rv21(w, text), do: life_rewritten(rem(:erlang.phash2({text, :rv21}), 2), w, text)
 
-  defp life_rewritten(0, w, "logex retain 3\n" <> rest),
+  # Since decision 604 (RV-34) made from the runner's version 4: its digest line, which
+  # version 2 never holds, taken away and the count lowered; and since decision 641 each
+  # naming line's digest alone, as version 2 wrote it, no scheme's word before it.
+  defp life_rewritten(0, w, "logex retain 4\n" <> rest),
     do:
       "logex retain 2\n" <>
-        Regex.replace(~r/^program (\S+) [0-9a-f]{32}$/m, rest, fn _line, name ->
-          "program #{name} #{life_md5(life_bytes(Map.fetch!(w.shelf_by.programs, name)))}"
-        end)
+        Regex.replace(
+          ~r/^program (\S+) md5 [0-9a-f]{32}$/m,
+          Regex.replace(~r/^resource md5 ([0-9a-f]{32})$/m, life_unsealed(rest), "resource \\1"),
+          fn _line, name ->
+            "program #{name} #{life_md5(life_bytes(Map.fetch!(w.shelf_by.programs, name)))}"
+          end
+        )
 
   defp life_rewritten(_draw, _w, text), do: text
+
+  defp life_unsealed(rest) do
+    [_text, body, count] =
+      Regex.run(~r/\A(.*)digest md5 [0-9a-f]{32}\nend (\d+) lines\n\z/s, rest)
+
+    body <> "end #{String.to_integer(count) - 1} lines\n"
+  end
 
   defp life_type_differs(_name, same, same), do: []
   defp life_type_differs(name, nil, _text), do: ["`#{name}` is not in the store"]
@@ -19443,6 +19571,7 @@ defmodule Logex.ApiContractTest.RunnerWalk do
     # (RV-18): `forcing`, the set a write that is out holds, always there, nil at every
     # check, every force the walk asks answered before it checks.
     assert Map.fetch!(status, :forces_unread) == w.unread
+    # Decision 600 (RV-34): every set a cut write held, newest first, [] where none.
     assert Map.fetch!(status, :forces_unknown) == w.forces_unknown
     assert Map.fetch!(status, :forcing) == nil
     retain_keys!(status.retain)

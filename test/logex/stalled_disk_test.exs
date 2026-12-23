@@ -870,13 +870,14 @@ defmodule Logex.StalledDiskTest do
       rig = rig(dir, retain: nil, retain_period: nil)
       {:ok, runner} = Runner.start_link(rig.opts)
       assert Runner.force(runner, "level", 7) == :ok
-      # Decision 440 (RV-16), the leave for the key absent: always there, nil.
-      assert Runner.status(runner).forces_unknown == nil
+      # Decision 440 (RV-16), the leave for the key absent: always there, nil, since
+      # decision 600 (RV-34) [].
+      assert Runner.status(runner).forces_unknown == []
       server = held()
 
       assert Runner.force(runner, "eye_1", 1) == {:error, {:forces, :timeout}}
 
-      assert %{forces: %{"level" => 7}, forces_unknown: %{"eye_1" => 1, "level" => 7}} =
+      assert %{forces: %{"level" => 7}, forces_unknown: [%{"eye_1" => 1, "level" => 7}]} =
                Runner.status(runner)
 
       # The disk back, the killed write may land: the file the old set or the new.
@@ -887,19 +888,21 @@ defmodule Logex.StalledDiskTest do
       # A later write that lands: known, the runner's set.
       assert Runner.unforce(runner, "eye_1") == :ok
       assert File.read!(rig.forces) == "level 7\n"
-      # Decision 440 (RV-16), the leave for the key absent: always there, nil.
-      assert Runner.status(runner).forces_unknown == nil
+      # Decision 440 (RV-16), the leave for the key absent: always there, nil, since
+      # decision 600 (RV-34) [].
+      assert Runner.status(runner).forces_unknown == []
 
       # Past its limit again; then one that fails, a directory at the `.tmp`: known.
       server = held()
       assert Runner.force(runner, "eye_1", 1) == {:error, {:forces, :timeout}}
-      assert %{forces_unknown: %{"eye_1" => 1}} = Runner.status(runner)
+      assert %{forces_unknown: [%{"eye_1" => 1}]} = Runner.status(runner)
       :sys.resume(server)
       wait_for_tmp_gone(rig.forces <> ".tmp")
       File.mkdir!(rig.forces <> ".tmp")
       assert Runner.force(runner, "eye_1", 1) == {:error, {:forces, :eisdir}}
-      # Decision 440 (RV-16), the leave for the key absent: always there, nil.
-      assert Runner.status(runner).forces_unknown == nil
+      # Decision 440 (RV-16), the leave for the key absent: always there, nil, since
+      # decision 600 (RV-34) [].
+      assert Runner.status(runner).forces_unknown == []
       File.rmdir!(rig.forces <> ".tmp")
 
       # Past its limit once more; then a restart reads the file as it stands, and names the
@@ -913,13 +916,69 @@ defmodule Logex.StalledDiskTest do
       Manual.advance(rig.clock, 10)
       # Decision 440 (RV-16): the key always there, so the set it holds named.
       assert %{status: :tripped, forces_unknown: set} = Runner.status(runner)
-      assert set == %{"eye_1" => 1, "level" => 7}
+      assert set == [%{"eye_1" => 1, "level" => 7}]
       assert Runner.restart(runner, :warm) == :ok
       status = Runner.status(runner)
-      assert status.forces_unknown == %{"eye_1" => 1, "level" => 7}
+      assert status.forces_unknown == [%{"eye_1" => 1, "level" => 7}]
       assert status.forces in [%{"level" => 7}, %{"eye_1" => 1, "level" => 7}]
       assert Runner.force(runner, "eye_1", 1) == :ok
-      assert %{forces_unknown: nil, forces: %{"eye_1" => 1, "level" => 7}} = Runner.status(runner)
+      assert %{forces_unknown: [], forces: %{"eye_1" => 1, "level" => 7}} = Runner.status(runner)
+      assert Runner.stop(runner) == :ok
+    end
+
+    # Decision 600 (RV-34): after two cut writes the file may hold either's set, or the one
+    # before them, so `forces_unknown` names every cut write's set, newest first and each
+    # once, where the second's took the first's place and the file then held the first's,
+    # named nowhere; a restart keeps them (decision 502), a write that lands or fails
+    # knows them.
+    test "two cut writes: every set the file may hold named, newest first, until a write " <>
+           "lands or fails",
+         %{tmp_dir: dir} do
+      rig = rig(dir, retain: nil, retain_period: nil)
+      {:ok, runner} = Runner.start_link(rig.opts)
+      assert Runner.force(runner, "level", 7) == :ok
+      assert Runner.status(runner).forces_unknown == []
+      server = held()
+
+      assert Runner.force(runner, "eye_1", 1) == {:error, {:forces, :timeout}}
+      assert Runner.force(runner, "level", 9) == {:error, {:forces, :timeout}}
+      # The second set again: named once, the newest.
+      assert Runner.force(runner, "eye_1", 1) == {:error, {:forces, :timeout}}
+
+      first = %{"eye_1" => 1, "level" => 7}
+      second = %{"level" => 9}
+
+      assert %{forces: %{"level" => 7}, forces_unknown: [^first, ^second]} =
+               Runner.status(runner)
+
+      # The disk back, the killed writes may land: the file holds a set status/1 names.
+      :sys.resume(server)
+      wait_for_tmp_gone(rig.forces <> ".tmp")
+      held = File.read!(rig.forces)
+      assert held in ["level 7\n", "eye_1 1\nlevel 7\n", "level 9\n"]
+
+      # A restart reads the file and keeps both named (decision 502).
+      Sim.fail(rig.panel, :read, {:error, :eio})
+      Manual.advance(rig.clock, 10)
+      assert Runner.restart(runner, :warm) == :ok
+
+      assert %{forces_unknown: [^first, ^second]} = Runner.status(runner)
+
+      # A write that lands: every set known.
+      assert Runner.unforce(runner, "eye_1") == :ok
+      assert %{forces_unknown: []} = Runner.status(runner)
+
+      # Two cut writes again; then one that fails, a directory at the `.tmp`: known.
+      server = held()
+      assert Runner.force(runner, "eye_1", 1) == {:error, {:forces, :timeout}}
+      assert Runner.force(runner, "eye_1", 0) == {:error, {:forces, :timeout}}
+      assert length(Runner.status(runner).forces_unknown) == 2
+      :sys.resume(server)
+      wait_for_tmp_gone(rig.forces <> ".tmp")
+      File.mkdir!(rig.forces <> ".tmp")
+      assert Runner.force(runner, "eye_1", 1) == {:error, {:forces, :eisdir}}
+      assert %{forces_unknown: []} = Runner.status(runner)
+      File.rmdir!(rig.forces <> ".tmp")
       assert Runner.stop(runner) == :ok
     end
 
@@ -948,7 +1007,7 @@ defmodule Logex.StalledDiskTest do
                status: :running,
                forces: %{"level" => 7},
                forces_unread: {^forces, :eisdir},
-               forces_unknown: %{"eye_1" => 1, "level" => 7}
+               forces_unknown: [%{"eye_1" => 1, "level" => 7}]
              } = Runner.status(runner)
 
       # A write that lands: both known.
@@ -957,8 +1016,9 @@ defmodule Logex.StalledDiskTest do
       status = Runner.status(runner)
       # Decision 440 (RV-16), the leave for the key absent: always there, nil.
       assert status.forces_unread == nil
-      # Decision 440 (RV-16), the leave for the key absent: always there, nil.
-      assert status.forces_unknown == nil
+      # Decision 440 (RV-16), the leave for the key absent: always there, nil, since
+      # decision 600 (RV-34) [].
+      assert status.forces_unknown == []
       assert File.read!(forces) == "level 7\n"
       assert Runner.stop(runner) == :ok
     end
@@ -1297,34 +1357,51 @@ defmodule Logex.StalledDiskTest do
   # Decision 455 (RV-6): a store too big to make and write within the limit, its text's
   # making counted, is cut off at it and reported as any write past its limit (decision
   # 391), and the runner answers on: 10,000 retained timers, whose take-out and text take
-  # some 300 ms here, against a write limit of 50 ms. Where the runner made the text first,
+  # some 500 ms here, against a write limit of 50 ms at a cold start, and 65,536, some
+  # 3.4 s, against the file's 1010 ms at a trip. Where the runner made the text first,
   # with no limit, the trip's write and `start: :cold`'s landed after it.
   describe "a store too big for its write limit (decision 455)" do
     @timers """
     var_input eye bool
     var_output lamp bool
     var retain boxes ctu
-    var retain tl ton[10000]
+    var retain tl ton[{count}]
 
     xic eye ctu boxes 1000
     xic eye ton tl[0] 100
     xic eye ote lamp
     """
 
-    defp timers(dir, extra) do
-      {:ok, tally} = Logex.compile(@timers, name: "tally")
+    defp timers(dir, extra, count \\ 10_000) do
+      source = String.replace(@timers, "{count}", Integer.to_string(count))
+      {:ok, tally} = Logex.compile(source, name: "tally")
       {:ok, config} = Configuration.compile("plant", @plant, %{"tally" => tally})
       rig(dir, [configuration: config, forces: nil] ++ extra)
     end
 
+    # Decision 603 (RV-34): a warm start's read of its store and its match are each within
+    # the write limit too, so a runner over the timers' own store, whose match takes some
+    # seconds, would start nothing; this test's subject is the trip's write, so the store
+    # it starts over holds none of the instance's values, where it was the store a runner of
+    # 5000 ms wrote, and the trip's write makes the timers' text as before. The read, of
+    # three lines, and the match, which still starts the resource, are then far inside the
+    # file's limit, 1010 ms, and the trip's write far past it: 65,536 timers, whose match
+    # takes some 115 ms here and their take-out and text some 3.4 s, about 30 times it, as
+    # 10,000 took some 17 ms and 526 ms. At 10,000 timers and 150 ms the read of the three
+    # lines ran past the limit in 1 of 30 runs of scripts/load.sh beside a mutation run,
+    # load average some 25, and refused the start (`PLAN.md`'s RV-34, its second host
+    # lane's review), and at 50 ms the match in 3 of 11.
     test "a trip's write is cut off at the limit and reported, the runner answering",
          %{tmp_dir: dir} do
-      made = timers(dir, write_limit: 5000)
-      {:ok, runner} = Runner.start_link(made.opts)
-      assert Runner.stop(runner) == :ok
-      stored = File.read!(made.store)
+      rig = timers(dir, [], 65_536)
 
-      rig = timers(dir, write_limit: 50)
+      File.write!(
+        rig.store,
+        "logex retain 2\nconfiguration plant written 2026-10-30T14:00:00Z\nend 3 lines\n"
+      )
+
+      stored = File.read!(rig.store)
+
       {:ok, runner} = Runner.start_link(rig.opts)
       :ok = Runner.subscribe(runner, [:trip, :retain])
       Sim.fail(rig.panel, :read, {:error, :eio})
@@ -1345,6 +1422,78 @@ defmodule Logex.StalledDiskTest do
       assert Sim.reads(rig.panel) == 0
     end
   end
+
+  # Decision 603 (RV-34): a warm fresh start's match, its store's text read back and laid
+  # over the configuration, is made within the write limit of real time, as the read
+  # before it is, where it was made in the caller with no limit, 32,768 retained timers in
+  # 9.9 s and 327,680 in 171 s, no device open meanwhile: one past it starts nothing,
+  # `{:error, {:retain, :timeout}}`, no device read and the store as it was, its files
+  # given up so that a start with the limit it needs then starts; and a cold start's
+  # judge of the store, the same match, past it takes the store as one to copy before it
+  # writes over it. Each test sizes its plant to what it waits for: a start that
+  # matches whole waits out its match, so its plant is 8,192 retained timers, some 1.8 s
+  # here and 18 times a limit of 100 ms, where the runner's stated plant, 32,768, took 7 s
+  # and the start past ExUnit's 60 s under scripts/load.sh; a judge cut at its limit
+  # waits for none, so its plant is the stated one, its match some 7 s against 1010 ms,
+  # where the store's read and copy, also within the limit, are of 3.6 MB: at 8,192 timers
+  # and 100 or 300 ms the copy was cut in 3 and in 2 of 50 runs, and no `.dropped.1` made.
+  describe "a warm fresh start's match within the write limit (decision 603)" do
+    @match_limit 100
+
+    defp plant_timers(timers),
+      do: """
+      var_input eye bool
+      var_output lamp bool
+      var retain tl ton[#{timers}]
+
+      xic eye ton tl[0] 100
+      xic eye ote lamp
+      """
+
+    defp plant_store(dir, timers, extra) do
+      {:ok, tally} = Logex.compile(plant_timers(timers), name: "tally")
+      {:ok, config} = Configuration.compile("plant", @plant, %{"tally" => tally})
+      rig = rig(dir, [configuration: config, forces: nil, retain_period: nil] ++ extra)
+      image = Logex.Runtime.retained(Logex.Runtime.start(config))
+
+      File.write!(
+        rig.store,
+        Logex.Retain.encode(image, ~U[2026-10-30 14:00:00Z], Logex.Retain.written_by(config))
+      )
+
+      rig
+    end
+
+    test "a match past the limit starts nothing, {:error, {:retain, :timeout}}, and a start " <>
+           "with the limit it needs then starts",
+         %{tmp_dir: dir} do
+      rig = plant_store(dir, 8192, write_limit: @match_limit)
+      stored = File.read!(rig.store)
+      assert Runner.start_link(rig.opts) == {:error, {:retain, :timeout}}
+      assert Sim.reads(rig.panel) == 0
+      assert File.read!(rig.store) == stored
+      assert Path.wildcard(rig.store <> "*") == [rig.store]
+
+      opts = Keyword.put(rig.opts, :write_limit, 600_000)
+      assert {:ok, runner} = Runner.start_link(opts)
+      assert %{retain: %{dropped: [], copy: nil}} = Runner.status(runner)
+      assert Runner.stop(runner) == :ok
+    end
+
+    test "a cold start's judge past the limit copies the store before it writes over it",
+         %{tmp_dir: dir} do
+      rig = plant_store(dir, 32_768, write_limit: @limit, start: :cold)
+      stored = File.read!(rig.store)
+      answer = Runner.start_link(rig.opts)
+      # The copy is made, and only then the store's first write, whose own time is the
+      # write's, landed or cut at the limit, and not this test's.
+      assert File.read!(rig.store <> ".dropped.1") == stored
+      stop(answer)
+    end
+  end
+
+  defp stop({:ok, runner}), do: assert(Runner.stop(runner) == :ok)
+  defp stop({:error, reason}), do: assert(reason == {:retain, :timeout})
 
   # Once the store holds `line`, the period's writer having written it.
   defp holding(store, line), do: held_line(File.read!(store) =~ line, store, line)
@@ -2130,7 +2279,8 @@ defmodule Logex.StalledDiskTest do
       assert Task.await(third, 3 * @answers) == {:error, {:forces, :timeout}}
       assert begun_texts(runner) == ["level 7\n", "eye_1 1\n"]
 
-      assert %{forces: %{}, forcing: nil, forces_unknown: %{"eye_1" => 1}} =
+      # Decision 600 (RV-34): both cut writes' sets, newest first.
+      assert %{forces: %{}, forcing: nil, forces_unknown: [%{"eye_1" => 1}, %{"level" => 7}]} =
                Runner.status(runner)
 
       :sys.resume(server)
@@ -2297,7 +2447,7 @@ defmodule Logex.StalledDiskTest do
       assert {forced, {:error, {:forces, :timeout}}} = Task.await(force, @answers)
       assert forced >= 300 and took < @answers
 
-      assert %{status: :running, forces: %{}, forces_unknown: %{"level" => 7}, forcing: nil} =
+      assert %{status: :running, forces: %{}, forces_unknown: [%{"level" => 7}], forcing: nil} =
                Runner.status(runner)
 
       :sys.resume(server)
@@ -2925,7 +3075,7 @@ defmodule Logex.StalledDiskTest do
       :sys.resume(server)
       assert_receive {:started, runner}, @answers
       assert File.read!(forces) == ""
-      assert %{forces: %{}, forces_unknown: nil, forces_unread: nil} = Runner.status(runner)
+      assert %{forces: %{}, forces_unknown: [], forces_unread: nil} = Runner.status(runner)
       assert Runner.stop(runner) == :ok
       assert Paths.held([{forces, :forces}]) == :ok
     end
@@ -3139,7 +3289,8 @@ defmodule Logex.StalledDiskTest do
         :ok = :file.close(late)
 
         text = File.read!(rig.store)
-        assert text =~ ~r/\Alogex retain 3\nconfiguration plant written /
+        # Since decision 604 (RV-34) of version 4.
+        assert text =~ ~r/\Alogex retain 4\nconfiguration plant written /
         assert text =~ "t1.boxes.cv dint 2\n"
         refute text =~ "junk"
         refute File.exists?(rig.store <> ".tmp")

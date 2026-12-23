@@ -3037,7 +3037,14 @@ failed, and every orderly end publishing the forces file's failure, `{:forces, {
 reason}}`, an event of its own (decision 493); a restart's wait for a write of the forces
 file made off the runner's path, every request answered meanwhile (decision 500); and a
 restart's read leaving `forces_unknown` named (decision 502); the others as built
-(decisions 489, 491, 492, 494 to 499 and 501).)*
+(decisions 489, 491, 492, 494 to 499 and 501).)* *(Since RV-34, 2026-11-27, decision 600:
+`forces_unknown` is a list, every set a cut write of the forces file held, newest first
+and each once, `[]` where none stands, where it was the newest set alone, or nil, so that
+a second cut write leaves the first's set named; a refusal of the forces file tells each
+problem of a line; and a device's process that ended before the runner heard of it keeps
+its reason in the trip, `{:down, reason}`. Decision 603: a warm fresh start's match of
+its store, and a cold start's judge of it, run within the write limit, the read and the
+match each limited by it (provisional, `PLAN.md`'s RV-34).)*
 
 **What fails, and what happens.**
 
@@ -4791,7 +4798,39 @@ retain r bool` is refused by a clause of its own, and `retain` is not reserved.
   way out told once a refusal, at the first line that tells it (provisional, `PLAN.md`'s
   RV-29), a refusal for what a hand can mend telling none (545). The marks above are these
   decisions' numbers, the line decision 539 refuses at, the `resource` line, decision
-  543's, as built.)*
+  543's, as built.)* *(Decision 604, RV-34, 2026-11-27: the header is `logex retain 4`,
+  and a line `digest <md5>` stands before the end line, counted by it: the MD5 of every
+  line after the configuration's but the naming lines, the digest's and the end line,
+  each ended by LF, so that a fresh start refuses a store whose value lines a hand
+  changed, added or removed without mending it, told the digest its lines give and the
+  way out, once every other line of it reads; a digest line mistyped is told so, and the
+  same digest and way out where nothing else is wrong; a store of version 4 with no
+  digest line is refused at its header, told that its end may have been lost and the
+  values after its last line with it, the way out alone and no digest offered, so that a
+  store cut short and given an end line by hand is never read with the values the cut
+  took at their initial values; versions 3, 2 and 1 read as before, and `encode/2`, of a
+  store that names no program, still writes version 2. The versioning, the lines covered
+  and the digest told are the builder's proposal, provisional, `PLAN.md`'s RV-34.
+  Decision 603 the same day: a warm fresh start's match of the store, and a cold start's
+  judge of it, run within the store's write limit, the store's read and its match each
+  limited by it, so that a start waits up to twice it, a warm one past it refused
+  `{:retain, :timeout}` with no device open and the store as it was, a cold one copying
+  the store before it writes over it.)* *(Decision 641, RV-34, 2026-11-27, built before
+  RV-34 landed, so that no store of version 4 is without it: every digest of a store of
+  `logex retain 4` stands after the word of its scheme, `resource md5 <digest>`, `program
+  <type> md5 <digest>` and `digest md5 <digest>`, the lines above written before it
+  naming none. The schemes are one table, `Logex.Retain.schemes/0`, a row a scheme: its
+  word, read in any case and written lowercase; its function; and its digest's form, so
+  many lowercase hexadecimal digits. The writer writes the first row's, MD5 by
+  `:erlang.md5/1`; the reader reads any row's, each line naming its own, and refuses a
+  line whose scheme is no row, naming it and those it reads, with the way out; a line of
+  version 4 that names no scheme is refused and told the form that names one; and a store
+  of version 3 or 2, whose digests name none and are MD5's, is read as before. A refusal
+  that gives the digest of the value lines gives the scheme's word with it, what to write
+  whole; and a store whose naming lines name a scheme other than the writer's is laid
+  beside the start's program digested by that scheme, so that it warns of what differs
+  alone. The table, the any-case word and the refusals' forms are the builder's readings,
+  provisional, `PLAN.md`'s RV-34.)*
 - *An old store against a changed program* (decision 277): a stored value is kept only
   where the configuration has an instance of its name running the same program type,
   whose program declares the path retained, of exactly the stored type (an array of the
@@ -16463,6 +16502,9 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      *(Amended by decision 626, 2026-11-25: the group *warnings missing or lost* needs code,
      not wording, so RV-34 builds those warnings and DOC-2 keeps only the wording of the
      warnings that stand.)*
+     *(Landed with RV-34, 2026-11-27, `a957e3f`: the review item's three groups built, each
+     run again on `main` first, or held as a question, `PLAN.md`'s RV-34; RV-34's review
+     added the 4-leg branch to the golden record's generator.)*
 
 597. **Four messages that are not true (DOC-1's close),** DOC-1's close's questions 9, 10,
      13 and 27: `var_input w word / var_output d byte / not w d` is told that `not`
@@ -16477,6 +16519,7 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      16777216.0, and not its spelling, 16777217.0; and an unconnected `var_input` is no
      longer offered a point, a connection to which is refused. Not taken: given to DOC-2;
      left as the pages document them. RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `fa77ada`: each message made true and pinned whole.)*
 
 598. **Four warnings, given wrongly or lost (DOC-1's close),** DOC-1's close's questions
      11, 12, 15 and 32: under `task trip single estop interval 30 priority 0` the one-shot,
@@ -16489,6 +16532,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      travel with its type, given through `types:` and by `compile_files/1` to every program
      that holds it; and a configuration's real initial list warns ten and a count, as a
      program's does. Not taken: questions 15 and 32 alone; left. RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `fa77ada`: each warning given rightly; a block's
+     warnings carried with its type once a type (provisional, `PLAN.md`'s RV-34).)*
 
 599. **Three refusals that could help more (DOC-1's close),** DOC-1's close's questions 14,
      16 and 28: `xic a otee x` is told "unknown instruction `otee`" with no did-you-mean,
@@ -16500,6 +16545,9 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      configuration whose program type does not compile still reports its instances'
      connection errors beside the compile's. Not taken: questions 14 and 16 alone; left.
      RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `fa77ada`: the did-you-mean by decision 520's bounded
+     search, the missing file named, a configuration's connection errors told beside its
+     program type's compile.)*
 
 600. **Forcing and an adapter's reason (DOC-1's close),** DOC-1's close's questions 19, 20
      and 21: after two cut force writes `forces_unknown` names the last write's set alone,
@@ -16511,6 +16559,13 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      and an adapter's linked helper that ends while `init/3` runs keeps its real reason in
      the trip, as `Logex.IO`'s documentation says, where it reads `{:down, :noproc}`. Not
      taken: question 21 alone; left. RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `6c12ba1`, merged by RV-34's review at `ad3bb72`,
+     and mended after its second host lane's review, `8bfe237`: `status/1`'s
+     `forces_unknown` a list of every set a cut write held, newest first and each once,
+     `[]` where none, where it was the newest set or `nil` (a key beside it, of every set,
+     at `6c12ba1`, gone with the mend); each problem of a force line told, a name that is
+     no input point told so alone; a linked helper's reason in the trip, `init/3`'s helper
+     ended before it answered among them (provisional, `PLAN.md`'s RV-34).)*
 
 601. **A configuration the file cannot print (DOC-1's close),** DOC-1's close's question
      17: a real global built from Elixir with `initial: 0.1` is taken by `new!/1`, and
@@ -16520,6 +16575,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      **Taken: `print/1` writes every configuration `new!/1` accepts** (the maintainer,
      2026-11-24), a real as its shortest text that reads back to the same value. Not taken:
      `new!/1` refusing what the file cannot spell; `print/1` left raising. RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `8faeec6`: a real printed as its shortest text that
+     reads back to the same value.)*
 
 602. **`Logex.Edit`'s "restart what does not fit" (DOC-1's close),** DOC-1's close's
      question 18: a type change is refused at accept, and a state with a value outside its
@@ -16529,6 +16586,9 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      one exists a test is pinned to it; if none, the rule and its text are removed, and
      that is recorded as a decision. Not taken: removed now; kept as a guard, marked
      unreachable. RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `31993be`: a host path found, a plain swap through
+     `scan/3` and then `Logex.Edit.accept/3`, five tests failing without the rule; nothing
+     removed and no decision recorded.)*
 
 603. **A warm fresh start of a large store (DOC-1's close),** DOC-1's close's question 22:
      a warm fresh start matched 65,536 retained timers in 28 s in the caller, no device
@@ -16539,6 +16599,13 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      5,239 ms; and the runner's documentation gives the time a plant of its stated size
      takes, and says that a period shorter than a write is stretched. Not taken: documented
      alone; made faster first. RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `6bf3150` and `72ac173`, merged by RV-34's review at
+     `ad3bb72`, and mended after its second host lane's review, `8bfe237`: the warm match
+     and a cold start's judge within `write_limit:`, the store's read and its match each
+     limited, so a start waits up to twice it, the runner's documentation giving the
+     times measured, and the changelog's "What no longer compiles, loads or starts"
+     naming the plant that no longer starts with the default limit (provisional,
+     `PLAN.md`'s RV-34).)*
 
 604. **A store edited by hand (DOC-1's close),** DOC-1's close's question 23: an end line
      added to a store cut short reads the lost values at their initial values, `dropped:
@@ -16550,6 +16617,13 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      start with the usual way out. It is a change of the store's format: how it is
      versioned beside `logex retain 3` is the builder's to propose, provisional. Not taken:
      said so alone; warned in `status/1` at the start. RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `5e9d3fe`, merged by RV-34's review at `ad3bb72`,
+     and mended after its second host lane's review, `8bfe237`: `logex retain 4` and its
+     `digest` line, the builder's proposal; a store of version 4 with no `digest` line
+     told that its end may have been lost and the way out alone, no digest offered, where
+     the digest offered read a store cut short and given an end line with the lost values
+     at their initial values; a digest mistyped told the digest the lines give and the
+     way out where nothing else is wrong (provisional, `PLAN.md`'s RV-34).)*
 
 605. **Three gaps of the suite (DOC-1's close),** DOC-1's close's questions 24, 25 and 26:
      `evaluation_test.exs` passes the mutant that gives a de-energised `ote` power, which
@@ -16562,6 +16636,9 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      within the cap", which asserts a trip at 220 ms past a cap of 210, root-caused, then
      its bound the cap or its name saying what it holds, never only a looser bound. Not
      taken: questions 24 and 25 alone; left. RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `31993be`: the evaluator's test of a de-energised
+     `ote`, the toolchain's five pins held to one version, and `trip_test.exs`'s test named
+     for the look that finds the card, its bound the cap's.)*
 
 606. **The example adapter's waits (DOC-1's close),** DOC-1's close's question 29:
      `examples/line_device.exs` waits 1,000 ms for its card, past the runner's 510 ms for a
@@ -16572,6 +16649,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      comment tying them to it and the page saying why. Not taken: the runner calling
      `close/1` before it kills a device that timed out; a Warning on the page alone.
      RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `31993be`: `examples/line_device.exs` waits 200 ms
+     and 250 ms, under the runner's 510 ms, a comment tying them to it.)*
 
 607. **A tag declared from Elixir (DOC-1's close),** DOC-1's close's question 30:
      `Logex.Tag.new!/5` is in the host contract, and nothing in the contract takes its
@@ -16581,6 +16660,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      `Logex.Tag.new!/5`'s tags beside the source's declarations. Not taken: `Tag.new!/5`
      taken out of the host contract; left, the page saying it serves `instructionize/3`
      alone. RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `73e7a4b`: `compile/2`'s options read in any order,
+     each once.)*
 
 608. **Why the toolchain's bound stands (DOC-1's close),** DOC-1's close's question 31:
      `CLAUDE.md` says the code needs Elixir 1.20, where the newest calls of `lib/` are
@@ -16781,6 +16862,9 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      source of its claims about the tools of IEC 61131-3 is not recorded is no claim about
      Logix, and this decision does not reach it. Its mark, decision 592's landed note, made
      the number with this record.
+     *(Since the answers to the recording of decisions 617 to 635, 2026-11-26: decision 640
+     reaches this rule to any tool of IEC 61131-3, and record 0022 cites or drops its
+     claims about them, its sentence that their source is not recorded gone.)*
 
 621. **A reference page that shows a type changed by hand (DOC-1's third step),** DOC-1's
      third step's review, question 5: `function-blocks.md`'s text 35 renames a compiled
@@ -16825,6 +16909,9 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      by `readme_test.exs` from its file under `examples/`, and the row's words are held to
      what the run shows, changed where it shows them untrue. Not taken: as built, the row
      with no run behind it. RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `817b10d`:
+     `examples/use-one-shots-and-pulse-coils-tasks.exs`, run and compared by
+     `readme_test.exs`, the row worded to what it shows.)*
 
 625. **README's length (DOC-1's third step),** DOC-1's third step's review, question 9:
      README has 154 lines, where its template, `docs/templates/readme.md`, says about 120;
@@ -16852,6 +16939,13 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      with a test that fails when it is reverted, or put to the maintainer where it would
      choose a rule. DOC-2 keeps the wording of the warnings that stand. Not taken: the group
      left to DOC-2, the pages stating the warnings as they are. It amends decision 596.
+     *(Since the answers to the recording of decisions 617 to 635, 2026-11-26: decision 637
+     settles the real literal in a long timer's `pre`, the form found or the finding
+     recorded as covered, and decision 638 `compile_file/1`'s warnings, each program's
+     copied into the configuration's, each naming its program.)*
+     *(Landed with RV-34, 2026-11-27, `c60050c`; and by RV-34's review a `cal`'s write of a
+     bool its coil in every rule of two coils, a bit's and an element's among them
+     (provisional, `PLAN.md`'s RV-34).)*
 
 627. **The words of the count line (RV-33),** RV-33's question 1, decision 610's "how many
      more there are": a box counter's bridge sends 100,000 inputs keyed by register number.
@@ -16888,6 +16982,11 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      bounds the lines and decision 520 the did-you-mean. Not taken: as built, every name in
      one line, as decision 520's lists were given once. IEC and Logix have no host API to
      compare. RV-34 builds it.
+     *(Since the answers to the recording of decisions 617 to 635, 2026-11-26: decision 636
+     reaches this bound to a diagnostic that lists names, a configuration's and a
+     compile's, each name still quoted whole as decision 633 has it.)*
+     *(Landed with RV-34, 2026-11-27, `93bfdb1` and `94013ab`:
+     `Logex.Declarations.named/3,4`, the one helper.)*
 
 630. **A tag that is no `%Logex.Tag{}` (RV-33),** RV-33's question 4, found beside decision
      616: a box counter's host puts a `Date` where one tag of a compiled program's table
@@ -16900,6 +16999,11 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      an `ArgumentError`. Not taken: as built, outside the contract, as `Logex.Runtime`'s
      moduledoc has a program edited by hand. In Logix a program is downloaded whole and
      checked when it is. RV-34 builds it.
+     *(Since the answers to the recording of decisions 617 to 635, 2026-11-26: decision 639
+     reaches this refusal to every door decision 616's check runs at, `instance/1`,
+     `Logex.Configuration.check/1`, `new!/1`, `start/1` and both edits.)*
+     *(Landed with RV-34, 2026-11-27, `80f9356`; and by RV-34's review a map that names the
+     struct but lacks one of its keys or holds one more refused so too.)*
 
 631. **A did-you-mean for a name past 4,096 bytes (RV-33),** RV-33's question 5, decision
      613 beside decision 520's bound: a bridge sends a megabyte as an input's key.
@@ -16957,6 +17061,164 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      Not taken: that line always told after the hundred, 101 lines and a count of 50; that
      line first, which changes the order the pins below a hundred hold. IEC and Logix have
      no host API to compare. Its mark made the number with this record.
+
+636. **A diagnostic that lists names (RV-34),** the recording of decisions 617 to 635,
+     decision 629's "a line of a refusal of the host contract that lists names": a fan
+     plant's configuration wires an instance to `fan_speed`, a var_input its program of
+     10,000 var_inputs does not declare, and `check/1` tells it in one diagnostic that
+     lists every var_input and var_output of the program; a compile's "its members are",
+     for a block of as many members, is as long.
+
+     **Taken: 629's bound reaches diagnostics too (b)** (the maintainer, 2026-11-26): a
+     list of names in a refusal or in a diagnostic, a configuration's "its var_inputs and
+     var_outputs are" and a compile's "its members are" among them, shows the first hundred
+     names in its order and how many more there are, as decision 629 has a refusal's. It is
+     not the option recommended, which was (a): the bound for a refusal of the host contract
+     alone, a diagnostic listing every name, as decision 633 keeps a compile's text as the
+     release gives it. Decision 633 still holds beside it: each name a compile's diagnostic
+     quotes is quoted whole, so the bound shortens the list and cuts none of its names. IEC
+     and Logix have no host API to compare; Logix's editor shows a program's tags in a
+     browser, not in a message. RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `4f0665a`; and by RV-34's review the chain of a block
+     that would hold itself.)*
+
+637. **A real literal in a long timer's `pre` (RV-34),** decision 626's "a real literal in
+     a long timer's `pre`, a time in ns, warned": `ton t 1.5` and `move 1.5 t.pre` on a
+     `ton_ltime` are refused on `main`, not taken unwarned, so the form the close's writer
+     ran is not yet known.
+
+     **Taken: the form found, or the finding recorded as covered (a)** (the maintainer,
+     2026-11-26): RV-34 finds the form the close's writer ran; where it, or any form of a
+     real literal reaching a long timer's `pre`, still passes without a warning, it is
+     warned as decision 626 says, and where none does, the finding is recorded as already
+     covered, with the runs. Not taken: a warning added for every real that reaches an
+     `ltime` member, however it gets there, which would warn a `move` of a real tag the
+     source states on purpose. RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `c60050c`: the form found, `lreal_to_lint 1500000.0
+     t.pre`, warned; and by RV-34's review the value the lint keeps past its range.)*
+
+638. **A configuration file's program warnings (RV-34),** decision 626's
+     "`Logex.Configuration.compile_file/1` keeping a program's warnings": on `main` a
+     configuration file whose conveyor program has two `ote`s on `belt` compiles with
+     `warnings: []`, the warning only inside the program type's own struct.
+
+     **Taken: each program's warnings copied into the configuration's, each naming its
+     program (a)** (the maintainer, 2026-11-26): the configuration's `warnings` hold every
+     warning of each program it compiles, after its own, each saying which program type it
+     is of, so a host that reads one list reads them all. Not taken: the warnings left in
+     each program type's struct, the documentation saying where to look; copied as they are,
+     naming no program, so that two programs' like warnings read alike. RV-34 builds it.
+     *(Landed with RV-34, 2026-11-27, `c60050c`: each warning prefixed `program type
+     <type>:`, once a type.)*
+
+639. **Where a tag that is no tag is refused (RV-34),** decision 630's "`instance/1`'s
+     shape check": decision 616's check of a program edited by hand runs at more doors than
+     `instance/1`, and a `Date` in a program's table reaches each.
+
+     **Taken: wherever decision 616's check runs (a)** (the maintainer, 2026-11-26): the
+     tag that is no `%Logex.Tag{}` is refused, one pinned line each, by `instance/1`,
+     `Logex.Configuration.check/1`, `new!/1`, `start/1` and both edits, as each refuses a
+     struct as the table, where `FunctionClauseError` escapes now. Not taken: `instance/1` alone, as decision 630 is written, the other doors
+     left as they are. In Logix a program is downloaded whole and checked when it is. RV-34
+     builds it.
+     *(Landed with RV-34, 2026-11-27, `80f9356`: at `instance/1` and `instance/2`,
+     `check/1`, `new!/1`, `start/1` and both edits, and in a held body.)*
+
+640. **A decision record's claim about another IEC 61131-3 tool (RV-34),** decision 620's
+     "this decision does not reach it": record 0022 compares logex's checks with "the tools
+     of IEC 61131-3" and says the source of those claims is not recorded.
+
+     **Taken: decision 620's rule for any tool (a)** (the maintainer, 2026-11-26): a
+     decision record cites or drops each claim about another IEC 61131-3 tool, as decision
+     620 has it for Logix, so that record 0022's reader reads only claims that have a
+     source, and its sentence that their source is not recorded goes. Not taken: decision
+     620 for Logix alone, the sentence kept. Made with this record: record 0022's claim of
+     a function block's internal values is cited to IEC itself, Ed 2 Table 32 and Ed 3
+     Figure 13 as decision 33 reads them, and its two claims about the tools, a typed
+     interface checked at each compile and no mark that hides a warning, are dropped.
+     *(Landed with RV-34, 2026-11-27, `3625095`: record 0022's claim of a block's internal
+     values cited to IEC, its two claims about the tools dropped.)*
+
+641. **The scheme of a digest (RV-34),** the maintainer's question of decision 604's
+     digests, "why MD5?", and then that the digest can change to another scheme one day. A
+     scheme is the method that makes a checksum, today MD5 by `:erlang.md5/1`, kept, which
+     needs no `crypto` application. A box counter's store of `logex retain 4` held `digest
+     8cfa2e4d3e860b659fe02173b2f9f18a`, 32 digits that do not say how they were made: a
+     logex that made them another way could tell its store from this one only by a new
+     version, and an older logex given that store would tell a wrong digest, and offer its
+     own in its place, where the truth is that it does not know the scheme.
+
+     **Taken: every digest names its scheme on its line, the naming lines too, and before
+     RV-34 lands** (the maintainer, 2026-11-27, three answers, each the option
+     recommended). (a) Every digest names its scheme on its line: the box counter's store
+     holds `digest md5 8cfa2e4d3e860b659fe02173b2f9f18a`. A later logex may write another
+     scheme and still read `md5`; a logex that meets a scheme it does not know refuses the
+     store and names the scheme. (b) One rule: the naming lines name their scheme too, a
+     store of version 4 writing `resource md5 <digest>` and `program <type> md5 <digest>`;
+     versions 1, 2 and 3 are read exactly as before. (c) It is built before RV-34 lands,
+     on its branch, so that version 4 is born with the scheme named and `main` never
+     writes a store of version 4 without it: there is no version 5, and no reading of a
+     store of version 4 whose lines name no scheme, since no release holds one. Not taken:
+     the scheme left unnamed, a change of it a new version of the store; the `digest` line
+     alone naming it; built after RV-34 lands, as version 5 beside a version 4 that names
+     none. The practice the maintainer was shown, each a digest that names its method
+     before its digits: a container image's digest, `sha256:…`, Subresource Integrity's
+     `sha256-…` and pip's `--hash=sha256:…` (as shown; this record did not read their
+     specifications). IEC 61131-3 has no store a person edits and no digest of one, and
+     Logix keeps user memory in the controller at power-down (1756-UM001Q pp.36 and 71–72,
+     as `docs/naming.md`'s `retain` stanza cites it). Decision 604 stays as
+     built beside it, each point put to the maintainer the same day: version 4 with the
+     digest on its own line before the end line; the digest of the value lines only; a
+     wrong digest's refusal giving the right one; a mistyped digest told the right one and
+     the way out where nothing else is wrong; a store of version 4 with no digest line
+     refused, no digest offered; the digest told only once the store has no other problem;
+     a store that names no program written as version 2 with no digest; `:erlang.md5/1`.
+     RV-34 builds it.
+
+     Where the decision is silent the builder read it so, each provisional (`PLAN.md`'s
+     RV-34, "Decision 641 as built"): the schemes are one table, `Logex.Retain.schemes/0`,
+     a row a scheme, its word, its function and its digest's form, which the writer, the
+     reader, every message that gives a digest's form and the store reference's table of
+     schemes read, the writer writing the first row's, so that another scheme is a row and
+     a decision here, and no second scheme lands with this one; a scheme's word is read in
+     any case and written lowercase, as the store's type words are read; a line of version
+     4 that is not its form, a digest with no scheme among them, is refused at that line
+     and told the form with the scheme, as the writer writes it; a scheme this logex does
+     not read is refused at its line, naming it and those it reads, with the way out
+     (decision 540), and for the `digest` line no digest offered, its lines not judged; a
+     scheme's word in a store of version 3 or 2 is refused as a line of that version that
+     does not read, its message as it was; every refusal that gives the digest of the
+     value lines gives the whole of what to write, the scheme's word and the digest, by
+     the scheme the `digest` line names where this logex reads it and by the writer's
+     where it names none; the lines of one store may each name their own scheme, and the
+     warning of a store another program wrote (decisions 517 (c) and 527) lays each
+     naming line beside the start's text digested by that line's scheme; under a header
+     this logex does not read, a later version's or one a hand mistyped, a naming line of
+     either form is read, with its scheme or without, so that such a store is told its
+     header and not also that its naming lines are none; and the store's words owe no
+     stanza of `docs/naming.md`, which holds the language's and the configuration file's
+     words, as `digest`, `resource` and `end` owe none. Found and mended with it: a line
+     that is the word `digest` alone was digested as a value line, so that the digest its
+     refusal told did not read once written in its place.
+
+     Mended in its review (`PLAN.md`'s RV-34, "Decision 641 reviewed"): the reader reads
+     the table once a store, its rows by their words, and finds a line's scheme as a row
+     spells it in the line's own clause, so that a naming line of version 3 costs what it
+     cost before 641 and one of version 4 its fourth word's more, where the table looked
+     up at every line cost a naming line of version 3 some 19 reductions and one of
+     version 4 some 24, which a test now holds against a store's `instance` lines; a line
+     of no shape in a store of version 4 is told the `digest` line's form among the forms
+     of a line, where since decision 604 the list named the naming lines alone; the
+     schemes this logex reads are named as the header's refusal names the versions, the
+     last after `and`; and three rules the build held by no test are held, a store of
+     `logex retain 1` holding a scheme's word refused as one of that version, a type's
+     name on a naming line of version 4 checked by each clause that reads one, and a
+     naming line of neither form under a header this logex does not read told version
+     3's, as before 641. Left as built and asked (`PLAN.md`'s RV-34, the questions): a
+     scheme's word a hand mistyped, told as a scheme this logex does not read and the way
+     out, the pages telling a reader to write `md5` where a hand mistyped it; and a
+     `digest` line that reads after one that does not, kept from the first's place and
+     not told, so that the line the refusal gives, written in, leaves two (decision 604).
 
 ---
 

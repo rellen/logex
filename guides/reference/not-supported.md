@@ -221,7 +221,7 @@ retained value. [Retained values](retained-values-and-store.md) and
 | 1 element of an array retained alone | The qualifier is on the [declaration](glossary.md#declaration) of the array. logex retains the whole array. | A separate tag, or a separate array |
 | A count of the time of a stop | A retained timer continues from its `acc`. In the first [scan](glossary.md#scan) after a restart, the timer adds only the time that the host gives to that scan. It does not add the time while logex did not run. | No replacement |
 | A store for each [instance](glossary.md#instance) | `Logex.Runtime` reads and writes no file. A runner with the option `retain:` keeps 1 store for its resource. | A runner |
-| A checksum or an encryption of the store | A start reads the end line of the store, and refuses a store that is cut short. A start does not find a value that a person changed in the store. The store holds digests of the program, and no digest of the text of the store. | No replacement |
+| An encryption of the store, or a protection of its values against a person | A start reads the end line of the store, and refuses a store that is cut short. It refuses a value line that a person changed and whose `digest` line the person did not mend. A person who mends the `digest` line can change each value. The 1 scheme of a digest is `md5`, which has no key. | No replacement |
 | Battery-backed memory or safety memory | In `Logex.Runtime`, a retained value is in memory only. A runner started with the option `retain:` keeps it in its store, a file on the disk of the host. A runner without `retain:` keeps it in memory only, and a crash of the runner loses it. | No replacement |
 
 > #### Warning {: .warning}
@@ -427,13 +427,15 @@ $ mix run not-supported-program.exs
 31  xic start bool_to_int eye count
       line 17: unknown instruction `bool_to_int`
 32  xic start int_to_bool slot lamp
-      line 17: unknown instruction `int_to_bool`
+      line 17: unknown instruction `int_to_bool` — did you mean
+      `int_to_lword`?
 33  xic start bcd_to_int status slot
       line 17: unknown instruction `bcd_to_int`
 34  xic start int_to_bcd slot status
-      line 17: unknown instruction `int_to_bcd`
+      line 17: unknown instruction `int_to_bcd` — did you mean `int_to_byte`?
 35  xic start real_to_dword speed pattern
-      line 17: unknown instruction `real_to_dword`
+      line 17: unknown instruction `real_to_dword` — did you mean
+      `real_to_dint`?
 36  xic start res t1
       line 17: unknown instruction `res`
 37  xic start mcr

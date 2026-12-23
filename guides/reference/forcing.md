@@ -799,10 +799,15 @@ The start refuses each of these lines:
 - a number of more than 10,000 characters, or a real with an exponent outside -9999 to
   9999
 
-A refusal is 1 `ArgumentError`, with 1 line for each wrong line of the file. Each line of
-the message starts with the path and the number of the line. The runner does not start.
-At a restart, the restart raises the error. The runner stays tripped and keeps its
-forces.
+A refusal is 1 `ArgumentError`, with 1 line for each problem of a wrong line of the file.
+A line can have more than 1 problem. The first is that a point of the line is forced on an
+earlier line. Then come the problems of its values, 1 for each value that the type does
+not hold. A name that is no input point is 1 problem. The refusal does not say that an
+earlier line forces it, because that line forced nothing.
+
+Each line of the message starts with the path and the number of the line. The runner
+does not start. At a restart, the restart raises the error. The runner stays tripped and
+keeps its forces.
 
 | Part of a refusal | Rule |
 |---|---|
@@ -871,7 +876,7 @@ IO.inspect(File.read!("packing.forces"), label: "none  ")
 # A file that the start refuses: each line that is wrong.
 File.write!(
   "packing.forces",
-  "eye 1 // blocked\nk1 1\npb_reset 2\npb_start_1 1_0\n\nestop 1\nestop 0\nnosuch 1\n"
+  "eye 1 // blocked\nk1 1\npb_reset 2\npb_start_1 1_0\n\nestop 1\nestop 2\nnosuch 1\n"
 )
 
 attempt.(fn -> start.(forces: "packing.forces") end)
@@ -907,6 +912,7 @@ packing.forces: line 3: `pb_reset` is a bool, forced to 0 or 1, got: 2
 packing.forces: line 4: `pb_start_1` is a bool, forced to 0 or 1, got: 1_0, which is 10
 packing.forces: line 5: `` is no force: a line holds an input point's name and its value, as `eye_1 1`
 packing.forces: line 7: `estop` is forced on line 6 already
+packing.forces: line 7: `estop` is a bool, forced to 0 or 1, got: 2
 packing.forces: line 8: `nosuch` is no input point of `packing`
 forces_unread: {"packing.forces", :eisdir}
 force: {:error, {:forces, :eisdir}}
@@ -922,12 +928,12 @@ the runner's forces: is the path of the file its forces are kept in, a string, g
 | 2 | The runner does not change the file at the start. |
 | 3 | The next write gives the whole set in the text of the runner, with LF. |
 | 4 | `unforce_all/1` writes an empty file. |
-| 5 to 11 | The start refuses the file. Each output line names 1 wrong line of `packing.forces`. |
+| 5 to 12 | The start refuses the file. Each output line names 1 problem of a wrong line of `packing.forces`. |
 | 8 | Line 4 of `packing.forces` gives `1_0`. The message quotes it as the file gives it, and as logex reads it, 10. |
 | 9 | Line 5 of `packing.forces` is blank. |
-| 10 | Line 6 of `packing.forces` is correct, but line 7 forces `estop` again. |
-| 12 to 15 | A directory in the place of the file. [A file that the runner cannot read](#a-file-that-the-runner-cannot-read) gives the rule. |
-| 16 and 17 | A runner with no forces file, and a `forces:` that is not a string |
+| 10 and 11 | Line 6 of `packing.forces` is correct, but line 7 forces `estop` again, and with a value that a `bool` does not hold. The message gives each problem of the line, the second force first. |
+| 13 to 16 | A directory in the place of the file. [A file that the runner cannot read](#a-file-that-the-runner-cannot-read) gives the rule. |
+| 17 and 18 | A runner with no forces file, and a `forces:` that is not a string |
 
 ### The path
 
@@ -1029,14 +1035,14 @@ succeeded. The table after the block gives each event of the run.
 
 <!-- unchecked: the status during 2 cut writes, copied from a run with the file server of the virtual machine held -->
 ```text
-write out: %{forces: %{"pb_reset" => 1}, forcing: %{"eye" => 1, "pb_reset" => 1}, forces_unknown: nil}
+write out: %{forces: %{"pb_reset" => 1}, forcing: %{"eye" => 1, "pb_reset" => 1}, forces_unknown: []}
 eye in the round: 0
 answer to eye: {:error, {:forces, :timeout}}
-cut: %{forces: %{"pb_reset" => 1}, forcing: %{"estop" => 1, "pb_reset" => 1}, forces_unknown: %{"eye" => 1, "pb_reset" => 1}}
+cut: %{forces: %{"pb_reset" => 1}, forcing: %{"estop" => 1, "pb_reset" => 1}, forces_unknown: [%{"eye" => 1, "pb_reset" => 1}]}
 answer to estop: {:error, {:forces, :timeout}}
-cut again: %{forces: %{"pb_reset" => 1}, forcing: nil, forces_unknown: %{"estop" => 1, "pb_reset" => 1}}
+cut again: %{forces: %{"pb_reset" => 1}, forcing: nil, forces_unknown: [%{"estop" => 1, "pb_reset" => 1}, %{"eye" => 1, "pb_reset" => 1}]}
 file: "eye 1\npb_reset 1\n"
-next write: %{forces: %{"eye" => 1, "pb_reset" => 1}, forcing: nil, forces_unknown: nil}
+next write: %{forces: %{"eye" => 1, "pb_reset" => 1}, forcing: nil, forces_unknown: []}
 file: "eye 1\npb_reset 1\n"
 ```
 
@@ -1044,10 +1050,10 @@ file: "eye 1\npb_reset 1\n"
 |---|---|
 | 1 | A process forces `eye`. The write waits for the disk, and `forcing` shows the new set. |
 | 2 | A round reads `eye` as 0, from the old set. |
-| 3 and 4 | A second process forces `estop`. Then the write of `eye` is cut, and `forces_unknown` shows its set. The force of `estop` is the next write, and `forcing` shows its set. That set does not hold `eye`, because the write of `eye` was cut. |
-| 5 and 6 | The write of `estop` is cut. `forces_unknown` shows only the set of this second cut write. |
-| 7 | The disk answers. The file holds `eye`, the set of the first cut write. `forces_unknown` does not show that set. |
-| 8 and 9 | The host forces `eye` again, and the write succeeds. `forces_unknown` is `nil`, and the file holds the set of the runner. |
+| 3 and 4 | A second process forces `estop`. Then the write of `eye` is cut, and `forces_unknown` holds its set. The force of `estop` is the next write, and `forcing` shows its set. That set does not hold `eye`, because the write of `eye` was cut. |
+| 5 and 6 | The write of `estop` is cut. `forces_unknown` holds the sets of both cut writes, the newest first. |
+| 7 | The disk answers. The file holds `eye`, the set of the first cut write, which `forces_unknown` holds. |
+| 8 and 9 | The host forces `eye` again, and the write succeeds. `forces_unknown` is `[]`, and the file holds the set of the runner. |
 
 ## Status
 
@@ -1057,16 +1063,17 @@ file: "eye 1\npb_reset 1\n"
 |---|---|---|
 | `forces` | `%{point => value}`: each force in effect | It changes when a write succeeds, and when a restart reads the file. |
 | `forcing` | The set of the write in progress, or `nil` | The write ends |
-| `forces_unknown` | The set of the last cut write, or `nil`. A later cut write replaces it. After 1 or more cut writes, the file can hold the set of any of those writes, or the set before them. | A later write of the forces file succeeds or fails. A restart does not clear it. |
+| `forces_unknown` | A list of the sets of each cut write, the newest first, each set 1 time, or `[]`. The file can hold any of these sets, or the set in `forces`. | A later write of the forces file succeeds or fails. A restart does not clear it. |
 | `forces_unread` | `{path, reason}`, or `nil`. The forces file that the last start or restart did not read. `reason` is `:timeout` or the error of the file system, for example `:eisdir`. | A write of a force or an unforce succeeds |
 
 | Situation | The keys |
 |---|---|
-| No write in progress | `forces` gives the set. The 3 other keys are `nil`. |
+| No write in progress | `forces` gives the set. `forcing` and `forces_unread` are `nil`, and `forces_unknown` is `[]`. |
 | A write in progress | `forces` gives the old set, and `forcing` gives the new set. |
-| A write was cut | `forces` gives the old set, and `forces_unknown` gives the set of the cut write. |
+| A write was cut | `forces` gives the old set, and `forces_unknown` gives the set of the cut write in a list. |
+| 2 writes were cut | `forces_unknown` gives the sets of both, the second first. |
 | A write was cut, then a restart | `forces` gives the set that the restart read from the file. `forces_unknown` gives the set of the cut write. |
-| The next write succeeded | `forces` gives the new set. `forcing` and `forces_unknown` are `nil`. |
+| The next write succeeded | `forces` gives the new set. `forcing` is `nil`, and `forces_unknown` is `[]`. |
 | A fresh start did not read the file | `forces` is `%{}`, and `forces_unread` gives `{path, reason}`. |
 | A restart did not read the file | `forces` gives the set of the runner, and `forces_unread` gives `{path, reason}`. |
 
@@ -1086,7 +1093,7 @@ stateDiagram-v2
 ```
 
 Figure 3: the keys `forcing` and `forces_unknown` across the writes. A write that
-succeeds or fails sets the 2 keys to `nil`.
+succeeds or fails sets `forcing` to `nil` and `forces_unknown` to `[]`.
 
 ## Start, restart and stop
 

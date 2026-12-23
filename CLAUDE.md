@@ -101,10 +101,10 @@ own documentation holds:
 ## lib/
 
 - `lib/logex.ex` — `Logex`, the public way in: `compile/2` (source and `name:`, `types:`
-  the user blocks it may hold) and `compile_file/1`, a `.ld` file named after it, its
-  blocks loaded from `<word>.ld` beside it, and `compile_files/1`, several files over one
-  memo; a program, a block's type or every mistake as diagnostics; each delegated to
-  `Logex.Compiler`.
+  the user blocks it may hold, `declared:` tags declared from Elixir) and `compile_file/1`,
+  a `.ld` file named after it, its blocks loaded from `<word>.ld` beside it, and
+  `compile_files/1`, several files over one memo; a program, a block's type or every
+  mistake as diagnostics; each delegated to `Logex.Compiler`.
 - `lib/logex/lexer.ex` — `Logex.Lexer`, source text to tokens by binary pattern matching,
   each with `{line, column}`; names with `.` parts, bits and subscripts, signed, based and
   real literals with their spellings, and every lex error located.
@@ -169,9 +169,10 @@ own documentation holds:
   through, plain data.
 - `lib/logex/image.ex` — `Logex.Image`, internal: the retained image, taken out of an
   instance or a resource, checked, and laid over a new one by name and type.
-- `lib/logex/retain.ex` — `Logex.Retain`, internal: the store's text, `logex retain 3` to
-  its end line, 2 and 1 read too, encoded and decoded, and the atomic write it shares with
-  the forces file.
+- `lib/logex/retain.ex` — `Logex.Retain`, internal: the store's text, `logex retain 4` to
+  its digest line and its end line, 3, 2 and 1 read too, encoded and decoded, the one
+  table of the schemes its digests name (`schemes/0`), and the atomic write it shares
+  with the forces file.
 - `lib/logex/refusal.ex` — `Logex.Refusal`, internal: a refusal of the store or the forces
   file, its problems capped and counted, each line and each text it quotes bounded and
   printable.
@@ -181,7 +182,8 @@ own documentation holds:
   the one judge of a global, its name, type, location and value, `check/1`'s and
   `Global.new!/3`'s.
 - `lib/logex/configuration/text.ex` — `Logex.Configuration.Text`, a configuration file's
-  text: its words, `read/1` to entries, `print/1` back, an exact round trip.
+  text: its words, `read/1` to entries, `print/1` back, a file's text an exact round
+  trip, and every configuration `new!/1` accepts printed.
 - `lib/logex/edit.ex` — `Logex.Edit`, a staged online edit of a lone instance: `accept/3`,
   `test/2`, `untest/2`, `assemble/2`, `cancel/2`, each a report; its moduledoc gives every
   rule and report kind.
@@ -247,8 +249,8 @@ asserts its reach, and a growth test compares reductions at two sizes, never tim
   disk, against oracles that know nothing of logex; its assertions name no IR tag.
 - `test/logex/runtime_test.exs` — every message the runtime raises, the exact public
   surface, every moduledoc held to the host contract, a spec on every function and a
-  typedoc on every type of it, the opaque resource and edits, and the checks made where a
-  program is first handed in.
+  typedoc on every type of it, the opaque resource and edits, the checks made where a
+  program is first handed in, and the core reading no clock.
 - `test/logex/typespec_test.exs` — every spec of the host contract reached, each value a
   function gives and each argument it is given held to its spec as `Code.Typespec` reads
   it, what Dialyzer cannot type among them.
@@ -292,12 +294,13 @@ asserts its reach, and a growth test compares reductions at two sizes, never tim
 - `test/logex/retain_configuration_test.exs` — retained globals.
 - `test/logex/retain_image_test.exs` — the retained image and its matching.
 - `test/logex/retain_store_test.exs` — the store on the manual clock at every end and
-  start.
+  start, the digest of its value lines, and the scheme each digest names, `Logex.Retain`
+  compiled with a row added to read a store of another scheme.
 - `test/logex/retain_period_test.exs` — the store's periodic writer.
 - `test/logex/retain_edit_test.exs` — an online edit of a qualifier.
 - `test/logex/stalled_disk_test.exs` — every file write the runner makes on a stalled
-  disk, the file server held, a fresh start's store read and copy, and each write's `.tmp`
-  its own.
+  disk, the file server held, a fresh start's store read, match and copy, and each
+  write's `.tmp` its own.
 - `test/logex/clock_test.exs` — the two clocks.
 - `test/logex/io_test.exs` — `Logex.IO.Sim`, `Logex.IO.points/1` and `bind!/2`.
 - `test/logex/runner_test.exs` — the runner on the manual clock, and on the real clock
@@ -325,15 +328,17 @@ asserts its reach, and a growth test compares reductions at two sizes, never tim
   language the suite compares with nothing (`CONTRIBUTING.md`, "Landing work stales the
   plan"); `--only reading:<page>` reads one page's blocks and marks with no script run,
   `--only page:<page>` runs its examples too; and the member tables of
-  `guides/reference/function-blocks.md` held to `Logex.FbType.builtins/0`, the uses of
-  logex on README and `guides/explanation/what-logex-is.md` to each other.
+  `guides/reference/function-blocks.md` held to `Logex.FbType.builtins/0`, the store
+  reference's table of schemes to `Logex.Retain.schemes/0`, the uses of logex on README
+  and `guides/explanation/what-logex-is.md` to each other.
 - `test/logex/page_test.exs` — `scripts/page.exs`: a page cut into prose and blocks as
   GitHub cuts it, what it cannot take given as a problem with its line and never raised,
   a page's name in the site, a mark and an example's run.
 - `test/logex/scripts_test.exs` — `scripts/failed.exs` over the manifests ExUnit writes,
   each test's line read from its file, CI's workflow held to every gate and its test step
-  run as written, `scripts/gate.sh` over a stand-in `mix`, and CI's Dialyzer step and
-  `scripts/dialyzer.sh` over a stand-in `dialyzer`.
+  run as written, `scripts/gate.sh` over a stand-in `mix`, CI's Dialyzer step and
+  `scripts/dialyzer.sh` over a stand-in `dialyzer`, and the toolchain's five pins and CI
+  held to one version.
 - `test/logex/release_test.exs` — the release step: `scripts/changelog.exs` on
   `CHANGELOG.md` and on changelogs it refuses, and `scripts/release.sh` in a scratch
   repository with a stand-in `gh`, every check passed and each taken back.

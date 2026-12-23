@@ -23,12 +23,14 @@ Under it, what a host who upgrades must know first, each item naming its decisio
 - **What no longer compiles, loads or starts**: a word newly reserved, which breaks a
   program with a tag of that name, a form newly refused, a store or forces file an older
   logex wrote and this one refuses, each with what to write instead.
+- **The language**: a warning, a message or a refusal of a program's or a configuration's
+  text changed or added, which a test or a tool that reads it whole meets.
 - **The host's API**: a function, option, event or message changed or added.
 - **Added**: what is new and changes nothing a running program did.
 
 ## Unreleased
 
-Decisions: 1–635.
+Decisions: 1–641.
 
 The first release, carrying every decision §7 records, taken from 2026-09-28 to 2026-11-15
 (waiting under decision 541, no release planned: its number, and whether its tag is
@@ -117,7 +119,123 @@ API".
   and a poll period trips the line whatever the runner's lateness. Look for: plants on a
   loaded or virtual machine.
 
+### What no longer compiles, loads or starts
+
+- **A warm start whose store takes longer than `write_limit:` to match no longer
+  starts** (decision 603): `Logex.Runner.start_link/1` answers `{:error, {:retain,
+  :timeout}}`, no device opened and the store as it was, where it matched in the caller
+  with no limit and started. A plant of 32,768 retained timers, the size the runner's
+  documentation states, took 7.2 to 9.9 s on a busy machine and so no longer starts with
+  the default 5000 ms; the store's read and its match each have the limit, so a start
+  waits up to twice it. Write instead: a `write_limit:` the plant's warm start fits in,
+  with room for a busy machine. Provisional (`PLAN.md`'s RV-34).
+- **A store of `logex retain 4` edited by hand without its digest mended no longer
+  starts warm** (decisions 604 and 641): a value line changed, added or removed, its count
+  mended or not, is refused at the `digest` line, told the digest the lines give; a digest
+  line mistyped is told so and the same digest; and a store with no `digest` line, one cut
+  short with an end line written after the cut among them, is refused at its header,
+  told that the values after its last line may be lost, with no digest offered. Each is
+  told the way out, `start: :cold`, which copies the store first. Each digest of version
+  4 stands after the word of its scheme, `digest md5 <digest>`, and a line that names
+  none, or a scheme this logex does not read, is refused at that line (decision 641).
+  Write instead: what the refusal gives, the scheme's word and the digest, in the
+  `digest` line, where the edit is meant and each value known; else start cold. A store
+  an older logex wrote, of version 3, 2 or 1, is read as before. Provisional (`PLAN.md`'s
+  RV-34).
+
+### The language
+
+- **A write beside a coil is warned as a second coil is** (decision 626), "the last one in
+  the scan decides it", where it compiled unwarned: a `cal`'s output and an `ote` on one
+  tag, `cal s1 a b belt` beside `xic a ote belt`, two `cal`s' outputs on one tag, and any
+  write but a latch's of a bool an `ote` or a pulse coil writes, `xic a move 1 belt`
+  beside `xic a ote belt`, by literals or through the very tags, `move 0 lamps[slot]`
+  beside `ote lamps[slot]` among them, where decision 246 had left it quiet, so a bool
+  array's element is told as a word's bit is beside its word. A write after the coil is
+  told ``already has an `ote` on line 5``, the coil after it ``is already written by the
+  `move` on line 5``. A `cal`'s output on a bool is its coil in every rule of two coils:
+  `cal s1 b w.3` beside `move 0 w`, `cal s1 b fl[1].3` beside `move 0 fl[1]`, `cal s1 b
+  w.3` beside `ote w.[i]` and `cal s1 b lamps[i]` beside `move 0 lamps[j]` are warned as
+  with `ote`, each the `cal` told ``is already written by the `cal` on line 5``. A `cal`
+  and a `move` on one bool are warned too (provisional, `PLAN.md`'s RV-34); an `otl` and
+  an `otu` beside an `ote`, and two `move`s, stay quiet. Look for: a test or a tool that
+  reads a program's warnings whole.
+- **A real literal a conversion writes into a long timer's `.pre` or `.acc` is warned of
+  its nanoseconds** (decision 637), as an integer literal is since decision 196, by the
+  integer the conversion gives: `lreal_to_lint 1.5e6 cure.pre` on a `ton_ltime` is told
+  `1500000 ns is no whole number of milliseconds`, where it was told only that it reads a
+  literal. A literal past a lint's range is told the value the lint keeps, its low 64
+  bits, as a scan writes it: `lreal_to_lint 1.0e30 cure.pre` is told of
+  5076964154930102272 ns, and `lreal_to_lint 1.8446744073709552e19 cure.pre`, which
+  writes 0, of nothing. Look for: a test or a tool that reads such a program's warnings
+  whole.
+- **Four messages made true** (decision 597): `not` and the shifts are told they compute
+  in their source's type, `` `not` computes in `w`'s type, a word (declared on line 1),
+  and writes its result into `d`, a byte `` (decision 214), where they were told the
+  destination's; a coil on a bit a tag numbers is told it writes one bit, ``the `otl` on
+  line 6 writes one bit of it, `out.[sel]`, which a tag numbers``, where it was told it
+  writes `out` whole, and a whole write after a coil on a bit of the word, `move 0
+  faults[1]` after `ote faults[1].0`, `` `faults[1]` is written whole by the `move`, and
+  its bit `faults[1].0` already has an `ote` on line 3 ``; a `var_output` nothing writes
+  is told the value it holds, `it stays at 16777216.0`, not its spelling; and an
+  unconnected `var_input` is offered ``a global or a constant``, no point. Look for: a
+  test or a tool that reads these messages whole.
+- **Four warnings given rightly** (decision 598): under an event task with an interval
+  the one-shot, counter and `tp` warnings no longer say the trigger "is true at every run
+  and never pulses", which a run at the due time disproves; a real's limit compare, `ge
+  speed -3.4028235e38`, is warned as an integer's is; a block's warnings travel with its
+  type, given through `types:` after the program's own in its table's order, and by
+  `Logex.compile_files/1` to every program that holds it, where only the first to load it
+  held them; and a configuration's real initial list is told ten rounded literals and a
+  count of the rest, as a program's is. Look for: code that counts warnings, or reads a
+  program's as its own alone.
+- **A diagnostic that lists names tells the first hundred and a count** (decision 636),
+  as a refusal of the host contract's does since decision 629: a block's "its members
+  are", a `cal`'s formals, the function blocks given, a configuration's "its var_inputs
+  and var_outputs are", the types given and the files a type's mistakes are cited in, each
+  `` ..., `i00100` and 9901 more, not listed ``; and an instance that leaves more than a
+  hundred var_inputs unconnected is told the count first, `` `f1` leaves 10000 var_inputs
+  unconnected, `i00001`, ... and 9900 more, not listed: connect each ... ``. Each name the
+  list shows is quoted whole (decision 633). So is the chain of a block that would hold
+  itself, `` `b2000` cannot hold an instance of `b1` (b2000 → b1 → … → b99 and 1901
+  more, not listed) ``, from files or among the types given. Look for: a test or a tool
+  that reads such a list whole.
+- **Three refusals that help more** (decision 599): an unknown instruction is offered the
+  nearest mnemonic, ``unknown instruction `otee` — did you mean `ote`?``, by the bounded
+  search a tag's name has (decision 520), compared in lowercase; a type word the loader
+  found no file for names the file, ``unknown type `nofile`: there is no `nofile.ld`
+  beside `prog.ld`, and logex has ...``; and a configuration whose program type does not
+  compile still tells its instances' connections whose far end is wrong, ``no global
+  `pbb` — did you mean `pb`?``, beside the compile's mistakes. Look for: a test or a tool
+  that reads these messages whole, or counts a configuration's diagnostics.
+
 ### The host's API
+
+- **`Logex.compile/2` takes `declared:`** (decision 607), the tags `Logex.Tag.new!/5`
+  builds, entered in the table before the source's declarations as
+  `Logex.Compiler.instructionize/3` takes them: `Logex.compile(source, name: "belt",
+  declared: [Logex.Tag.new!("start", :bool, :var_input)])`, where it refused the option.
+  The options come in any order, each once; a tag the source declares too is a diagnostic
+  at the source's line, and a `declared:` that is no list of tags raises in
+  `instructionize/3`'s words. The refusal of other options names `declared:` too, "...
+  their types, and tags declared from Elixir, each once in any order, as in ...". Look for:
+  code that matches that message whole.
+- **`Logex.Configuration.Text.print/1` prints every configuration `new!/1` accepts**
+  (decision 601): a real global's initial value that is no value of its type, `initial:
+  0.1` on a `real`, is printed as the shortest text that reads back to the value the
+  global holds, `var_global sp real 0.1`, where `print/1` raised that it is "not an entry
+  a configuration file can say"; `compile/3` reads it back holding that value, its
+  `initial` the nearest real, `0.10000000149011612`. `Text.entries!/1` takes any float the
+  type holds, and refuses one past its range or one written as 0.0 in the words "one its
+  type holds, within its range and not written as 0.0". Look for: code that rescues
+  `print/1`'s `ArgumentError`, or matches the old words.
+- **A configuration's `warnings` hold its program types' warnings** (decision 638), after
+  its own, each program type's once, in the order its instances first name them, each
+  message naming its type, ``program type `conveyor`: `belt` already has an `ote` on line
+  4: ...``, its line and file its program's, from `Logex.Configuration.new!/1`,
+  `compile/3` and `compile_file/1`, where they were only in each program type's own
+  struct; each program keeps its own as it was. Look for: code that reads a
+  configuration's `warnings` as its own alone, or counts them.
 
 - **`Logex.Configuration.Global.new!/3` refuses an initial value no global of its type
   holds, at once** (decision 555), an `ArgumentError`, where it kept any value and
@@ -230,6 +348,19 @@ API".
   the runner's start, which tells a store's image in 50 lines and a count, counts those
   the start's refusal did not list. Look for: code that counts or parses the lines of
   such a message.
+- **A line of a refusal that lists names tells the first hundred and how many more**
+  (decision 629), where it gave every name: `Logex.Runtime.put_inputs/3`'s "the var_inputs
+  are", `cycle/3`'s "the input points are", an access path's "its members are" and "its
+  public members", given to `get/2` and `get!/2`, `Logex.IO.bind!/2`'s points of a device
+  no adapter is bound to, `Logex.Configuration.new!/1`'s and `check/1`'s "the types given
+  are", the keys of `put_inputs/3` and `cycle/3` that each set one element or an array
+  whole and by its elements, and a retained image's paths that name one path. After the
+  hundredth name the line ends `and 9900 more, not listed`, `and 1 more, not listed` for
+  one, each name past the hundred never quoted: a fan controller's 10,000 var_inputs and
+  one key no tag has are told in 1 KB, where the line was 100,047 bytes, and the points
+  of a panel of 10,000 inputs no adapter is bound to in 2 KB, where they were 259 KB. A
+  line of a hundred names or fewer is as it was. Look for: code that reads the names
+  back out of such a line.
 - **A name or a location past 4,096 bytes is cut where a refusal quotes it** (decisions
   613, amending 585, 628, 631, 632 and 633), at a character's boundary, and told how long
   it was, where it was quoted whole: a bridge's megabyte of a key to `put_inputs/3` is told ``input
@@ -268,6 +399,74 @@ API".
   `put_inputs/3` and `call/4` check a program's shape alone, as before. Look for: a
   `rescue` of `Protocol.UndefinedError` or `FunctionClauseError` around `instance/1` or
   `new!/1`.
+- **A program edited by hand whose table holds a tag that is no `%Logex.Tag{}` is
+  refused** (decisions 630 and 639), a line a tag, by name: a box counter's host that
+  puts a `Date` where `total`'s tag goes, `%{p | tags: %{p.tags | "total" => ~D[2026-11-24]}}`, is told
+  ``"`p`'s tag `total` is no %Logex.Tag{}, got: ~D[2026-11-24]: `p` was edited by hand
+  after it compiled"`` by `Logex.Runtime.instance/1` and `instance/2`,
+  `Logex.Configuration.check/1` and `new!/1`, `Logex.Runtime.start/1`,
+  `Logex.Edit.accept/3` and `Logex.Configuration.Edit.accept/2`, where each raised
+  `FunctionClauseError` out of `Logex.Program.tag_destination/2`; so is a tag of a held
+  block's body, which was taken. So is a map that names `Logex.Tag` but lacks one of its
+  keys or holds one more, `%{__struct__: Logex.Tag}` or `Map.delete(tag, :type)`, which
+  passed for a tag. Look for: a `rescue` of `FunctionClauseError` around those calls.
+
+- **`Logex.Runner.status/1`'s `forces_unknown` is a list of every set a cut write of the
+  forces file held** (decision 600), newest first and each once, `[]` where none stands,
+  where it was the newest set alone, or `nil`: an operator's panel whose writes of `eye`
+  and then `estop` are both cut shows both sets, where `forces_unknown` named the
+  second's alone and the disk then landed the first's, `eye` forced in the file and
+  named nowhere. A write that lands or fails empties the list; a restart keeps it.
+  Provisional (`PLAN.md`'s RV-34). Look for: code that reads `forces_unknown` as a map or
+  matches it against `nil`.
+- **A refusal of the forces file tells each problem of a line** (decision 600), a line
+  each: a point forced on an earlier line, and then its value that does not fit or its
+  name that names no input point, where the line forced already was told alone: an oven's
+  file of `zone_t 1 2 3` and then `zone_t[4] 1.0e39` is told that `zone_t[4]`
+  is forced on line 1 already and that 1.0e39 does not fit a real. A line with one
+  problem is told as before; the refusal still tells its first 50 problems and a count.
+  A name that is no input point, `nope`, is told so alone on each line that names it,
+  where a second line naming it was told that `nope` is forced on line 1 already, which
+  forced nothing (RV-34's second host lane's review). Look for: code that counts the
+  lines of such a refusal.
+- **A trip names the reason a linked helper took its device down with** (decision 600),
+  `{:io, device, {:down, reason}}` as `Logex.IO` documents it, where a round's write that
+  found the device gone before the runner took its exit, a helper of `init/3`'s that
+  ended as `init/3` ran among them, tripped `{:io, device, {:down, :noproc}}`. Look for:
+  code that matches `{:down, :noproc}` in a trip.
+
+- **A warm fresh start matches its store within the write limit** (decision 603), the
+  store's text read back and its values laid over the resource in a process of its own,
+  limited to `write_limit:` of real time as the read before it is, so that
+  `Logex.Runner.start_link/1` over a store too large to match in it answers `{:error,
+  {:retain, :timeout}}`, no device opened and the store as it was, where it matched in
+  the caller with no limit: a plant of 32,768 retained timers, the size the runner's
+  documentation states, took 9.9 s on a busy machine, and 327,680 took 171 s, the caller
+  held throughout. A cold start's judge of the store, the same match, past the limit
+  copies the store before it writes over it. Provisional (`PLAN.md`'s RV-34). Look for: a
+  plant whose store's warm start takes near 5000 ms, which needs `write_limit:` more.
+- **The store holds the digest of its value lines, as `logex retain 4`** (decisions 604
+  and 641), a line `digest md5 <digest>` before the end line, the MD5 of every line after
+  the configuration's but the naming lines, the digest's and the end line, so that a fresh
+  start refuses a store whose value lines a hand changed, added or removed without
+  mending it, told the digest the lines give and the way out, once every other line of
+  it reads: a box counter's `t1.boxes.cv dint 4` edited to `dint 7`, or a line removed and
+  the count lowered, where it was read and its tag given its initial value unreported. A
+  digest line mistyped is told the digest the lines give and the way out too. A store of
+  version 4 with no digest line, one cut short and an end line written after the cut
+  among them, is refused at its header, told that the values after its last line may be
+  lost and the way out alone, no digest offered, so that no cut store is read with its
+  lost values at their initial values; a store of version 3, 2 or 1 is read as before,
+  and the next write makes it version 4. Every digest of version 4 names its scheme
+  before it, `resource md5 <digest>`, `program <type> md5 <digest>` and `digest md5
+  <digest>`, so that the scheme can change one day and a store written before the change
+  still be read: the schemes are one table, MD5 its one row, a line that names no scheme
+  is refused and told the form that names one, and a scheme this logex does not read is
+  refused by its name, with the way out (decision 641). An older logex refuses
+  version 4 and starts it only cold. Provisional (`PLAN.md`'s RV-34). Look for: a script
+  that edits the store, which now writes the digest and each scheme's word, and code that
+  matches the header `logex retain 3`, the count of the end line or a naming line's two or
+  three words.
 
 ### What it carries, by the work that built it
 
