@@ -207,8 +207,8 @@ defmodule Logex.ApiContractTest do
 
   # Decision 264: the draws, the functions that draw a program, an input, a step or a
   # fault at random, or write a drawn program as text, which alone may hold a `case`,
-  # `cond`, `if` or `unless`; every other function, each oracle and the harness that
-  # compares it with logex, is clauses (`clauses_test.exs`).
+  # `cond`, `if`, `unless`, `with` or `&&`; every other function, each oracle and the
+  # harness that compares it with logex, is clauses (`clauses_test.exs`).
   @draws ~w(
     ar_block ar_declarations ar_divisor ar_initial ar_program ar_source ar_text
     ay_rung ay_source ay_value ce_blocks ce_candidate ce_change ce_located
@@ -14105,8 +14105,8 @@ defmodule Logex.ApiContractTest.RunnerWalk do
 
   # Decision 264: the draws, the functions that draw a program, an input, a step or a
   # fault at random, or write a drawn program as text, which alone may hold a `case`,
-  # `cond`, `if` or `unless`; every other function, each oracle and the harness that
-  # compares it with logex, is clauses (`clauses_test.exs`).
+  # `cond`, `if`, `unless`, `with` or `&&`; every other function, each oracle and the
+  # harness that compares it with logex, is clauses (`clauses_test.exs`).
   @draws ~w(
     editing restart stepped
   )a
@@ -19770,8 +19770,8 @@ defmodule Logex.ApiContractTest.CrossTypeWalk do
 
   # Decision 264: the draws, the functions that draw a program, an input, a step or a
   # fault at random, or write a drawn program as text, which alone may hold a `case`,
-  # `cond`, `if` or `unless`; every other function, each oracle and the harness that
-  # compares it with logex, is clauses (`clauses_test.exs`).
+  # `cond`, `if`, `unless`, `with` or `&&`; every other function, each oracle and the
+  # harness that compares it with logex, is clauses (`clauses_test.exs`).
   @draws ~w(
     added conversion host initial_change inputs points program rung shifted step
     type_change

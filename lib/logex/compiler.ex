@@ -3020,13 +3020,24 @@ defmodule Logex.Compiler do
         end)
       end)
 
-  # Decision 644 (RV-35): a word of three letters is offered the mnemonic one edit away,
-  # one letter changed, left out or added, the coils first and then the others in
-  # alphabetical order, under decision 520's hundred; where none is, as any other word.
-  # Two letters swapped count as two edits, and another system's word is offered as any
-  # other, provisional (PLAN.md's RV-35, question 3).
+  # Decision 599 (RV-34): an unknown instruction is offered the nearest mnemonic, read in
+  # any case as a mnemonic is, by the bounded search a tag's name has (decision 520), so
+  # `otee` is told `ote` as `mov` is told `move`. Decision 644 (RV-35): where that search
+  # offers nothing, a word of three letters is offered the mnemonic one edit away, one
+  # letter changed, left out or added, the coils first and then the others in alphabetical
+  # order, so `otx` is told `ote` and `sqr` still `sqrt`; looked for, as the search is, only
+  # among decision 520's hundred. Two letters swapped count as two edits, and another
+  # system's word is offered as any other, provisional (PLAN.md's RV-35, question 3).
   defp nearest_word(word, lowered),
-    do: one_edit_away(one_edit(String.to_charlist(lowered)), word, lowered)
+    do:
+      Declarations.offer(
+        lowered,
+        @words,
+        & &1,
+        "instructions",
+        fn -> edited(one_edit(String.to_charlist(lowered))) end,
+        &("unknown instruction `#{word}`" <> &1)
+      )
 
   defp one_edit([_, _, _] = typed),
     do: Enum.find(@coils_first, &one_edit?(typed, String.to_charlist(&1)))
@@ -3042,27 +3053,8 @@ defmodule Logex.Compiler do
   defp one_edit?([_], []), do: true
   defp one_edit?(_typed, _known), do: false
 
-  defp one_edit_away(nil, word, lowered), do: searched(word, lowered)
-
-  defp one_edit_away(mnemonic, word, _lowered),
-    do:
-      Declarations.offer_found(
-        " — did you mean `#{mnemonic}`?",
-        &("unknown instruction `#{word}`" <> &1)
-      )
-
-  # Decision 599 (RV-34): an unknown instruction is offered the nearest mnemonic, read in
-  # any case as a mnemonic is, by the bounded search a tag's name has (decision 520), so
-  # `otee` is told `ote` as `mov` is told `move`.
-  defp searched(word, lowered),
-    do:
-      Declarations.offer(
-        lowered,
-        @words,
-        & &1,
-        "instructions",
-        &("unknown instruction `#{word}`" <> &1)
-      )
+  defp edited(nil), do: ""
+  defp edited(mnemonic), do: " — did you mean `#{mnemonic}`?"
 
   # Takes up to `n` operands, stopping early at a branch group, at the end of the leg, or
   # at a mnemonic: that is the next instruction, so `move src ote bb` leaves `ote bb` intact.

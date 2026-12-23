@@ -336,9 +336,10 @@ defmodule Logex.Runtime do
   each array whole, as before.
   Scanning a recompile of
   the same name over a kept instance, a *plain swap*, stays in this contract: the instance
-  keeps its values until `restart/3`, so a tag the recompile adds reads 0, but an added
-  timer, a state without which is refused since decision 654 wherever it is run or
-  written, `restart/3` the way in, a tag whose type it changes keeps its old value, refused at
+  keeps its values until `restart/3`, so a tag the recompile adds reads 0. A timer it
+  adds is the exception: since decision 654 a state that lacks one is refused by
+  `call/4`, `put_inputs/3`, the scans and `Logex.Edit`'s steps, and `restart/3` takes it
+  and starts the timer. A tag whose type the recompile changes keeps its old value, refused at
   the next call where it is an integer outside its new type (decision 171), or a value
   that is no map under what is now an instance (decision 184), a timer's map
   reaching the outputs and the contacts, and a timer whose `ton` it gives back catches up
@@ -796,10 +797,10 @@ defmodule Logex.Runtime do
 
   @doc """
   Starts an instance again: every tag back at its initial value except the `var_input`s,
-  a timer the state lacks started too, which every function that runs or writes a state
-  refuses (decision 654),
   which keep their values, the next scan marked first, no one-shot blocked, and the clock
-  kept, since time never goes backwards. A state whose `var_input` does not fit its type is
+  kept, since time never goes backwards. A state that lacks a timer, which `call/4`,
+  `put_inputs/3`, the scans and `Logex.Edit`'s steps refuse (decision 654), is taken, and
+  the timer started. A state whose `var_input` does not fit its type is
   refused first, as at every entry point that takes a state (decision 171), so each one
   kept fits; a `var_input` the state lacks, which a plain swap leaves, starts at its
   initial value (the review after Milestone 6 found the doc's "whose values fit" a rule no

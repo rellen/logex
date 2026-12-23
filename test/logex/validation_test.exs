@@ -1689,9 +1689,9 @@ defmodule Logex.ValidationTest do
              ]
     end
 
-    # Decision 644: a word of three letters is offered the mnemonic one edit away, a
-    # letter changed, left out or added, a coil before any other; two letters swapped are
-    # two edits; a word of two or four letters is searched as before.
+    # Decision 644: where the search offers none, a word of three letters is offered the
+    # mnemonic one edit away, a letter changed, left out or added, a coil before any other;
+    # two letters swapped are two edits; a word of two or four letters is searched alone.
     test "a word of three letters is offered the mnemonic one edit away, the coils first" do
       head = "var_input a bool\nvar_output x bool\n"
 
@@ -1704,15 +1704,16 @@ defmodule Logex.ValidationTest do
       # `ote`, `otl`, `otu` are each one edit from `otx`: the first coil is offered.
       offered.("otx", "ote")
       offered.("OTX", "ote")
-      # `oeq` is `eq` with a letter added, and no coil's: `eq` is offered.
-      offered.("oeq", "eq")
-      # `lte` is `le` and `lt` with a letter added, and `ote` with one changed: the coil,
-      # though the others come first in the alphabet.
-      offered.("lte", "ote")
+      # `otd` is `ctd` with a letter changed, and `ote` too: the coil, though `ctd` comes
+      # first in the alphabet.
+      offered.("otd", "ote")
       # No coil is one edit away: the first mnemonic in the alphabet's order, `xic` of
       # `xic` and `xio`.
       offered.("xit", "xic")
-      # A letter added to `ne`, and one left out of `move`.
+      # The search's own suggestion stands, as before decision 644: `sqr` is told `sqrt`,
+      # though `shr` is one edit away too, and `lte` `lt`, though `ote` is.
+      offered.("sqr", "sqrt")
+      offered.("lte", "lt")
       offered.("nex", "ne")
       offered.("mve", "move")
 
@@ -1720,6 +1721,25 @@ defmodule Logex.ValidationTest do
       # Two letters: `eq` with one changed, which the search does not offer.
       assert told(head <> "xic a ex x") == ["line 3: unknown instruction `ex`"]
       assert told(head <> "xic a zzz x") == ["line 3: unknown instruction `zzz`"]
+    end
+
+    # Decision 644 within decision 520: past a hundred unknown words the mnemonic one
+    # edit away is not looked for, so a word of three letters costs what one of four does.
+    test "past a hundred unknown words, none of three letters is looked for" do
+      cost = fn word, n ->
+        source =
+          "var_input a bool\nvar_output x bool\n" <> String.duplicate("xic a #{word} x\n", n)
+
+        {:reductions, before} = Process.info(self(), :reductions)
+        {:error, _diagnostics} = Logex.compile(source, name: "p")
+        {:reductions, later} = Process.info(self(), :reductions)
+        later - before
+      end
+
+      past = fn word -> cost.(word, 2_100) - cost.(word, 100) end
+      {three, four} = {past.("qqq"), past.("qqqq")}
+
+      assert three < 1.3 * four, "2,000 `qqq` took #{three}, 2,000 `qqqq` #{four}"
     end
 
     # Decision 644 within decision 520: past a hundred unknown words none is offered.

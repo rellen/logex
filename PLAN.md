@@ -26953,9 +26953,12 @@ behaviour. Seven are not built yet, and RV-35 builds them. The maintainer asked 
   - *643*: an unknown word `<from>_to_<to>` or `<from>_trunc_<to>`, `<from>` a type, read
     in any case, is told the conversions from that type, a `bool`'s nothing more; under
     decision 520's hundred, a list once past it.
-  - *644*: a word of three letters is offered the mnemonic one letter changed, left out
-    or added, `ote otl otu osr osf` first and then the alphabet; where none is, the
-    search as before. The pages' outputs changed with it, `jsr` among them, offered `osr`.
+  - *644*: where decision 520's search offers nothing, a word of three letters is offered
+    the mnemonic one letter changed, left out or added, `ote otl otu osr osf` first and
+    then the alphabet, so no suggestion given before it changes, `sqr` still `sqrt`,
+    checked over all 36,963 three-letter names against `f305712`; past decision 520's
+    hundred it is not looked for. The pages' outputs changed with it, `jsr` among them,
+    offered `osr`.
   - *646*: CLAUDE.md's sentence widened to a change of the generator.
   - *648*: `Logex.Program.edited_by_hand/1` refuses a key that is no name, a line a key,
     at every check of decision 630.
@@ -26976,7 +26979,7 @@ behaviour. Seven are not built yet, and RV-35 builds them. The maintainer asked 
      nothing more; (b) told that logex converts no `bool`, and the rungs that do the work
      named. As built.
   3. *One edit, and another system's word* (644). A programmer ports `jsr` and is offered
-     `osr`, or `lte` and is offered `ote`; `oet`, two letters swapped, is offered
+     `osr`; `oet`, two letters swapped, is offered
      nothing. (a) As built: the letters alone, a swap two edits; (b) a swap counted as
      one edit, `oet` told `ote`; (c) a word of a list of other systems' mnemonics
      offered nothing. IEC is silent; Logix's editor suggests none.
@@ -26986,7 +26989,9 @@ behaviour. Seven are not built yet, and RV-35 builds them. The maintainer asked 
      both too, the host making a new instance. As built.
   5. *A counter, or a timer's member, the state lacks* (654). A box counter's `ctu n 5`,
      `n` missing from the state, sets `q` at once; a timer held as `%{}` reads a preset
-     of 0. (a) Both refused as a missing timer is; (b) as built: a missing timer alone.
+     of 0 and is done at once; and a plain swap of `var t ctu` to `var t ton`, the
+     counter's map held under `t`, is accepted and the timer done at once. (a) Each
+     refused as a missing timer is; (b) as built: a missing timer alone.
   6. *How `status/1` tells it* (669). (a) A key of `retain`, `unchecked`, true or false;
      (b) a sentence in `warning`, sent to each subscriber of `:retain` too. As built.
   7. *Which stores are told so* (669). A lamp panel's store of version 2. (a) Every store
@@ -26996,6 +27001,13 @@ behaviour. Seven are not built yet, and RV-35 builds them. The maintainer asked 
      no text refused. As built.
   9. *The other conditionals* (655). `||` chooses a value too. (a) Left, as decision 655
      names `with` and `&&` alone; (b) caught with them. A draw may hold either. As built.
+
+  Two defects found by RV-35's review, both on `f305712`, neither fixed here:
+  - A user block given a new array of timers or counters, `var ta ton[2]`, makes
+    `Logex.Edit.accept/3` or `test/2` raise `KeyError` (`lib/logex/edit/plan.ex`, the
+    array's `key_get` and `key_put`).
+  - `lib/logex/refusal.ex`'s cut gives a line of exactly 1,000 bytes a "…" with nothing
+    cut.
 
 ### Milestones 6 to 13 — proposed 2026-10-27
 

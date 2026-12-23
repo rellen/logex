@@ -2859,7 +2859,8 @@ defmodule Logex.InstanceArrayTest do
     # close) each is found in its file's syntax tree, as `clauses_test.exs` finds them, so
     # that an example in a moduledoc, the runner's, which a reading of lines took for code,
     # is none, and a conditional written inline, `if(x, do: 1)`, is one.
-    test "lib/ holds no case, cond, if or unless but the parser's three" do
+    # Decision 655: a `with` and a `&&` are conditionals too, as `clauses_test.exs` has it.
+    test "lib/ holds no conditional but the parser's three `case`s" do
       found =
         for path <- Path.wildcard("lib/**/*.ex"),
             {kind, line} <- conditionals(Code.string_to_quoted!(File.read!(path))),
@@ -2879,16 +2880,28 @@ defmodule Logex.InstanceArrayTest do
         """
         def f(x), do: if(x, do: "case x do")
         def g(x), do: Kernel.unless(x, do: 1)
+        def h(x), do: with({:ok, y} <- x, do: y)
+        def i(x), do: x && 1
+        def j(x), do: Kernel.&&(x, 1)
+        def k(x), do: x || "x && y"
+        def l(x), do: Kernel.SpecialForms.cond(do: (true -> x))
       end
       '''
 
-      assert conditionals(Code.string_to_quoted!(source)) == [{:if, 7}, {:unless, 8}]
+      assert conditionals(Code.string_to_quoted!(source)) == [
+               {:if, 7},
+               {:unless, 8},
+               {:with, 9},
+               {:&&, 10},
+               {:&&, 11},
+               {:cond, 13}
+             ]
     end
   end
 
-  @conditionals [:case, :cond, :if, :unless]
+  @conditionals [:case, :cond, :if, :unless, :with, :&&]
 
-  # Each `case`, `cond`, `if` and `unless` of a syntax tree, written bare or through
+  # Each `case`, `cond`, `if`, `unless`, `with` and `&&` of a syntax tree, written bare or through
   # `Kernel`, with its line, in the order the tree holds them.
   defp conditionals(ast) do
     {_ast, found} = Macro.prewalk(ast, [], &conditional/2)
@@ -2899,8 +2912,8 @@ defmodule Logex.InstanceArrayTest do
        when kind in @conditionals and is_list(args),
        do: {node, [{kind, meta[:line]} | found]}
 
-  defp conditional({{:., _, [{:__aliases__, _, [:Kernel]}, kind]}, meta, _args} = node, found)
-       when kind in @conditionals,
+  defp conditional({{:., _, [{:__aliases__, _, parts}, kind]}, meta, _args} = node, found)
+       when parts in [[:Kernel], [:Kernel, :SpecialForms]] and kind in @conditionals,
        do: {node, [{kind, meta[:line]} | found]}
 
   defp conditional(node, found), do: {node, found}

@@ -427,8 +427,10 @@ defmodule Logex.Declarations do
   def offer(name, names, shown, kind, build), do: {:offer, name, names, {shown, kind}, build}
 
   @doc false
-  # A did-you-mean found already (decision 644), one of the hundred as `offer/5`'s are.
-  def offer_found(suggestion, build), do: {:found, suggestion, build}
+  # As `offer/5`, and `otherwise` gives the suggestion where the search gives none
+  # (decision 644), called only among the hundred.
+  def offer(name, names, shown, kind, otherwise, build),
+    do: {:offer, name, names, {shown, kind, otherwise}, build}
 
   @doc false
   # A message an offer's `build` makes that ends with a list of names, `list` making it and
@@ -444,24 +446,24 @@ defmodule Logex.Declarations do
   end
 
   defp offering(
-         %Diagnostic{message: {:offer, name, names, {shown, kind}, build}} = d,
+         %Diagnostic{message: {:offer, name, names, how, build}} = d,
          {count, listed}
        )
        when count < @offered,
-       do:
-         made(d, build.(suggest(name, candidates(names), shown, kind)), {count + 1, listed}, true)
+       do: made(d, build.(searched(name, candidates(names), how)), {count + 1, listed}, true)
 
   defp offering(%Diagnostic{message: {:offer, _name, _names, _how, build}} = d, state),
     do: made(d, build.(""), state, false)
 
-  defp offering(%Diagnostic{message: {:found, suggestion, build}} = d, {count, listed})
-       when count < @offered,
-       do: made(d, build.(suggestion), {count + 1, listed}, true)
-
-  defp offering(%Diagnostic{message: {:found, _suggestion, build}} = d, state),
-    do: made(d, build.(""), state, false)
-
   defp offering(diagnostic, state), do: {diagnostic, state}
+
+  defp searched(name, names, {shown, kind}), do: suggest(name, names, shown, kind)
+
+  defp searched(name, names, {shown, kind, otherwise}),
+    do: none_found(suggest(name, names, shown, kind), otherwise)
+
+  defp none_found("", otherwise), do: otherwise.()
+  defp none_found(suggestion, _otherwise), do: suggestion
 
   defp candidates(names) when is_function(names, 0), do: names.()
   defp candidates(names), do: names

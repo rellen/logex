@@ -118,7 +118,7 @@ defmodule Logex.ClausesTest do
   # parser's three `case`s alone. The review after Milestone 6 (a7-docs-9) found that
   # `instance_array_test.exs`'s reading of lines took an example in `Logex.Runner`'s
   # moduledoc for the runner's one and could see no inline form.
-  test "lib/ holds no case, cond, if or unless, inline or in a block, but the parser's three" do
+  test "lib/ holds no conditional, inline or in a block, but the parser's three `case`s" do
     found =
       for path <- Path.wildcard(Path.join(@root, "lib/**/*.ex")),
           {_module, %{conditionals: conditionals}} <- modules(path),
