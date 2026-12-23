@@ -90,8 +90,8 @@ own documentation holds:
   diagram from a run, each an SVG under `guides/assets/`. These three and the examples'
   test read a page through `scripts/page.exs`, the one reading of a page's Markdown.
 - `mix run test/fixtures/generate_frontend_golden.exs && git diff test/fixtures/` —
-  regenerate the golden record, only in a commit that changes the language on purpose,
-  and read the diff.
+  regenerate the golden record, only in a commit that changes the language or its
+  generator on purpose, and read the diff.
 - The toolchain is Elixir 1.20.5 on Erlang/OTP 28, pinned in `mix.exs`, `.tool-versions`,
   `shell.nix`, `flake.nix` and CI: `nix develop`, or `asdf install` / `mise install` from
   `.tool-versions`. On anything older `mix` aborts before it runs. **Never relax

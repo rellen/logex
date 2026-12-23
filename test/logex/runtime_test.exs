@@ -491,9 +491,76 @@ defmodule Logex.RuntimeTest do
         assert %Instance{} = Runtime.put_inputs(m, %{s | env: env}, %{})
       end
 
-      for inner <- [Map.delete(ps.env["p"], "n"), Map.delete(ps.env["p"], "t")] do
-        assert %Instance{} = Runtime.put_inputs(p, %{ps | env: %{ps.env | "p" => inner}}, %{})
+      inner = Map.delete(ps.env["p"], "n")
+      assert %Instance{} = Runtime.put_inputs(p, %{ps | env: %{ps.env | "p" => inner}}, %{})
+
+      # Decision 654: a timer the state lacks is the host's mistake, at any depth.
+      raises(
+        "state.env lacks `p.t`: it is a ton, a timer, which a state holds, as " <>
+          "`Logex.Runtime.instance/1` makes it",
+        fn ->
+          inner = Map.delete(ps.env["p"], "t")
+          Runtime.put_inputs(p, %{ps | env: %{ps.env | "p" => inner}}, %{})
+        end
+      )
+    end
+
+    # Decision 654 (RV-35; the maintainer, 2026-11-27): a state that lacks a timer is the
+    # host's mistake, where its preset read as 0 and a `ton` was done at once: a timer of
+    # each kind, and one inside a block's instance the state lacks; a counter is not, and
+    # `restart/3` and `retained/2` take the state.
+    test "a state that lacks a timer is refused, and restart/3 and retained/2 take it" do
+      {:ok, blk} =
+        Logex.compile("function_block blk\nvar_input en bool\nvar t ton\nxic en ton t 5\n",
+          name: "blk"
+        )
+
+      {:ok, p} =
+        Logex.compile(
+          "var_input go bool\nvar a ton\nvar b tof\nvar c tp\nvar d rto\nvar retain e " <>
+            "ton_ltime\nvar n ctu\nvar m blk\nxic go ton a 5\nxic go tof b 5\nxic go tp c 5\n" <>
+            "xic go rto d 5\nxic go ton e 5\nxic go ctu n 5\nxic go cal m go\n",
+          name: "p",
+          types: [blk]
+        )
+
+      state = Runtime.instance(p)
+      lacking = %{state | env: Map.drop(state.env, ["a", "b", "c", "d", "e", "m", "n"])}
+
+      message =
+        Enum.map_join(
+          [
+            {"a", "a ton"},
+            {"b", "a tof"},
+            {"c", "a tp"},
+            {"d", "an rto"},
+            {"e", "a ton_ltime"},
+            {"m.t", "a ton"}
+          ],
+          "\n",
+          fn {path, type} ->
+            "state.env lacks `#{path}`: it is #{type}, a timer, which a state holds, as " <>
+              "`Logex.Runtime.instance/1` makes it"
+          end
+        )
+
+      for call <- [
+            fn -> Runtime.scan(p, lacking) end,
+            fn -> Runtime.put_inputs(p, lacking, %{}) end,
+            fn -> Runtime.call(p, lacking, %{}, %Logex.Scan{now: 0, first: true}) end,
+            fn -> Logex.Edit.accept(p, p, lacking) end
+          ] do
+        raises(message, call)
       end
+
+      counterless = %{state | env: Map.delete(state.env, "n")}
+      assert %Instance{} = Runtime.put_inputs(p, counterless, %{})
+
+      assert %{program: "p"} = Runtime.retained(p, lacking)
+      restarted = Runtime.restart(p, lacking, :warm)
+      assert restarted.env["a"]["pre"] == 5
+      assert restarted.env["m"]["t"]["pre"] == 5
+      assert {%{}, %Instance{}} = Runtime.scan(p, restarted)
     end
 
     # Decision 184: an instance's tag holds a map of its members, a built-in's and a user

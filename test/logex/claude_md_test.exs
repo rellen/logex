@@ -42,6 +42,19 @@ defmodule Logex.ClaudeMdTest do
     assert size < @cap, "CLAUDE.md is #{size} characters, over its cap of #{@cap}"
   end
 
+  # Decision 646: a curated source added to the golden record's generator changes the
+  # record and no language, so CLAUDE.md lets such a commit regenerate it, as
+  # CONTRIBUTING.md does.
+  test "CLAUDE.md lets a change of the golden record's generator regenerate the record" do
+    for {file, words} <- [
+          {"CLAUDE.md", "only in a commit that changes the language or its generator on purpose"},
+          {"CONTRIBUTING.md", "or the golden record's generator, on purpose"}
+        ] do
+      text = String.replace(File.read!(Path.join(@root, file)), ~r/\s+/, " ")
+      assert text =~ words, file
+    end
+  end
+
   test "CLAUDE.md names every file of lib/ and test/" do
     text = File.read!(@claude_md)
 

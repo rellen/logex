@@ -1301,6 +1301,7 @@ defmodule Logex.ApiContractTest do
     :forecast,
     :plain_swap,
     :swap_outside,
+    :swap_lacking,
     :misfit,
     :stale,
     :initial_started,
@@ -1633,7 +1634,25 @@ defmodule Logex.ApiContractTest do
   # is no integer under a bool or a dint, a timer's map under what is now a bool, and since
   # decision 184 an integer under what is now a timer; the rule restated, with no call into
   # Logex.Declarations.
-  defp swap(new, w), do: swapped(Enum.any?(w.s.env, &outside_type?(new.tags, &1)), new, w)
+  # Decision 654: a swap whose program declares a timer the state does not hold, one the
+  # walk's programs add, is refused by the swap's first call, the state kept. The walk then
+  # hands the timer in as a map of no members, which is a timer held, and swaps on.
+  defp swap(new, w), do: held(Enum.filter(new.tags, &lacking?(&1, w.s.env)), new, w)
+
+  defp lacking?({name, %Tag{type: %Logex.FbType{name: "ton"}}}, env),
+    do: not is_map_key(env, name)
+
+  defp lacking?(_no_timer, _env), do: false
+
+  defp held([], new, w),
+    do: swapped(Enum.any?(w.s.env, &outside_type?(new.tags, &1)), new, w)
+
+  defp held(lacked, new, w) do
+    edit_reach(:swap_lacking, true)
+    assert :refused = edit_attempt(fn -> Runtime.scan(new, w.s, 0) end)
+    env = Enum.reduce(lacked, w.s.env, fn {name, _tag}, env -> Map.put(env, name, %{}) end)
+    held([], new, %{w | s: %{w.s | env: env}})
+  end
 
   defp swapped(true, new, w) do
     edit_reach(:swap_outside, true)

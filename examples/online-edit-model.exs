@@ -33,8 +33,18 @@ running =
   |> scan.(motor, %{"start" => 1}, 10, "motor.ld")
   |> scan.(motor, %{"start" => 0}, 10, "motor.ld")
 
-# A plain swap: motor_v2.ld scans the same state, with no edit.
-running
+# A plain swap: motor_v2.ld scans the same state, with no edit. The state has no timer
+# t1, so logex refuses it.
+try do
+  Runtime.scan(v2, running, 10)
+rescue
+  refusal in ArgumentError -> IO.puts("plain swap refused:\n  " <> refusal.message)
+end
+
+# The host can put the timer into the state itself, as instance/1 makes it.
+t1 = Runtime.instance(v2).env["t1"]
+
+%{running | env: Map.put(running.env, "t1", t1)}
 |> scan.(v2, %{}, 10, "plain swap")
 |> scan.(v2, %{}, 2000, "plain swap")
 

@@ -499,7 +499,7 @@ to the next call. logex keeps no state between 2 calls.
 | Field | Value | What logex refuses |
 |---|---|---|
 | `type` | The name of the program | A state of a different program. A `type` that is not a string |
-| `env` | Each tag by its name, with its value. [The values in `env`](#the-values-in-env) gives each kind | A value outside the type of its tag or member. An atom key that logex keeps for itself: `:faults`, `:jump`, `:ran` or `:open`. A state that has no array that the program declares |
+| `env` | Each tag by its name, with its value. [The values in `env`](#the-values-in-env) gives each kind | A value outside the type of its tag or member. An atom key that logex keeps for itself: `:faults`, `:jump`, `:ran` or `:open`. A state that has no array that the program declares. A state that has no [timer](glossary.md#timer) that the program declares, except for `restart/3` and `retained/2` |
 | `now` | The time of the last scan, in ms. It is 0 before the first scan | A value that is not an integer of 0 or more |
 | `first` | `true` before the [first scan](glossary.md#first-scan), and after a restart | A value that is not `true` or `false` |
 | `faults` | Each fault of the last scan, in sequence. `[]` if the scan met none | A value that is not a list of faults |
@@ -523,9 +523,11 @@ These rules apply to the values in `env`:
 - The member `last` of a timer is the time of its last run. It must be an integer that is
   not after the `now` of the state.
 - A tag that is not an array or an instance, and that the state does not hold, reads as 0.
-- A timer or a counter that the state does not hold has each member at 0, its preset
-  too. With a preset of 0, a `ton` whose rung is true sets `dn` in that scan, and a `ctu`
-  sets `q`.
+- logex refuses a state that does not hold a timer that the program declares, at each
+  level. `restart/3` accepts such a state and starts the timer. `retained/2` accepts it
+  too.
+- A counter that the state does not hold has each member at 0, its preset too. With a
+  preset of 0, a `ctu` whose rung is true sets `q` in that scan.
 - 1 message gives each value outside its type, with 1 line for each value.
 
 ### Time
@@ -554,6 +556,8 @@ gives each time.
   `Logex.Configuration.check/1`, the functions that use it, and the [accept](glossary.md#accept) of an online
   edit. Each wrong part gives 1 line of the `ArgumentError`. The line ends with
   `was edited by hand after it compiled`.
+- The same functions refuse a tag table with a key that is no name, such as `:total`, or
+  with a value that is no `%Logex.Tag{}`. Each gives 1 line.
 - No other function checks these parts again. logex does not check the other parts of
   a program.
 - A `%Logex.Configuration{}` is data that a host can build. `Logex.Runtime.start/1`,

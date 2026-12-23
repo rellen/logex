@@ -2591,6 +2591,63 @@ defmodule Logex.QuotedTest do
     end
   end
 
+  describe "a key of the tag table that is no name is refused (decision 648)" do
+    # Decision 648 (RV-35; the maintainer, 2026-11-27): a box counter's host builds its
+    # program in Elixir with `:total` for a key, which `instance/1` took into the env
+    # beside the runtime's own keys. A line a key, at every door of decision 630, whatever
+    # the key holds, and a held body's table too.
+    test "a line a key, by the door a program comes in by, and in a held body" do
+      {:ok, box} =
+        Logex.compile("var_input eye bool\nvar total dint\n\nxic eye add total 1 total\n",
+          name: "box"
+        )
+
+      edited = " is no name: `box` was edited by hand after it compiled"
+      named = %{box.tags["total"] | name: :total}
+
+      tags =
+        box.tags
+        |> Map.put(:total, named)
+        |> Map.put("a b", 5)
+        |> Map.put("1x", named)
+        |> Map.put("eye", :eye)
+
+      lines =
+        "`box`'s tag key :total" <>
+          edited <>
+          "\n`box`'s tag key \"1x\"" <>
+          edited <>
+          "\n`box`'s tag key \"a b\"" <>
+          edited <>
+          "\n`box`'s tag `eye` is no %Logex.Tag{}, got: :eye: `box` was edited by hand " <>
+          "after it compiled"
+
+      bad = %{box | tags: tags}
+      state = Runtime.instance(box)
+
+      for {door, call} <- [
+            {"instance/1", fn -> Runtime.instance(bad) end},
+            {"instance/2", fn -> Runtime.instance(bad, Runtime.retained(box, state)) end},
+            {"Edit.accept/3, the candidate", fn -> Logex.Edit.accept(box, bad, state) end},
+            {"Edit.accept/3, the running", fn -> Logex.Edit.accept(bad, box, state) end}
+          ] do
+        error = assert_raise ArgumentError, call
+        assert {door, error.message} == {door, lines}
+      end
+
+      {:ok, seal} = Logex.compile(@seal, name: "seal")
+      {:ok, m} = Logex.compile(@sealed, name: "m", types: [seal])
+      body = m.blocks["seal"].body
+      body = %{body | tags: Map.put(body.tags, :spare, body.tags["stop"])}
+      held = %{m | blocks: %{"seal" => %{m.blocks["seal"] | body: body}}}
+      error = assert_raise ArgumentError, fn -> Runtime.instance(held) end
+
+      assert error.message ==
+               "`seal`'s body's tag key :spare is no name: `m` was edited by hand after " <>
+                 "it compiled"
+    end
+  end
+
   describe "a hostile value wherever the host contract takes one (RV-32's review, F7)" do
     # A walk over the host contract's arguments and the fields of the structs it checks,
     # each given in turn a long number, a tuple, a list and a struct that hold one, a

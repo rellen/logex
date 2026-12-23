@@ -375,10 +375,25 @@ defmodule Logex.Program do
   # units, which few tags give, as `{:untagged, name, value}`, and given apart, so that the
   # walk that settles the tags finds it and a program of tags alone pays nothing for it.
   defp settled_in(tags, at) do
-    {units, reals, arrays, retained, _at} = Enum.reduce(tags, {[], [], [], [], at}, &settle/2)
-    {untagged, units} = Enum.split_with(units, &match?({:untagged, _name, _value}, &1))
-    {some(units), some(reals), some(arrays), listed(retained), untagged}
+    {units, reals, arrays, retained, _at} = Enum.reduce(tags, {[], [], [], [], at}, &keyed/2)
+    {refused, units} = Enum.split_with(units, &refused?/1)
+    {some(units), some(reals), some(arrays), listed(retained), refused}
   end
+
+  defp refused?({:untagged, _name, _value}), do: true
+  defp refused?({:unnamed, _name}), do: true
+  defp refused?(_unit), do: false
+
+  # Decision 648 (RV-35): a key of a routine's table that is no name, `:total` or `"a b"`,
+  # which `instance/1` would take into the env beside the runtime's own keys, is kept
+  # among the units as a value that is no tag is, whatever it holds.
+  defp keyed({name, _value} = entry, acc),
+    do: named(Logex.Declarations.name?(name), entry, acc)
+
+  defp named(true, entry, acc), do: settle(entry, acc)
+
+  defp named(false, {name, _value}, {units, reals, arrays, kept, blocks}),
+    do: {[{:unnamed, name} | units], reals, arrays, kept, blocks}
 
   defp held_in(blocks), do: {blocks, quiet(blocks)}
 
@@ -636,7 +651,8 @@ defmodule Logex.Program do
   `Date` or a `Time` as a routine's tags, as the program's blocks, or as its units, reals
   or arrays, is a line of its own, where the walk took it for a map and raised; and since
   decision 630 a tag of a routine's table that is no `%Logex.Tag{}` is a line a tag, by
-  name, the rest of that routine unwalked.
+  name, the rest of that routine unwalked; and since decision 648 so is a key of the table
+  that is no name (`Logex.Declarations.name?/1`), `:total` or `"a b"`, a line a key.
   """
   def edited_by_hand(%__MODULE__{name: name, blocks: blocks} = program)
       when (is_map(blocks) and not is_struct(blocks)) or blocks == nil do
@@ -704,17 +720,22 @@ defmodule Logex.Program do
   defp tagged({units, reals, arrays, retained, []}, routine, where, acc, table),
     do: walked(routine, {units, reals, arrays, retained}, where, acc, table)
 
-  defp tagged({_units, _reals, _arrays, _retained, untagged}, _routine, where, acc, _table) do
+  defp tagged({_units, _reals, _arrays, _retained, refused}, _routine, where, acc, _table) do
     {program, _block} = where
     {lines, seen} = acc
+    edited = ": #{named(program)} was edited by hand after it compiled"
 
-    {Enum.reverse(
-       for {:untagged, name, value} <- Enum.sort(untagged) do
-         "#{owner(where)} tag #{Logex.Lexer.quoted_text(name)} is no %Logex.Tag{}, got: " <>
-           "#{Logex.Lexer.inspected(value)}: #{named(program)} was edited by hand after it compiled"
-       end,
-       lines
-     ), seen}
+    keys =
+      for {:unnamed, name} <- Enum.sort(refused),
+          do: "#{owner(where)} tag key #{Logex.Lexer.inspected(name)} is no name" <> edited
+
+    values =
+      for {:untagged, name, value} <- Enum.sort(refused) do
+        "#{owner(where)} tag #{Logex.Lexer.quoted_text(name)} is no %Logex.Tag{}, got: " <>
+          "#{Logex.Lexer.inspected(value)}" <> edited
+      end
+
+    {Enum.reverse(keys ++ values, lines), seen}
   end
 
   defp walked(

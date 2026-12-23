@@ -336,8 +336,9 @@ defmodule Logex.Runtime do
   each array whole, as before.
   Scanning a recompile of
   the same name over a kept instance, a *plain swap*, stays in this contract: the instance
-  keeps its values until `restart/3`, so a tag the recompile adds reads 0, an added timer
-  starting at a `.pre` of 0, a tag whose type it changes keeps its old value, refused at
+  keeps its values until `restart/3`, so a tag the recompile adds reads 0, but an added
+  timer, a state without which is refused since decision 654 wherever it is run or
+  written, `restart/3` the way in, a tag whose type it changes keeps its old value, refused at
   the next call where it is an integer outside its new type (decision 171), or a value
   that is no map under what is now an instance (decision 184), a timer's map
   reaching the outputs and the contacts, and a timer whose `ton` it gives back catches up
@@ -363,7 +364,8 @@ defmodule Logex.Runtime do
   `Date` or a `Time` as its tags, its blocks, its arrays, units or reals, a line each, where
   it raised Protocol.UndefinedError out of `instance/1`; and since decision 630 one whose
   table, or a held body's, holds a tag that is no `%Logex.Tag{}`, a `Date` as `total`'s, a
-  line a tag, where it raised FunctionClauseError. Every other entry point checks
+  line a tag, where it raised FunctionClauseError; and since decision 648 one whose table
+  holds a key that is no name, `:total`, a line a key. Every other entry point checks
   only a program's shape, so a program swapped in by hand after that check is trusted, and
   a scan that
   reaches such a destination raises there. Otherwise a `%Logex.Program{}`,
@@ -745,7 +747,7 @@ defmodule Logex.Runtime do
   @spec retained(Program.t(), Instance.t()) :: lone_image
   def retained(program, state) do
     program!(program)
-    %Instance{env: env} = state!(state, program)
+    %Instance{env: env} = state!(state, program, :restarted)
     Image.of(program, env)
   end
 
@@ -765,7 +767,7 @@ defmodule Logex.Runtime do
   @spec call(Program.t(), Instance.t(), values, Scan.t()) :: {values, Instance.t()}
   def call(program, state, inputs, scan) do
     program!(program)
-    state = state!(state, program)
+    state = state!(state, program, :needed)
     scan = scan!(scan, state)
     state |> merge!(program, inputs) |> run(program, scan)
   end
@@ -777,7 +779,7 @@ defmodule Logex.Runtime do
   @spec put_inputs(Program.t(), Instance.t(), values) :: Instance.t()
   def put_inputs(program, state, inputs) do
     program!(program)
-    state!(state, program) |> merge!(program, inputs)
+    state!(state, program, :needed) |> merge!(program, inputs)
   end
 
   @doc """
@@ -788,12 +790,14 @@ defmodule Logex.Runtime do
   @spec scan(Program.t(), Instance.t(), non_neg_integer) :: {values, Instance.t()}
   def scan(program, state, elapsed_ms \\ 0) do
     program!(program)
-    %Instance{now: now, first: first} = state = state!(state, program)
+    %Instance{now: now, first: first} = state = state!(state, program, :needed)
     call(program, state, %{}, %Scan{now: now + elapsed!(elapsed_ms), first: first})
   end
 
   @doc """
   Starts an instance again: every tag back at its initial value except the `var_input`s,
+  a timer the state lacks started too, which every function that runs or writes a state
+  refuses (decision 654),
   which keep their values, the next scan marked first, no one-shot blocked, and the clock
   kept, since time never goes backwards. A state whose `var_input` does not fit its type is
   refused first, as at every entry point that takes a state (decision 171), so each one
@@ -834,7 +838,7 @@ defmodule Logex.Runtime do
   @spec restart(Program.t(), Instance.t(), mode) :: Instance.t()
   def restart(program, state, mode) do
     program!(program)
-    %Instance{env: env, now: now} = state = state!(state, program)
+    %Instance{env: env, now: now} = state = state!(state, program, :restarted)
     mode!(mode)
 
     %{
@@ -2015,25 +2019,29 @@ defmodule Logex.Runtime do
   defp computable!([]), do: :ok
   defp computable!(lines), do: raise(ArgumentError, Declarations.told(lines))
 
+  # The state a host hands in: its shape, then its values (decision 171). Decision 654
+  # (RV-35): a state that lacks a timer is refused where it is run or written, `:needed`;
+  # `restart/3`, which starts every tag again, and `retained/2`, which only reads, take it,
+  # `:restarted`, provisional (PLAN.md's RV-35).
   # The review after Milestone 6 (a5-data-model-7): a map that names the struct but lacks
   # one of its keys, as `Map.delete/2` makes one, or holds one more, is no state, refused
   # as anything else that is no state is, before any field is read, where until then a
   # field's absence escaped as a KeyError or a FunctionClauseError from inside.
-  defp state!(%Instance{} = state, _program) when not is_whole_instance(state),
+  defp state!(%Instance{} = state, _program, _timers) when not is_whole_instance(state),
     do:
       raise(
         ArgumentError,
         "expected a %Logex.Instance{} from Logex.Runtime.instance/1, got: #{Logex.Lexer.inspected(state)}"
       )
 
-  defp state!(%Instance{type: type}, _program) when not is_binary(type) and type != nil,
+  defp state!(%Instance{type: type}, _program, _timers) when not is_binary(type) and type != nil,
     do:
       raise(
         ArgumentError,
         "state.type must be a program name, got: #{Logex.Lexer.inspected(type)}"
       )
 
-  defp state!(%Instance{env: env}, _program) when not is_map(env) or is_struct(env),
+  defp state!(%Instance{env: env}, _program, _timers) when not is_map(env) or is_struct(env),
     do:
       raise(
         ArgumentError,
@@ -2044,33 +2052,37 @@ defmodule Logex.Runtime do
   # run: a `:jump` skips rungs, a `:faults` entry is a fault no divisor met, and a `:ran`
   # mark keeps a memory blocked. No scan leaves one, so a host's env holding one is a
   # mistake, checked with the env's shape, before the clock and the owner.
-  defp state!(%Instance{env: env}, _program)
+  defp state!(%Instance{env: env}, _program, _timers)
        when is_map_key(env, @faults) or is_map_key(env, @jump) or is_map_key(env, @ran) or
               is_map_key(env, @open),
        do: raise(ArgumentError, own_keys(for key <- @own_keys, is_map_key(env, key), do: key))
 
-  defp state!(%Instance{now: now}, _program) when not is_integer(now) or now < 0,
+  defp state!(%Instance{now: now}, _program, _timers) when not is_integer(now) or now < 0,
     do: raise(ArgumentError, "state.now must be #{ms()}, got: #{Logex.Lexer.inspected(now)}")
 
-  defp state!(%Instance{first: first}, _program) when not is_boolean(first),
+  defp state!(%Instance{first: first}, _program, _timers) when not is_boolean(first),
     do:
       raise(
         ArgumentError,
         "state.first must be true or false, got: #{Logex.Lexer.inspected(first)}"
       )
 
-  defp state!(%Instance{switched: switched}, _program) when not is_boolean(switched),
+  defp state!(%Instance{switched: switched}, _program, _timers) when not is_boolean(switched),
     do:
       raise(
         ArgumentError,
         "state.switched must be true or false, got: #{Logex.Lexer.inspected(switched)}"
       )
 
-  defp state!(%Instance{ons_blocked: blocked, faults: faults} = state, program),
+  defp state!(%Instance{ons_blocked: blocked, faults: faults} = state, program, timers),
     do:
-      values!(owner!(faults!(faults?(faults), blocked!(bits?(blocked), state)), program), program)
+      values!(
+        owner!(faults!(faults?(faults), blocked!(bits?(blocked), state)), program),
+        program,
+        timers
+      )
 
-  defp state!(other, _program),
+  defp state!(other, _program, _timers),
     do:
       raise(
         ArgumentError,
@@ -2140,8 +2152,10 @@ defmodule Logex.Runtime do
   # too, since decision 173 retired M1-4's reading of one for a state handed in; so is
   # an instance's tag that holds no map, 5 or nil (decision 184), and a timer's `last` that
   # is no integer (decision 186), or later than the instance's `now` (decision 188).
-  defp values!(%Instance{env: env, now: now} = state, %Program{tags: tags, blocks: blocks}),
-    do: fitted(misfits(env, tags, {as_map(blocks), now}, [], []), state)
+  defp values!(%Instance{env: env, now: now} = state, %Program{} = program, timers) do
+    %Program{tags: tags, blocks: blocks} = program
+    fitted(misfits(env, tags, {as_map(blocks), now, timers}, [], []), state)
+  end
 
   defp fitted([], state), do: state
   defp fitted(lines, _state), do: raise(ArgumentError, Declarations.told(Enum.sort(lines)))
@@ -2178,7 +2192,23 @@ defmodule Logex.Runtime do
   defp present(:error, {:block, _name} = type, path, blocks, acc),
     do: of_type(type, %{}, path, blocks, acc)
 
+  # Decision 654 (RV-35): a timer the state lacks is refused, where its preset read as 0
+  # and a `ton` was done at once; at any depth, a block's instance the state lacks read
+  # through as above. A counter's is left as it was, provisional (PLAN.md's RV-35).
+  defp present(:error, %FbType{body: nil} = type, path, {_blocks, _now, :needed}, acc),
+    do: lacking(FbType.rules(type), type, path, acc)
+
   defp present(:error, _type, _path, _blocks, acc), do: acc
+
+  defp lacking(%{kind: :timer}, type, path, acc),
+    do: [
+      "state.env lacks #{quoted(pathed(path))}: it is " <>
+        "#{Declarations.instance_of(type)}, a timer, which a state holds, as " <>
+        "`Logex.Runtime.instance/1` makes it"
+      | acc
+    ]
+
+  defp lacking(_counter, _type, _path, acc), do: acc
 
   defp held({:ok, value}, type, path, blocks, acc), do: of_type(type, value, path, blocks, acc)
 
@@ -2222,7 +2252,7 @@ defmodule Logex.Runtime do
   defp of_type(%FbType{body: %Program{tags: tags}}, %{} = map, path, blocks, acc),
     do: misfits(map, tags, blocks, path, acc)
 
-  defp of_type({:block, name}, %{} = map, path, {blocks, _now} = known, acc),
+  defp of_type({:block, name}, %{} = map, path, {blocks, _now, _timers} = known, acc),
     do: held_block(Map.fetch(blocks, name), map, path, known, acc)
 
   # Decision 184: an instance's tag holds a map of its members, so one that holds anything
@@ -2230,17 +2260,17 @@ defmodule Logex.Runtime do
   defp of_type(%FbType{} = type, value, path, _blocks, acc),
     do: [outside_instance(type, value, path) | acc]
 
-  defp of_type({:block, name}, value, path, {blocks, _now}, acc),
+  defp of_type({:block, name}, value, path, {blocks, _now, _timers}, acc),
     do: not_a_map(Map.fetch(blocks, name), value, path, acc)
 
   # Decision 186: a built-in timer's `last`, a time on the scan's clock, unbounded below, is
   # an integer, as every other member's value is; and since decision 188 none later than
   # the instance's `now`, a time the timer cannot have run at yet.
-  defp of_type(:clock, value, _path, {_blocks, now}, acc)
+  defp of_type(:clock, value, _path, {_blocks, now, _timers}, acc)
        when is_integer(value) and value <= now,
        do: acc
 
-  defp of_type(:clock, value, path, {_blocks, now}, acc) when is_integer(value),
+  defp of_type(:clock, value, path, {_blocks, now, _timers}, acc) when is_integer(value),
     do: [described(Declarations.a_type(:clock), later(value, now), path) | acc]
 
   defp of_type(:clock, value, path, _blocks, acc),

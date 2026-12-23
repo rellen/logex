@@ -144,6 +144,22 @@ API".
   line that names no scheme, or one this logex does not read, is provisional (`PLAN.md`'s
   RV-34, questions 38 and 39).
 
+- **A state that lacks a timer is refused** (decision 654), by `call/4`, `put_inputs/3`,
+  `scan/2` and `scan/3` and `Logex.Edit`'s steps, an `ArgumentError` a timer: ``state.env
+  lacks `t`: it is a ton, a timer, which a state holds, as `Logex.Runtime.instance/1`
+  makes it``, at any depth, a timer in a block's instance the state lacks among them, where
+  its preset read as 0 and a conveyor's `ton t 5000` was done at once. A host meets it
+  with a state it built or cut itself, or with a plain swap of a program that adds a
+  timer. Write instead: the state `instance/1` or a scan gave, or `restart/3`, which takes
+  such a state and starts the timer, or a `Logex.Edit`, which does so by rule. That
+  `restart/3` and `retained/2` take it, and that a counter a state lacks is left, are
+  provisional (`PLAN.md`'s RV-35, questions 4 and 5).
+- **A program built by hand with a key of its tag table that is no name is refused**
+  (decision 648), a line a key, ``"`box`'s tag key :total is no name: `box` was edited by
+  hand after it compiled"``, at every check of decision 630 below, where `:total` was
+  taken into the env. A name is a letter or `_`, then letters, digits or `_`. Look for: a
+  host that puts its own keys into `program.tags`.
+
 ### The language
 
 - **A write beside a coil is warned as a second coil is** (decisions 626, 645 and 673),

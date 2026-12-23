@@ -795,9 +795,10 @@ defmodule Logex.EndToEndTest do
       assert %{"pre" => 3000, "acc" => 0} = restarted.env["t1"]
     end
 
-    test "a timer a recompile of the same name adds is missing from a kept instance, so it " <>
-           "starts at .pre 0 until a restart" do
-      # As any tag a recompile adds reads 0, not its initial value, until a restart.
+    # Decision 654: until it, the added timer read a preset of 0 and was done on its
+    # first scan.
+    test "a timer a recompile of the same name adds is missing from a kept instance, so a " <>
+           "scan is refused until a restart" do
       {:ok, v1} =
         Logex.compile("var_input go bool\nvar_output done bool\nxic go ote done", name: "m")
 
@@ -810,11 +811,15 @@ defmodule Logex.EndToEndTest do
 
       state = Logex.Runtime.put_inputs(v1, Logex.Runtime.instance(v1), %{"go" => 1})
       {_, state} = Logex.Runtime.scan(v1, state)
-      {%{"done" => 1}, state} = Logex.Runtime.scan(v2, state, 10)
-      assert %{"pre" => 0, "acc" => 0, "dn" => 1} = state.env["t2"]
+
+      assert_raise ArgumentError,
+                   "state.env lacks `t2`: it is a ton, a timer, which a state holds, as " <>
+                     "`Logex.Runtime.instance/1` makes it",
+                   fn -> Logex.Runtime.scan(v2, state, 10) end
 
       restarted = Logex.Runtime.restart(v2, state, :cold)
       assert %{"pre" => 5000, "acc" => 0, "dn" => 0} = restarted.env["t2"]
+      assert {%{"done" => 0}, _} = Logex.Runtime.scan(v2, restarted, 10)
     end
 
     test "a restart under a recompile of the same name keeps a var_input whose value fits " <>
@@ -1440,14 +1445,24 @@ defmodule Logex.EndToEndTest do
     end
 
     # What the edit is for (§4.9, "What it fixes"): the same candidate swapped in with no
-    # edit, a plain swap, pulses its new one-shot, keeps t1 at the old preset and done, and
-    # starts t2 at a preset of 0, done on its first scan.
+    # edit, a plain swap, is refused for the timer it adds (decision 654), which read a
+    # preset of 0 before; and with that timer handed in as `instance/1` makes it, it
+    # pulses its new one-shot and keeps t1 at the old preset and done.
     test "without an edit, a plain swap of the same candidate pulses and keeps t1's old preset" do
       state = running_with_t1_done(motor(@motor))
-      {[outputs], state} = driven(motor(@candidate), state, [{10, %{}}])
+      candidate = motor(@candidate)
+
+      assert_raise ArgumentError,
+                   "state.env lacks `t2`: it is a ton, a timer, which a state holds, as " <>
+                     "`Logex.Runtime.instance/1` makes it",
+                   fn -> driven(candidate, state, [{10, %{}}]) end
+
+      t2 = Logex.Runtime.instance(candidate).env["t2"]
+      state = %{state | env: Map.put(state.env, "t2", t2)}
+      {[outputs], state} = driven(candidate, state, [{10, %{}}])
       assert outputs == %{"motor" => 1, "speed_sp" => 900}
       assert %{"pre" => 5000, "dn" => 1} = state.env["t1"]
-      assert %{"pre" => 0, "acc" => 0, "dn" => 1} = state.env["t2"]
+      assert %{"pre" => 2000, "dn" => 0} = state.env["t2"]
     end
 
     test "a type change is refused at accept" do

@@ -1575,12 +1575,30 @@ defmodule Logex.RetainTest do
         assert lacked(expect, warm.env, Runtime.instance(v2).env), inspect(swap)
         taken_on!(v2, warm)
 
-        # Swapped in and scanned with `go` false first, so that no `cal` runs the new body
-        # and no rung writes what the state lacks: as the review's repro had it.
-        warm = Runtime.restart(v2, scans(v2, state, [%{"go" => 0}]), :warm)
-        taken_on!(v2, warm)
+        scanned_first(expect, v2, state)
       end
     end
+
+    # Swapped in and scanned with `go` false first, so that no `cal` runs the new body and
+    # no rung writes what the state lacks, as the review's repro had it; since decision
+    # 654 a scan of a state that lacks a timer is refused, and the warm restart above is
+    # the way in.
+    defp scanned_first(%{} = _no_timer, v2, state),
+      do: taken_on!(v2, Runtime.restart(v2, scans(v2, state, [%{"go" => 0}]), :warm))
+
+    defp scanned_first(expect, v2, state) do
+      message =
+        Enum.map_join(timers_lacked(expect), "\n", fn path ->
+          "state.env lacks `#{path}`: it is a ton, a timer, which a state holds, as " <>
+            "`Logex.Runtime.instance/1` makes it"
+        end)
+
+      assert_raise ArgumentError, message, fn -> scans(v2, state, [%{"go" => 0}]) end
+    end
+
+    defp timers_lacked(:timer), do: ["t"]
+    defp timers_lacked(:member), do: ["b.t"]
+    defp timers_lacked(:members), do: ["gs[0].t", "gs[1].t"]
 
     # Nothing after the warm restart refuses the state: a cold restart, inputs, scans and
     # the image.

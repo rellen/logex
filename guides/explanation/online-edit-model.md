@@ -90,13 +90,13 @@ steps for a full [plant](../reference/glossary.md#plant):
 ## A change of program with no edit
 
 A host can also scan a new program of the same name over the old state, with no edit.
-This is a plain swap. logex does not refuse a plain swap. A plain swap changes no value in
-the state, and the host gets no report:
+This is a plain swap. A plain swap changes no value in the state, and the host gets no
+report:
 
 - A tag that the new program adds reads 0, not its initial value.
-- A [timer](../reference/glossary.md#timer) that the new program adds has a
-  [preset](../reference/glossary.md#preset) of 0. It keeps that preset until a restart,
-  or until the test of a later online edit.
+- If the new program adds a [timer](../reference/glossary.md#timer), logex refuses the
+  state: a scan raises `ArgumentError`. `restart/3` accepts the state and starts the
+  timer.
 - A timer that the new program runs again, after a program that did not run it, adds all
   the time that it missed.
 
@@ -172,8 +172,18 @@ running =
   |> scan.(motor, %{"start" => 1}, 10, "motor.ld")
   |> scan.(motor, %{"start" => 0}, 10, "motor.ld")
 
-# A plain swap: motor_v2.ld scans the same state, with no edit.
-running
+# A plain swap: motor_v2.ld scans the same state, with no edit. The state has no timer
+# t1, so logex refuses it.
+try do
+  Runtime.scan(v2, running, 10)
+rescue
+  refusal in ArgumentError -> IO.puts("plain swap refused:\n  " <> refusal.message)
+end
+
+# The host can put the timer into the state itself, as instance/1 makes it.
+t1 = Runtime.instance(v2).env["t1"]
+
+%{running | env: Map.put(running.env, "t1", t1)}
 |> scan.(v2, %{}, 10, "plain swap")
 |> scan.(v2, %{}, 2000, "plain swap")
 
@@ -204,7 +214,9 @@ $ mix run online-edit-model.exs
                t motor at_speed started
 motor.ld      10     1        -       -
 motor.ld      20     1        -       -
-plain swap    30     1        1       1
+plain swap refused:
+  state.env lacks `t1`: it is a ton, a timer, which a state holds, as `Logex.Runtime.instance/1` makes it
+plain swap    30     1        0       1
 plain swap  2030     1        1       0
 online edit   30     1        0       0
 online edit 2030     1        1       0
@@ -221,9 +233,9 @@ the report of the test:
   10 ms. The [storage bit](../reference/glossary.md#storage-bit) `s1` reads 0 and `motor`
   is 1, thus the [one-shot](../reference/glossary.md#one-shot) finds an edge that did not
   occur. The test blocks `s1`, and `started` stays 0.
-- **The timer.** After the plain swap, `at_speed` is 1 in the first scan, because `t1`
-  has a preset of 0. The test starts `t1` with the preset 2000. `at_speed` comes on
-  after 2000 ms.
+- **The timer.** logex refuses the plain swap, because the state has no `t1`. The script
+  then puts `t1` into the state, with the preset 2000. The test starts `t1` itself, with
+  no work of the host. In each run, `at_speed` comes on after 2000 ms.
 - **The lamp.** `motor_v2.ld` does not write `run_lamp`. Only the edit tells the host,
   with the entry `held run_lamp=1`. The host then keeps the lamp at its last value, 1.
 
