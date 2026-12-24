@@ -52,9 +52,13 @@ box = fn ->
   Manual.advance(clock, 500)
 end
 
+# A killed runner's device holds the panel until it ends too.
 crash = fn runner ->
+  {:links, links} = Process.info(runner, :links)
+  devices = Enum.map(links -- [self()], &Process.monitor/1)
   Process.exit(runner, :kill)
   receive do: ({:EXIT, ^runner, :killed} -> :ok)
+  Enum.each(devices, fn ref -> receive do: ({:DOWN, ^ref, _, _, _} -> :ok) end)
 end
 
 {:ok, runner} = Runner.start_link(opts)

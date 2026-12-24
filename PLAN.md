@@ -27048,7 +27048,9 @@ order, and RV-35's questions 1 to 9 below, decisions 686 to 694 in this order; R
 - *688*: a word of three letters with no other suggestion is offered the mnemonic with
   two neighbouring letters swapped: 34 words gain one and none changes, checked over all
   18,252 names of two and three letters against `f388777`. A longer word is the search's,
-  unchanged, which offers every swap of a longer mnemonic but a conversion's.
+  unchanged, which offers every swap of a longer mnemonic but a conversion's. `out` is
+  the one exception, told `ote` (decision 695, the maintainer's answer after RV-36's
+  review).
 - *690*: a timer or a counter the state lacks, or a map that lacks a member, is refused
   where a missing timer was; `restart/3` starts a new one and `retained/2` leaves it out.
   Tests of M1-6, which took a partial timer map, and of decision 26, which reached a kept

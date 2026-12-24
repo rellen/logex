@@ -648,7 +648,8 @@ defmodule Logex.Retain do
       rows: Map.new(schemes(), &{word(&1), &1}),
       writer: written(),
       plain: List.keyfind(schemes(), @unschemed, 0),
-      values: Enum.drop(body, 2)
+      values: Enum.drop(body, 2),
+      sums: nil
     }
 
     values = acc.values
@@ -1254,7 +1255,7 @@ defmodule Logex.Retain do
        do: sealed_entered(digested(:erlang.map_get(word, rows), digest), at, acc)
 
   defp line(["digest", word, digest], at, %{sealed: true, rows: rows} = acc),
-    do: sealed_entered(mistyped(any_case(word, digest, rows), digest, acc), at, acc)
+    do: sealed_judged(mistyped(any_case(word, digest, rows), digest, acc), at)
 
   defp line(["digest" | _words], {text, n}, %{sealed: true, writer: writer} = acc),
     do: unread_digest(acc, n, no_line(text, "digest", :schemed), writer, :unread)
@@ -1673,18 +1674,28 @@ defmodule Logex.Retain do
   # swapped, the second a scheme's, `digest <digest> md5`, or its digest the value lines'
   # by a scheme logex reads, `digest mb5 <digest>`. Any other is a scheme logex does not
   # read, as before.
-  defp mistyped({:unknown, _word} = unknown, digest, %{rows: rows, values: values}),
-    do: own_swapped(swapped(unknown, digest, rows), digest, rows, values)
+  defp mistyped({:unknown, _word} = unknown, digest, %{rows: rows} = acc),
+    do: own_swapped(swapped(unknown, digest, rows), digest, acc)
 
-  defp mistyped(read, _digest, _acc), do: read
+  defp mistyped(read, _digest, acc), do: {read, acc}
 
-  defp own_swapped({:swapped, row, _digest}, _given, _rows, _values), do: {:typo, row}
+  defp own_swapped({:swapped, row, _digest}, _given, acc), do: {{:typo, row}, acc}
+  defp own_swapped(unknown, digest, acc), do: own(summed(acc), digest, unknown)
 
-  defp own_swapped(unknown, digest, rows, values),
-    do: own(Enum.find(Map.values(rows), &(lines_digest(&1, values) == digest)), unknown)
+  # The value lines' digest by each scheme, made once a read, at the first line that asks:
+  # made at each, a store of many `digest` lines cost by the square of its size.
+  defp summed(%{sums: nil, rows: rows, values: values} = acc),
+    do: %{acc | sums: Map.new(Map.values(rows), &{lines_digest(&1, values), &1})}
 
-  defp own(nil, unknown), do: unknown
-  defp own(row, _unknown), do: {:typo, row}
+  defp summed(acc), do: acc
+
+  defp own(%{sums: sums} = acc, digest, unknown),
+    do: own_row(Map.fetch(sums, digest), unknown, acc)
+
+  defp own_row({:ok, row}, _unknown, acc), do: {{:typo, row}, acc}
+  defp own_row(:error, unknown, acc), do: {unknown, acc}
+
+  defp sealed_judged({read, acc}, at), do: sealed_entered(read, at, acc)
 
   # Decision 684 (RV-36): the two words of a digest written the wrong way round, the second
   # a scheme this logex reads: `{:swapped, row, digest}`, the digest the first word. A

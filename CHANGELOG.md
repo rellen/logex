@@ -30,7 +30,7 @@ Under it, what a host who upgrades must know first, each item naming its decisio
 
 ## Unreleased
 
-Decisions: 1–694.
+Decisions: 1–695.
 
 The first release, carrying every decision §7 records, taken from 2026-09-28 to 2026-11-15
 (waiting under decision 541, no release planned: its number, and whether its tag is
@@ -253,9 +253,9 @@ API".
   `int_to_dint`? The conversions from `int` are ...``, where it was told the list alone, a
   conversion between two types logex lacks, `int_to_bool`, told the list as before; and
   ``unknown instruction `oet` — did you mean `ote`?``, where it was offered nothing, every
-  suggestion given before standing. Look for: a test or a tool that reads these messages
-  whole.
-  Look for: a test or a tool that reads these messages whole.
+  suggestion given before standing. `out`, the coil of other vendors' ladder, is told
+  `ote` and not the unlatch `otu` (decision 695). Look for: a test or a tool that reads
+  these messages whole.
 
 ### The host's API
 

@@ -3068,7 +3068,8 @@ defmodule Logex.Compiler do
   # stands; a longer word is the search's alone, which a swap moves little. That the swap
   # is of neighbours, comes after a letter's edit and is of three letters only is
   # provisional (PLAN.md's RV-36, question 3). Another system's word is offered as any
-  # other.
+  # other, but `out`, the energize coil in other vendors' ladder, which the swap would
+  # tell `otu`, the unlatch: it is told `ote` (decision 695).
   defp nearest_word(word, lowered),
     do:
       Declarations.offer(
@@ -3079,6 +3080,8 @@ defmodule Logex.Compiler do
         fn -> edited(one_edit(String.to_charlist(lowered))) end,
         &("unknown instruction `#{word}`" <> &1)
       )
+
+  defp one_edit(~c"out"), do: "ote"
 
   defp one_edit([_, _, _] = typed),
     do:

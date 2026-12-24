@@ -1773,6 +1773,10 @@ defmodule Logex.ValidationTest do
       offered.("ixc", "xic")
       offered.("TNO", "ton")
       offered.("jpm", "jmp")
+      # Decision 695: `out`, other vendors' energize coil, is told `ote` and not `otu`,
+      # the unlatch, which its swap gives.
+      offered.("out", "ote")
+      offered.("OUT", "ote")
       # The first and the last swapped are no neighbours.
       assert told(head <> "xic a dda x") == ["line 3: unknown instruction `dda`"]
       # Two letters of a two-letter word are not looked for.

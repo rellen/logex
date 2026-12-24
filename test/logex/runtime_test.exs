@@ -838,6 +838,18 @@ defmodule Logex.RuntimeTest do
                  %Scan{now: 50, first: true}
                )
 
+      # A member of a type edited by hand whose name is no text is quoted as a value is.
+      hostile = %Logex.FbType.Member{name: {1, 2}, type: :bool, role: :output}
+
+      edited =
+        update_in(m.tags["t1"].type.members, fn members -> members ++ [hostile] end)
+
+      raises(
+        "state.env holds `t1` without {1, 2}: it is an rto, a timer, whose every member a " <>
+          "state holds, as `Logex.Runtime.instance/1` makes it",
+        fn -> Runtime.put_inputs(edited, s, %{}) end
+      )
+
       # One the timer's map leaves out is a member it lacks, refused (decision 690).
       raises(
         "state.env holds `t1` without `last`: it is an rto, a timer, whose every member a " <>

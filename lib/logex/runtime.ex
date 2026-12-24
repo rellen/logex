@@ -2327,7 +2327,7 @@ defmodule Logex.Runtime do
   defp short(%{kind: kind}, type, {path, lacked}, acc),
     do: [
       "state.env holds #{quoted(pathed(path))} without " <>
-        "#{and_list(Enum.map(lacked, &"`#{&1}`"))}: it is #{built_in(type, kind)}, whose " <>
+        "#{and_list(Enum.map(lacked, &Logex.Lexer.quoted_text/1))}: it is #{built_in(type, kind)}, whose " <>
         "every member a state holds, as `Logex.Runtime.instance/1` makes it"
       | acc
     ]
@@ -5213,7 +5213,7 @@ defmodule Logex.Runtime do
 
   # The map a body runs over: its instance's members. One a hand-built env left holding a
   # record of the runtime's own, which no member can be, has it dropped, so the body runs
-  # as its text says, as a counter's map is read with a member it leaves out, every member
+  # as its text says, every member
   # it holds inside its type (decisions 171 and 173), and a block's instance is a value
   # (M3-5's review).
   defp members_of(instance), do: Map.drop(as_map(instance), @own_keys)

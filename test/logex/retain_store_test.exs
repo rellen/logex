@@ -1534,6 +1534,31 @@ defmodule Logex.RetainStoreTest do
           "the digest not mended, so the store is not read; to keep the edit write `digest " <>
           "md5 #{digest}` in its place, and to start anyway: " <> @way_out
 
+    # Decision 684 (RV-36): the value lines are digested once a read, not once for each
+    # `digest` line whose scheme's word logex does not read.
+    test "a store of many unknown digest lines costs in step with its size" do
+      cost = fn n ->
+        globals = for i <- 1..n, do: "global g#{i} dint 1\n"
+        digests = for i <- 1..n, do: "digest sha#{i} #{String.duplicate("0", 32)}\n"
+
+        text =
+          IO.iodata_to_binary([
+            "logex retain 4\nconfiguration plant 2026-10-30T14:00:00Z\n",
+            globals,
+            digests,
+            "end #{2 * n + 2} lines\n"
+          ])
+
+        {:reductions, before} = Process.info(self(), :reductions)
+        refused(fn -> Retain.decoded!(text, {"s", "plant"}) end)
+        {:reductions, now} = Process.info(self(), :reductions)
+        now - before
+      end
+
+      small = cost.(500)
+      assert cost.(2_000) < 8 * small
+    end
+
     test "the store a runner writes holds the digest of its value lines, and reads back" do
       text = written_store()
       lines = sealed_lines(text)

@@ -17724,6 +17724,14 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      `with` and `&&` alone. Not taken: caught with them. Its mark made the number with
      this record.
 
+695. **What `out` is told (RV-36),** decision 688's swap: `xic start out motor`, where
+     `OUT` is the energize coil of other vendors' ladder and two swapped letters make it
+     `otu`, the unlatch coil.
+
+     **Taken: told `ote`** (the maintainer, 2026-12-24), in any case, so that a user who
+     follows the hint drives the motor and does not turn it off. Not taken: told
+     nothing; told `otu`, the swap rule with no exception.
+
 ---
 
 ## 8. Sources, and what is unverified
