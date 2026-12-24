@@ -2,7 +2,8 @@ defmodule Logex.Runner.Files do
   @moduledoc false
 
   # Decision 515 (d), RV-25: the store's and the forces file's paths as a start takes them.
-  # Internal: `Logex.Runner.Options` calls it in the caller.
+  # Internal: `Logex.Runner.Options` calls it in the caller, `Logex.Runner.Start` and
+  # `Logex.Runner.Forces` in the runner too.
   # Each path is expanded once, its links looked at, two files of one runner kept apart,
   # and a file another runner of this VM holds refused (`Logex.Runner.Paths` holds the
   # table), each file call within the write limit.

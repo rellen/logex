@@ -109,8 +109,8 @@ no source reached the message containing "a declaration takes `retain` or `non_r
 
 Each condition of a restated rule has an atom of the reach for the case that it decides.
 Each walk draws enough cases that its rarest atom occurs 15 times or more in a run. The
-3 families of the compile, runtime and resource walks are `{n, 77, 7}`, `{n, 1, 1}` and
-`{7, n, 2026}`.
+3 families of the compile, runtime, resource, pulse coil and jump walks are `{n, 77, 7}`,
+`{n, 1, 1}` and `{7, n, 2026}`.
 [How to change it](#how-to-change-it) gives the steps to size a walk.
 
 | Walk | Draws in a run |
