@@ -2892,6 +2892,222 @@ defmodule Logex.EditTest do
   # F16: accept builds its plans once, linear in the two programs, and a switch and a prune
   # are linear too. Counted in reductions rather than time, as logex_test.exs counts a
   # compile, and the least of three counts.
+  # An array of instances a block declares is state inside each instance of the block, so a
+  # version that adds one, or a state a restart dropped it from, meets the array tag's
+  # rules: it starts whole. Until this was fixed a switch raised a KeyError.
+  describe "an array of instances inside a user block, added or missing (decision 154)" do
+    # A lane run under each chain of instances: the path of the one run, every lane its
+    # program holds, and the program's declaration and `cal`.
+    @lane_chains [
+      {["s1"], ["s1"], "var s1 lane\n", "cal s1 go\n"},
+      {["gs[1]"], ["gs[0]", "gs[1]"], "var gs lane[2]\n", "cal gs[1] go\n"},
+      {["o", "gs[1]"], ["o.gs[0]", "o.gs[1]"], "var o bay\n", "cal o go\n"},
+      {["hs[1]", "gs[1]"], ["hs[0].gs[0]", "hs[0].gs[1]", "hs[1].gs[0]", "hs[1].gs[1]"],
+       "var hs bay[2]\n", "cal hs[1] go\n"}
+    ]
+
+    @arrays "var ta ton[2]\nvar ca ctu[2]\nvar ra rto[2,2]\nvar ws pair[2]\n" <>
+              "xic go ton ta[0] 100\nxic go ton ta[1] 200\nxic go ctu ca[1] 3\n" <>
+              "xic go rto ra[1,0] 100\nxic go cal ws[1] go\n"
+
+    defp fb!(name, body, types) do
+      {:ok, type} =
+        Logex.compile("function_block #{name}\nvar_input go bool\n" <> body,
+          name: name,
+          types: types
+        )
+
+      type
+    end
+
+    # `pair` holds a block instance of its own, so that one started inside an array finds
+    # its type in the program's one table.
+    defp lane_program({_path, _lanes, declared, called}, body) do
+      one = fb!("one", "var t ton\nxic go ton t 50\n", [])
+      pair = fb!("pair", "var u one\ncal u go\n", [one])
+      lane = fb!("lane", "var x bool\n" <> body <> "xic go ote x\n", [pair])
+      bay = fb!("bay", "var gs lane[2]\ncal gs[1] go\n", [lane])
+
+      {:ok, program} =
+        Logex.compile("var_input go bool\n" <> declared <> called,
+          name: "m",
+          types: [lane, bay]
+        )
+
+      program
+    end
+
+    defp held_at(value, []), do: value
+
+    defp held_at(env, [key | rest]),
+      do: held_at(element(Regex.run(~r/^(\w+)\[(\d)\]$/, key), env, key), rest)
+
+    defp element(nil, env, key), do: env[key]
+    defp element([_, array, i], env, _key), do: elem(env[array], String.to_integer(i))
+
+    # The four arrays as a report gives a host an added one, new.
+    defp new_arrays do
+      ton = %{"acc" => 0, "dn" => 0, "en" => 0, "last" => 0, "pre" => 0, "tt" => 0}
+      ctu = %{"cu" => 0, "cv" => 0, "ov" => 0, "pv" => 0, "q" => 0, "r" => 0}
+      rto = Map.put(ton, "r", 0)
+      pair = %{"go" => 0, "u" => %{"go" => 0, "t" => %{ton | "pre" => 50}}}
+
+      %{
+        "ca" => [ctu, %{ctu | "pv" => 3}],
+        "ra" => [[rto, rto], [%{rto | "pre" => 100}, rto]],
+        "ta" => [%{ton | "pre" => 100}, %{ton | "pre" => 200}],
+        "ws" => [pair, pair]
+      }
+    end
+
+    # The report's entries for the arrays of every lane of a chain.
+    defp added_arrays(lanes),
+      do:
+        Enum.sort(
+          for lane <- lanes, {name, list} <- new_arrays(), do: {:added, lane <> "." <> name, list}
+        )
+
+    defp array_paths(lanes),
+      do: for(lane <- lanes, name <- ["ca", "ra", "ta", "ws"], do: lane <> "." <> name)
+
+    test "starts whole at each depth, reported once by its path, and runs" do
+      for {path, lanes, _, _} = chain <- @lane_chains do
+        v1 = lane_program(chain, "")
+        v2 = lane_program(chain, @arrays)
+        dotted = Enum.join(path, ".")
+        {_, state} = run(v1, [{0, %{"go" => 1}}, {10, %{}}])
+        assert {:ok, edit, forecast} = Edit.accept(v1, v2, state)
+        {edit, state, report} = Edit.test(edit, state)
+        assert report == forecast
+
+        added = added_arrays(lanes)
+        assert Enum.filter(report, &match?({:added, _, _}, &1)) == added
+
+        # Only the counter's edge memory is blocked beside them.
+        assert report -- added == [{:ons_blocked, dotted <> ".ca[1].cu", 0}]
+
+        lane = held_at(state.env, path)
+        new = held_at(Runtime.instance(v2).env, path)
+        assert Map.take(lane, Map.keys(new_arrays())) == Map.take(new, Map.keys(new_arrays()))
+
+        # The candidate runs them, and an untest and a test again start none afresh.
+        {_, state} = drive(v2, state, [{10, %{}}, {100, %{}}])
+        assert elem(held_at(state.env, path)["ta"], 0)["dn"] == 1
+        timed = held_at(state.env, path)
+        {edit, state, back} = Edit.untest(edit, state)
+        {_, state} = drive(v1, state, [{10, %{}}])
+        {edit, state, again} = Edit.test(edit, state)
+        refute Enum.any?(back ++ again, &match?({:added, _, _}, &1))
+
+        assert elem(held_at(state.env, path)["ws"], 1)["u"]["t"]["acc"] ==
+                 elem(timed["ws"], 1)["u"]["t"]["acc"]
+
+        assert elem(held_at(state.env, path)["ta"], 0)["acc"] == 100
+
+        {^v2, kept, []} = Edit.assemble(edit, state)
+        {_, _} = drive(v2, kept, [{10, %{}}])
+
+        {edit, state, _} = Edit.untest(edit, state)
+        {^v1, pruned, report} = Edit.cancel(edit, state)
+
+        assert Enum.map(report, &elem(&1, 1)) == array_paths(lanes)
+
+        assert held_at(pruned.env, path) == %{"go" => 1, "x" => 1}
+        {_, _} = drive(v1, pruned, [{10, %{}}])
+      end
+    end
+
+    test "one the state holds keeps its elements, each moved by its own rules" do
+      chain = hd(@lane_chains)
+      v1 = lane_program(chain, @arrays)
+      v2 = lane_program(chain, String.replace(@arrays, "ta[1] 200", "ta[1] 300"))
+      {_, state} = run(v1, [{0, %{"go" => 1}}, {60, %{}}])
+      {:ok, edit, _} = Edit.accept(v1, v2, state)
+      {_edit, after_, report} = Edit.test(edit, state)
+      assert report == [{:preset, "s1.ta[1]", {200, 300}}]
+      assert elem(after_.env["s1"]["ta"], 0) == elem(state.env["s1"]["ta"], 0)
+    end
+
+    test "one a restart dropped starts again when an untest gives it back" do
+      for {path, lanes, _, _} = chain <- @lane_chains do
+        v1 = lane_program(chain, @arrays)
+        v2 = lane_program(chain, "")
+        {_, state} = run(v1, [{0, %{"go" => 1}}, {60, %{}}])
+        {edit, state, _} = Edit.test(accept!(v1, v2, state), state)
+        state = Runtime.restart(v2, state, :cold)
+        refute Map.has_key?(held_at(state.env, path), "ta")
+        {edit, state, report} = Edit.untest(edit, state)
+
+        assert Enum.filter(report, &match?({:added, _, _}, &1)) == added_arrays(lanes)
+
+        {_, state} = drive(v1, state, [{10, %{"go" => 1}}])
+        {_edit, _state, _} = Edit.test(edit, state)
+      end
+    end
+
+    # A state a plain swap handed on holds what the program swapped out left under the
+    # name: another kind of value, or an array of the same shape, timed.
+    test "at the first test it starts over what a plain swap left under its name" do
+      chain = hd(@lane_chains)
+      v1 = lane_program(chain, "")
+      v2 = lane_program(chain, @arrays)
+
+      for body <- ["var ta int\nmove 5 ta\n", "var ta int[1]\nmove 5 ta[0]\n", @arrays] do
+        v0 = lane_program(chain, body)
+        {_, left} = run(v0, [{0, %{"go" => 1}}, {60, %{}}])
+        {_, state} = drive(v1, left, [{10, %{}}])
+        assert state.env["s1"]["ta"] == left.env["s1"]["ta"]
+        {:ok, edit, _} = Edit.accept(v1, v2, state)
+        {_edit, state, report} = Edit.test(edit, state)
+
+        assert [{:added, "s1.ta", new_arrays()["ta"]}] ==
+                 Enum.filter(report, &String.starts_with?(elem(&1, 1), "s1.ta"))
+
+        assert state.env["s1"]["ta"] == Runtime.instance(v2).env["s1"]["ta"]
+      end
+    end
+
+    # Decision 53's reason, as an instance's type: a plan holds an array's element type with
+    # no table of its own, so an edit copied flat grows with the program, not with the
+    # program's table once for each array planned.
+    test "an edit holds no copy of the program's block types for an array it plans" do
+      size = fn n ->
+        leaf = fb!("leaf", "var t ton\nxic go ton t 50\n", [])
+
+        types =
+          for i <- 1..n, do: fb!("b#{i}", "var xs leaf[2]\ncal xs[0] go\n", [leaf])
+
+        source =
+          "var_input go bool\n" <>
+            Enum.map_join(1..n, &"var p#{&1} b#{&1}\n") <>
+            Enum.map_join(1..n, &"cal p#{&1} go\n")
+
+        {:ok, program} = Logex.compile(source, name: "m", types: types)
+        {:ok, edit, _} = Edit.accept(program, program, Runtime.instance(program))
+        :erts_debug.flat_size(edit)
+      end
+
+      ratio = size.(32) / size.(8)
+      assert ratio < 6, "4x the arrays took #{Float.round(ratio, 2)}x the words of an edit"
+    end
+
+    test "a member of an element of one, no longer written, is reported by its path " <>
+           "(decision 96)" do
+      chain = hd(@lane_chains)
+      held = "var ta ton[2]\nxic go ton ta[1] 100\n"
+      v1 = lane_program(chain, held <> "xic go move 700 ta[1].pre\n")
+      v2 = lane_program(chain, held)
+      {_, state} = run(v1, [{0, %{"go" => 1}}])
+      assert {:ok, edit, forecast} = Edit.accept(v1, v2, state)
+      assert {:unwritten, "s1.ta[1].pre", 700} in forecast
+      {_edit, _state, report} = Edit.test(edit, state)
+      assert report == forecast
+
+      # The array itself removed with the write: nothing left to report it of.
+      assert {:ok, _edit, []} = Edit.accept(v1, lane_program(chain, ""), state)
+    end
+  end
+
   describe "growth (F16)" do
     defp edited(n) do
       o =

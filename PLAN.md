@@ -27002,12 +27002,27 @@ behaviour. Seven are not built yet, and RV-35 builds them. The maintainer asked 
   9. *The other conditionals* (655). `||` chooses a value too. (a) Left, as decision 655
      names `with` and `&&` alone; (b) caught with them. A draw may hold either. As built.
 
-  Two defects found by RV-35's review, both on `f305712`, neither fixed here:
-  - A user block given a new array of timers or counters, `var ta ton[2]`, makes
+  Two defects found by RV-35's review, both on `f305712`, neither fixed in RV-35:
+  - A user block given a new array of timers or counters, `var ta ton[2]`, made
     `Logex.Edit.accept/3` or `test/2` raise `KeyError` (`lib/logex/edit/plan.ex`, the
-    array's `key_get` and `key_put`).
+    array's `key_get` and `key_put`). *(Fixed on branch `crashfix`: an array of instances
+    a block's new version adds, or the state holds none of, starts whole, for arrays of
+    blocks too, at any depth, in both edits; so does an untest after a restart dropped
+    one, which raised too. Found with it and fixed: a member input no longer written in
+    an element of a block's array was not reported `:unwritten` (decision 96). Question
+    10, below.)*
   - `lib/logex/refusal.ex`'s cut gives a line of exactly 1,000 bytes a "…" with nothing
     cut.
+
+  The question the fix of the first puts, provisional where it is built:
+  10. *How an added array inside a block is reported.* A conveyor's `lane` block is given
+      `var ta ton[2]`. (a) Once for the array, `{:added, "s1.ta", [...]}`, as an array
+      tag and a block's array of ints are; (b) element by element, `{:added,
+      "s1.ta[0]", ...}`, as every other report of an element inside a block. As built.
+
+  Found by the fix, not fixed: an `:added` report gives a block's array of an elementary
+  type, `{:added, "s1.limits", {3, 4}}`, and every array inside an added instance's map,
+  as the state's tuples, where a report gives a host a list (`Logex.Edit`'s "Arrays").
 
 ### Milestones 6 to 13 — proposed 2026-10-27
 

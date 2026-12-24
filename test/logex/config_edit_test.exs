@@ -3431,6 +3431,76 @@ defmodule Logex.ConfigEditTest do
     end
   end
 
+  # A block's new version that adds an array of instances meets every instance of the
+  # program that holds the block, each switched by itself. Until this was fixed every step
+  # here raised a KeyError.
+  describe "an array of instances a block's new version adds (decision 154)" do
+    defp lane_programs(body) do
+      {:ok, lane} =
+        Logex.compile("function_block lane\nvar_input go bool\n" <> body, name: "lane")
+
+      {:ok, program} =
+        Logex.compile("var_input go bool\nvar s lane\ncal s go\n", name: "p", types: [lane])
+
+      %{"p" => program}
+    end
+
+    defp lane_config(body) do
+      text =
+        "task fast interval 10 priority 1\nvar_global g bool at d.i.0\n" <>
+          "program p1 p with fast\n  p1.go g\nprogram p2 p with fast\n  p2.go g\n"
+
+      {:ok, config} = Configuration.compile("plant", text, lane_programs(body))
+      config
+    end
+
+    @lane_array "var x bool\nvar ta ton[2]\nxic go ton ta[1] 100\nxic go ote x\n"
+    @lane_bare "var x bool\nxic go ote x\n"
+
+    defp lane_timers(runtime, name), do: runtime.instances[name].env["s"]["ta"]
+
+    test "each instance starts it whole, at the step that first finds it missing" do
+      {runtime, _} = cycles(Runtime.start(lane_config(@lane_bare)), 2, %{"g" => 1})
+      {edit, forecast} = accepted(runtime, lane_config(@lane_array))
+      ton = %{"acc" => 0, "dn" => 0, "en" => 0, "last" => 0, "pre" => 0, "tt" => 0}
+      list = [ton, %{ton | "pre" => 100}]
+      added = [{:added, "p1.s.ta", list}, {:added, "p2.s.ta", list}]
+      assert forecast == added
+      {edit, runtime, report} = Edit.test(edit, runtime)
+      assert report == added
+
+      {runtime, _} = cycles(runtime, 12, %{"g" => 1})
+      assert elem(lane_timers(runtime, "p2"), 1)["dn"] == 1
+      {edit, runtime, []} = Edit.untest(edit, runtime)
+      {runtime, _} = cycles(runtime, 2, %{"g" => 1})
+      {edit, runtime, report} = Edit.test(edit, runtime)
+      assert [{:resumed, "p1.s.ta[1]", _}, {:resumed, "p2.s.ta[1]", _}] = report
+
+      {_config, kept, []} = Edit.assemble(edit, runtime)
+      {kept, _} = cycles(kept, 2, %{"g" => 1})
+      assert elem(lane_timers(kept, "p1"), 1)["dn"] == 1
+
+      {edit, runtime, back} = Edit.untest(edit, runtime)
+      assert [{:resume_undone, "p1.s.ta[1]", _}, {:resume_undone, "p2.s.ta[1]", _}] = back
+      {_config, pruned, report} = Edit.cancel(edit, runtime)
+      assert [{:pruned, "p1.s.ta", [_, _]}, {:pruned, "p2.s.ta", [_, _]}] = report
+      assert lane_timers(pruned, "p1") == nil
+      {_, _} = cycles(pruned, 2, %{"g" => 1})
+    end
+
+    test "a restart under test drops one the candidate removes, and an untest starts it" do
+      {runtime, _} = cycles(Runtime.start(lane_config(@lane_array)), 3, %{"g" => 1})
+      {edit, _} = accepted(runtime, lane_config(@lane_bare))
+      {edit, runtime, _} = Edit.test(edit, runtime)
+      runtime = Runtime.restart(runtime, :cold)
+      assert lane_timers(runtime, "p1") == nil
+      {_edit, runtime, report} = Edit.untest(edit, runtime)
+      assert [{:added, "p1.s.ta", [_, _]}, {:added, "p2.s.ta", [_, _]}] = report
+      {runtime, _} = cycles(runtime, 12, %{"g" => 1})
+      assert elem(lane_timers(runtime, "p1"), 1)["dn"] == 1
+    end
+  end
+
   # Decision 96: a kept instance's member input that its program type's candidate version
   # writes no more keeps its value, and is reported by its path.
   describe "a member input no logic writes any more keeps its value, by path (decision 96)" do

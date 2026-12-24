@@ -486,10 +486,19 @@ defmodule Logex.Edit.Plan do
   defp input_of(%FbType{body: nil, members: members}, [member]),
     do: Enum.any?(members, &match?(%Member{name: ^member, role: :input, write: true}, &1))
 
-  defp input_of(%FbType{body: %Program{}, members: members} = type, [member | inner]),
-    do: input_of(type_of(type, Enum.find(members, &(&1.name == member))), inner)
+  # RV-35's review: an element of an array a block holds, `ta[1]` of `m.ta[1].pre`, is of
+  # its array's elements' type, as an element of a program's own array is (above).
+  defp input_of(%FbType{body: %Program{}} = type, [member | inner])
+       when is_element_key(member),
+       do: input_of(element_type(member_of(type, elem(element_key(member), 0))), inner)
+
+  defp input_of(%FbType{body: %Program{}} = type, [member | inner]),
+    do: input_of(member_of(type, member), inner)
 
   defp input_of(_type, _path), do: false
+
+  defp member_of(%FbType{members: members} = type, name),
+    do: type_of(type, Enum.find(members, &(&1.name == name)))
 
   defp type_of(_type, nil), do: nil
   defp type_of(type, %Member{} = member), do: FbType.type_of(type, member)
@@ -858,12 +867,29 @@ defmodule Logex.Edit.Plan do
         &member(%{&1 | type: FbType.type_of(type, &1)}, before, {type, runs, bodies}, &2)
       )
 
+    arrays = instance_arrays(type, by_name(was))
     names = Map.new(type.members, &{&1.name, true})
     {gone, memo} = gone(was, names, memo)
     members = members ++ gone
-    plan = %{members: members, names: names, opens: opens(Enum.map(members, &elem(&1, 1)))}
+    opens = opens(Enum.map(members, &elem(&1, 1)))
+    plan = %{members: members, names: names, arrays: arrays, opens: opens}
     {plan, Map.put(memo, key, plan)}
   end
+
+  # The arrays of instances a version of a block declares, each with its elements' type,
+  # its presets and whether the other program's version declares it, since a switch makes
+  # one the state holds none of whole, before the rules of its elements (below).
+  defp instance_arrays(%FbType{members: members} = type, before),
+    do:
+      for(
+        %Member{name: name, initial: initial} = member <- members,
+        {:array, %FbType{} = element, dims} <- [FbType.type_of(type, member)],
+        do: {name, {:array, carried(element), dims}, initial, is_map_key(before, name)}
+      )
+
+  # A type as the plan holds it, a user block's with no table of its own (decision 53).
+  defp carried(%FbType{body: nil} = type), do: type
+  defp carried(type), do: FbType.held(type)
 
   # The timers only the stopped program's version of a block declares, at any depth, which
   # the program started does not run: their `.pre` and `last` are still this edit's to give
@@ -892,7 +918,7 @@ defmodule Logex.Edit.Plan do
 
   defp gone_plan(:error, type, memo) do
     {members, memo} = gone(type, %{}, memo)
-    plan = %{members: members, opens: opens(Enum.map(members, &elem(&1, 1)))}
+    plan = %{members: members, arrays: [], opens: opens(Enum.map(members, &elem(&1, 1)))}
     {plan, Map.put(memo, {:gone, type.name}, plan)}
   end
 
@@ -1240,15 +1266,54 @@ defmodule Logex.Edit.Plan do
   defp migrate_in(_started_or_not_a_map, _fresh?, _plan, _rules, acc), do: acc
 
   defp members(plan, map, prefix, rules, {reports, pre}) do
+    {map, reports, whole} =
+      Enum.reduce(plan.arrays, {map, reports, %{}}, &moved_array(&1, prefix, rules, &2))
+
     {map, reports, pre} =
       Enum.reduce(
-        plan.members,
+        outside(plan.members, whole),
         {opened(map, plan.opens), reports, pre},
         &moved_member(&1, prefix, rules, &2)
       )
 
     {closed(map, plan.opens), reports, pre}
   end
+
+  # RV-35's review: an array of instances the state holds none of, one a block's new
+  # version adds, or one a restart dropped that the program started declares again, starts
+  # whole, as an array tag does, and at the first test one the candidate adds does over
+  # what a plain swap left. It is reported once, by its path, its value a list as a host
+  # is given an array, and no rule of its elements runs.
+  defp moved_array({name, type, presets, kept?}, prefix, {first?, _, _, table}, acc) do
+    whole? = whole?(Map.fetch(elem(acc, 0), name), kept?, first?)
+    array_started(whole?, {name, prefix <> "." <> name, type, presets}, table, acc)
+  end
+
+  defp whole?(:error, _kept?, _first?), do: true
+  defp whole?({:ok, _value}, false, true), do: true
+  defp whole?({:ok, _value}, _kept?, _first?), do: false
+
+  defp array_started(true, {name, path, type, presets}, table, {map, reports, whole}) do
+    value = FbType.started(within(type, table), presets)
+
+    {Map.put(map, name, value), [{:added, path, listed(value)} | reports],
+     Map.put(whole, name, true)}
+  end
+
+  defp array_started(false, _array, _table, acc), do: acc
+
+  # A user block's elements read inside the program's one table, as a scalar instance's
+  # type is (block_moved/4); a built-in's type is read as it is.
+  defp within({:array, %FbType{body: %Program{}} = type, dims}, table),
+    do: {:array, FbType.within(type, table), dims}
+
+  defp within(type, _table), do: type
+
+  # A plan's members but the elements of the arrays started whole.
+  defp outside(members, whole) when map_size(whole) == 0, do: members
+
+  defp outside(members, whole),
+    do: Enum.reject(members, &is_map_key(whole, held_under(elem(&1, 1))))
 
   defp moved_member({:leaf, name, type, initial, old, kept?}, prefix, {first?, _, _, _}, acc) do
     path = prefix <> "." <> name

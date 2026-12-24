@@ -509,6 +509,16 @@ API".
   matches the header `logex retain 3`, the count of the end line or a naming line's two or
   three words.
 
+- **An online edit that adds an array of instances to a function block is taken**, where
+  `Logex.Edit.accept/3`, `Logex.Configuration.Edit.accept/2` and the steps after them
+  raised `KeyError`: a conveyor's `lane` block given `var ta ton[2]`, `ctu[2]` or `gate[4]`.
+  So was an untest after a restart under a candidate that had removed such an array. The
+  array starts whole, each switch that starts one reporting it once by its path,
+  `{:added, "s1.ta", [...]}`, its value a list; that shape of report is provisional
+  (`PLAN.md`'s RV-35, question 10). A member input logic no longer writes in an element
+  of a block's array, `ta[1].pre`, is now reported `:unwritten` (decision 96), where no
+  step told of it. Look for: a `rescue` of `KeyError` around an edit's calls.
+
 ### What it carries, by the work that built it
 
 - **Program organisation and the first online edit** (decisions 1–29). The direction

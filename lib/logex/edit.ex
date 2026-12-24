@@ -339,7 +339,12 @@ defmodule Logex.Edit do
   one the state lacks starts at its initial value; at the first test, one the candidate's
   version adds, or whose value does not fit, starts so too; a kept bool or integer whose
   initial value changed keeps its value and is reported; a timer meets the timer rules;
-  and an instance it holds is moved in turn. A member only the stopped program's version
+  and an instance it holds is moved in turn. An array of instances a block's new version
+  adds, or one the state holds none of, as after a restart under a version that lacked it,
+  starts whole, as an array tag does, and at the first test one the candidate adds starts
+  whole over what a plain swap left; each is reported once, by its path, its value a list,
+  `{:added, "s1.lanes", [...]}`, and no rule of its elements runs. One the state holds
+  otherwise moves element by element. A member only the stopped program's version
   declares is kept until assemble or cancel prunes it, by its path. This is the nested
   migration `docs/organisation.md` §4.9 gives M2-5.
   - An `ons` inside an instance a `cal` runs is a one-shot of the program, its bit named by
