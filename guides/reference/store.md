@@ -286,8 +286,13 @@ logex can use a different scheme, and it can still read a store that names `md5`
 - Each line names its own scheme.
 - A fresh start refuses a line whose scheme is not in the table. The refusal names the
   scheme and the schemes that logex reads, and gives the way out. A store that a later
-  logex wrote can hold such a line after a rollback to this logex. A word that a person
-  typed wrong, for example `mb5`, gets the same refusal: write `md5` in its place.
+  logex wrote can hold such a line after a rollback to this logex.
+- logex can tell that some such lines are a typing error:
+  - a `digest` line whose digest is that of the value lines, `digest mb5 8cfa2…`
+  - a line with its 2 words in the wrong order, `digest 8cfa2… md5`.
+- The refusal then says that the line is not in its form. It gives what to write, and no
+  way out. For a naming line, logex can tell only the wrong order.
+- Another wrong word gets the refusal of the scheme. Write `md5` in its place.
 - A fresh start refuses a line of `logex retain 4` that names no scheme. The refusal
   gives the form of the line with the scheme.
 - A store of `logex retain 3` or `logex retain 2` names no scheme. Each digest of its
@@ -317,6 +322,7 @@ A fresh start refuses these stores. Each refusal gives the way out.
 | A `digest` line that does not hold the digest of the value lines | The `digest` line | Gives the line to write, the word of the scheme and the digest of the value lines, so that you can keep an edit | 22, 23 |
 | A `digest` line whose digest is not the form of its scheme, 32 lowercase hexadecimal digits for `md5` | The `digest` line | Gives the line to write, so that you can keep an edit | 26 |
 | A `digest` line that names no scheme, or that does not have 3 words | The `digest` line | Gives the form of the line and the line to write, so that you can keep an edit | 27 |
+| A `digest` line with a scheme's word that is a typing error | The `digest` line | Gives the form of the line and the line to write. It gives no way out. | |
 | A `digest` line whose scheme logex does not read | The `digest` line | Names the scheme and the schemes that logex reads. It gives no digest, because logex cannot make a digest of that scheme. | 28 |
 | A store of `logex retain 4` with no `digest` line | Line 1 | Says that the end of the store can be lost, and the values after its last line. It gives no digest. | 24 |
 
@@ -324,6 +330,8 @@ A fresh start refuses these stores. Each refusal gives the way out.
   not read, or the count is not correct, the refusal gives only those problems. A
   `digest` line that does not read is then 1 of the problems, with no digest. It gives no
   way out, except for a scheme that logex does not read.
+- A second `digest` line after one that does not read is also 1 of the problems: it names
+  what the first line names. Remove 1 line and mend the other line.
 - A `digest` line whose words are not 1 space apart is no line of a store. The refusal
   gives the forms of the lines, `digest <scheme> <digest>` among them, and no digest.
 - The line to write names the scheme of the `digest` line of the store. If that line names

@@ -141,7 +141,19 @@ defmodule Logex.TimerTest do
 
     test "a hand-built env's timer comes back well-formed" do
       p = c!(@fan)
-      state = put_in(%{Runtime.instance(p) | first: false}.env["run_on"], %{"en" => 1})
+      instance = %{Runtime.instance(p) | first: false}
+
+      # Decision 690: a map that lacks a member is the host's mistake, taken until then.
+      assert_raise ArgumentError,
+                   "state.env holds `run_on` without `pre`, `acc`, `dn`, `tt` and `last`: it is a tof, a timer, whose every " <>
+                     "member a state holds, as `Logex.Runtime.instance/1` makes it",
+                   fn ->
+                     bare = put_in(instance.env["run_on"], %{"en" => 1})
+                     trace(p, [%{"motor" => 0}], ["run_on"], bare)
+                   end
+
+      whole = %{"pre" => 0, "acc" => 0, "dn" => 0, "tt" => 0, "en" => 0, "last" => 0}
+      state = put_in(instance.env["run_on"], %{whole | "en" => 1})
 
       assert [%{"pre" => 0, "acc" => 0, "dn" => 0, "tt" => 0, "en" => 0, "last" => 10}] =
                trace(p, [%{"motor" => 0}], ["run_on"], state)
@@ -293,7 +305,19 @@ defmodule Logex.TimerTest do
                50
              ]
 
-      state = put_in(%{Runtime.instance(p) | first: false}.env["horn_pulse"], %{"tt" => 1})
+      instance = %{Runtime.instance(p) | first: false}
+
+      # Decision 690: a map that lacks a member is the host's mistake, taken until then.
+      assert_raise ArgumentError,
+                   "state.env holds `horn_pulse` without `pre`, `acc`, `dn`, `en` and `last`: it is a tp, a timer, whose every " <>
+                     "member a state holds, as `Logex.Runtime.instance/1` makes it",
+                   fn ->
+                     bare = put_in(instance.env["horn_pulse"], %{"tt" => 1})
+                     trace(p, [%{"fault" => 1}], ["horn_pulse"], bare)
+                   end
+
+      whole = %{"pre" => 0, "acc" => 0, "dn" => 0, "tt" => 0, "en" => 0, "last" => 0}
+      state = put_in(instance.env["horn_pulse"], %{whole | "tt" => 1})
 
       assert [%{"pre" => 0, "acc" => 0, "dn" => 1, "tt" => 0, "en" => 1, "last" => 10}] =
                trace(p, [%{"fault" => 1}], ["horn_pulse"], state)

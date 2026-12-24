@@ -1663,6 +1663,55 @@ defmodule Logex.ValidationTest do
                ["line 3: unknown instruction `itn_to_int` — did you mean `dint_to_int`?"]
     end
 
+    # Decision 686 (RV-36; the maintainer, 2026-12-24): a conversion mistyped, its end no
+    # type's word, is told the nearest conversion from its source type and the list too,
+    # where one between two types logex lacks keeps the list alone.
+    test "a conversion mistyped is told the nearest one from its source type, and the list" do
+      head = "var_input a bool\nvar_output x bool\n"
+      int = ~w(sint dint lint usint uint udint ulint real lreal byte word dword lword)
+      int_list = Enum.map_join(int, ", ", &"`int_to_#{&1}`")
+
+      for {word, nearest} <- [
+            {"int_to_dnt", "int_to_dint"},
+            {"INT_TO_DNIT", "int_to_dint"},
+            {"int_to_ulnt", "int_to_ulint"}
+          ] do
+        assert told(head <> "xic a #{word} x") == [
+                 "line 3: unknown instruction `#{word}` — did you mean `#{nearest}`? The " <>
+                   "conversions from `int` are " <> int_list
+               ]
+      end
+
+      [message] = told(head <> "xic a real_trunc_dnt x")
+
+      assert message =~
+               "`real_trunc_dnt` — did you mean `real_trunc_dint`? The conversions from `real`"
+
+      # IEC's words logex has no type for name types all the same.
+      for word <- ~w(int_to_string int_to_time uint_to_bcd_word int_to_bool) do
+        [message] = told(head <> "xic a #{word} x")
+        refute message =~ "did you mean"
+        assert message =~ "`#{word}` — the conversions from"
+      end
+
+      # A bool has none to offer, mistyped or not (decision 687).
+      assert told(head <> "xic a bool_to_itn x") ==
+               ["line 3: unknown instruction `bool_to_itn`"]
+    end
+
+    # Decision 686 within decision 520: past a hundred unknown words no nearest conversion
+    # is looked for, and a list is given once.
+    test "past a hundred unknown words, a mistyped conversion is offered nothing" do
+      head = "var_input a bool\nvar_output x bool\n"
+      rungs = head <> Enum.map_join(1..101, "\n", fn _ -> "xic a int_to_dnt x" end)
+      told = told(rungs)
+
+      assert Enum.map(told, &(&1 =~ "did you mean `int_to_dint`?")) ==
+               List.duplicate(true, 100) ++ [false]
+
+      assert List.last(told) == "line 103: unknown instruction `int_to_dnt`"
+    end
+
     # Decision 643 within decision 520: each of the first hundred unknown words is given
     # its list, and after them a list is given once.
     test "past a hundred unknown words, a conversions' list is given once" do
@@ -1691,7 +1740,8 @@ defmodule Logex.ValidationTest do
 
     # Decision 644: where the search offers none, a word of three letters is offered the
     # mnemonic one edit away, a letter changed, left out or added, a coil before any other;
-    # two letters swapped are two edits; a word of two or four letters is searched alone.
+    # since decision 688 two letters swapped count as one edit, after those; a word of two
+    # or four letters is searched alone.
     test "a word of three letters is offered the mnemonic one edit away, the coils first" do
       head = "var_input a bool\nvar_output x bool\n"
 
@@ -1717,7 +1767,16 @@ defmodule Logex.ValidationTest do
       offered.("nex", "ne")
       offered.("mve", "move")
 
-      assert told(head <> "xic a oet x") == ["line 3: unknown instruction `oet`"]
+      # Decision 688: two letters next to each other swapped, the first two or the last
+      # two; a letter's edit stands before a swap, `tno` of `ton` and `cta` of `ctd` alike.
+      offered.("oet", "ote")
+      offered.("ixc", "xic")
+      offered.("TNO", "ton")
+      offered.("jpm", "jmp")
+      # The first and the last swapped are no neighbours.
+      assert told(head <> "xic a dda x") == ["line 3: unknown instruction `dda`"]
+      # Two letters of a two-letter word are not looked for.
+      assert told(head <> "xic a qe x") == ["line 3: unknown instruction `qe`"]
       # Two letters: `eq` with one changed, which the search does not offer.
       assert told(head <> "xic a ex x") == ["line 3: unknown instruction `ex`"]
       assert told(head <> "xic a zzz x") == ["line 3: unknown instruction `zzz`"]

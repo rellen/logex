@@ -1734,16 +1734,24 @@ defmodule Logex.InstanceArrayTest do
       assert state.ons_blocked == ["both[1].cu"]
     end
 
-    test "an array of timers a plain swap left over counters does not fit, and starts again at the first test (decision 26)" do
-      v0 = program("var_input go bool\nvar t ctu[2]\nxic go ctu t[0] 3")
+    # Decision 690: one left over counters lacks members and is refused at the next call.
+    test "an array of timers a plain swap left over retentive timers does not fit, and starts again at the first test (decision 26)" do
+      counting = program("var_input go bool\nvar t ctu[2]\nxic go ctu t[0] 3")
+      v0 = program("var_input go bool\nvar t rto[2]\nxic go rto t[0] 3")
       v1 = program("var_input go bool\nvar t ton[2]\nxic go move 40 t[0].pre")
 
       v2 =
         program("var_input go bool\nvar t ton[2]\nxic go move 40 t[0].pre\nxic go ton t[0] 300")
 
+      {_, counted} = run(counting, [{0, %{"go" => 1}}])
+
+      assert_raise ArgumentError, ~r/^state.env holds `t\[0\]` without /, fn ->
+        Runtime.scan(v1, counted, 10)
+      end
+
       {_, state} = run(v0, [{0, %{"go" => 1}}])
       {_, state} = Runtime.scan(v1, state, 10)
-      assert Map.has_key?(element(state, "t", 0), "cu")
+      assert Map.has_key?(element(state, "t", 0), "r")
       {:ok, edit, forecast} = Edit.accept(v1, v2, state)
       {_edit, state, report} = Edit.test(edit, state)
       assert report == forecast

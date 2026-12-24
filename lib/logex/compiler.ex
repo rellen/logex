@@ -545,6 +545,14 @@ defmodule Logex.Compiler do
 
   # Decision 643: each type's word to the conversions from it, in the table's order, `[]`
   # for a bool's.
+  # Decision 686 (RV-36): the words that name a type a conversion may end in, logex's
+  # elementary types and the others IEC 61131-3 Ed 3 names in Table 10 and its BCD
+  # conversions, which logex lacks.
+  @type_names Declarations.type_words() ++
+                ~w(time ltime date ldate time_of_day tod ltime_of_day ltod date_and_time dt
+                   ldate_and_time ldt char wchar string wstring bcd_byte bcd_word bcd_dword
+                   bcd_lword bcd)
+
   @conversions_from (for %{word: from_word, type: from} <- Declarations.table(), into: %{} do
                        to_each =
                          for %{type: to} <- Declarations.table(),
@@ -2993,32 +3001,60 @@ defmodule Logex.Compiler do
   # Decision 643 (RV-35): a word shaped as a conversion, `<from>_to_<to>` or
   # `<from>_trunc_<to>` with `<from>` a type, read in any case, is told the conversions from
   # that type, and no other instruction: none where the type has none, a bool's (decision
-  # 687).
+  # 687). Decision 686 (RV-36): one whose `<to>` names no type, IEC's words among them
+  # (@type_names), is a conversion mistyped, and is told the nearest conversion from that
+  # type too, `int_to_dnt` told `int_to_dint`; one between two types that logex lacks,
+  # `int_to_bool` or `int_to_string`, keeps the list alone. The nearest is the whole
+  # word's, as any other did-you-mean finds it (Logex.Declarations.suggest/4),
+  # provisional (PLAN.md's RV-36, question 1).
   defp unknown_word(_reserved, word) do
     lowered = String.downcase(word)
     converting_from(String.split(lowered, ["_to_", "_trunc_"], parts: 2), word, lowered)
   end
 
-  defp converting_from([from, _to], word, lowered),
-    do: source_type(Map.fetch(@conversions_from, from), word, lowered)
+  defp converting_from([from, to], word, lowered),
+    do: source_type(Map.fetch(@conversions_from, from), to in @type_names, word, lowered)
 
   defp converting_from(_no_conversion, word, lowered), do: nearest_word(word, lowered)
 
-  defp source_type({:ok, conversions}, word, _lowered), do: conversions_of(conversions, word)
-  defp source_type(:error, word, lowered), do: nearest_word(word, lowered)
-
-  # The list is one of the names a refusal of many gives once past the first hundred
-  # (decision 520), and no name is looked for.
-  defp conversions_of({_from, []}, word),
+  defp source_type({:ok, {_from, []}}, _typed, word, _lowered),
     do: "unknown instruction `#{word}`"
 
-  defp conversions_of({from, words}, word),
+  defp source_type({:ok, conversions}, typed, word, lowered),
+    do: conversions_of(conversions, typed, word, lowered)
+
+  defp source_type(:error, _typed, word, lowered), do: nearest_word(word, lowered)
+
+  # The list is one of the names a refusal of many gives once past the first hundred
+  # (decision 520), and the nearest conversion, one of its did-you-means, is looked for
+  # only among the hundred, and not for a conversion between two types.
+  defp conversions_of({_from, words} = conversions, typed, word, lowered),
     do:
-      Declarations.offer(word, [], & &1, "instructions", fn _none ->
-        Declarations.listing("unknown instruction `#{word}`", {:conversions, from}, fn ->
-          " — the conversions from `#{from}` are " <> Enum.map_join(words, ", ", &"`#{&1}`")
-        end)
-      end)
+      Declarations.offer(
+        lowered,
+        mistypable(typed, words),
+        & &1,
+        "instructions",
+        listed_after(conversions, word)
+      )
+
+  defp mistypable(true, _words), do: []
+  defp mistypable(false, words), do: words
+
+  defp listed_after({from, words}, word),
+    do: fn suggestion ->
+      Declarations.listing(
+        "unknown instruction `#{word}`" <> suggestion,
+        {:conversions, from},
+        fn ->
+          lead(suggestion) <>
+            " conversions from `#{from}` are " <> Enum.map_join(words, ", ", &"`#{&1}`")
+        end
+      )
+    end
+
+  defp lead(""), do: " — the"
+  defp lead(_suggestion), do: " The"
 
   # Decision 599 (RV-34): an unknown instruction is offered the nearest mnemonic, read in
   # any case as a mnemonic is, by the bounded search a tag's name has (decision 520), so
@@ -3026,8 +3062,13 @@ defmodule Logex.Compiler do
   # offers nothing, a word of three letters is offered the mnemonic one edit away, one
   # letter changed, left out or added, the coils first and then the others in alphabetical
   # order, so `otx` is told `ote` and `sqr` still `sqrt`; looked for, as the search is, only
-  # among decision 520's hundred. Two letters swapped count as two edits, and another
-  # system's word is offered as any other (decision 688 counts a swap as one).
+  # among decision 520's hundred. Decision 688 (RV-36): a word of three letters for which
+  # neither gives a mnemonic is offered the one with two letters next to each other
+  # swapped, in the same order, `oet` told `ote`, so that every suggestion given before it
+  # stands; a longer word is the search's alone, which a swap moves little. That the swap
+  # is of neighbours, comes after a letter's edit and is of three letters only is
+  # provisional (PLAN.md's RV-36, question 3). Another system's word is offered as any
+  # other.
   defp nearest_word(word, lowered),
     do:
       Declarations.offer(
@@ -3040,9 +3081,15 @@ defmodule Logex.Compiler do
       )
 
   defp one_edit([_, _, _] = typed),
-    do: Enum.find(@coils_first, &one_edit?(typed, String.to_charlist(&1)))
+    do:
+      Enum.find(@coils_first, &one_edit?(typed, String.to_charlist(&1))) ||
+        Enum.find(@coils_first, &swapped?(typed, String.to_charlist(&1)))
 
   defp one_edit(_not_three), do: nil
+
+  defp swapped?([first, second, third], [second, first, third]), do: true
+  defp swapped?([first, second, third], [first, third, second]), do: true
+  defp swapped?(_typed, _known), do: false
 
   defp one_edit?([same | typed], [same | known]), do: one_edit?(typed, known)
 

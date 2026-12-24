@@ -407,8 +407,8 @@ defmodule Logex.EditTest do
            "again (decision 26)" do
       v0 =
         c!(
-          "var_input go bool\nvar k ctu\nvar b ton\nvar t1 ton\nvar_output n dint\n" <>
-            "xic go ctu k 3\nxic go ton b 5\nxic go ton t1 50"
+          "var_input go bool\nvar k rto\nvar b ton\nvar t1 ton\nvar_output n dint\n" <>
+            "xic go rto k 3\nxic go ton b 5\nxic go ton t1 50"
         )
 
       # A plain swap that leaves b's map under a bool and t1's under a dint is refused at
@@ -446,14 +446,15 @@ defmodule Logex.EditTest do
                    fn -> Runtime.scan(v1, sevened, 10) end
 
       # So decision 26 is reached by a map a plain swap keeps under another type: k's
-      # counter under what is now a timer; a well-typed n is kept, and b and t1, kept as
-      # instances, fit.
+      # retentive timer, a member more than a ton's, under what is now a ton, where a
+      # counter's map, which lacks members, is refused (decision 690); a well-typed n is
+      # kept, and b and t1, kept as instances, fit.
       v2 = String.replace(v1.source, "move 4 n", "move 4 n\nxic go ton k 5000")
       v2 = c!(v2)
-      counter = state.env["k"]
+      retentive = state.env["k"]
       {_, state} = Runtime.scan(v1, state, 10)
 
-      assert %{"k" => ^counter, "b" => %{"pre" => 5}, "t1" => %{"pre" => 50}, "n" => 4} =
+      assert %{"k" => ^retentive, "b" => %{"pre" => 5}, "t1" => %{"pre" => 50}, "n" => 4} =
                state.env
 
       {:ok, edit, forecast} = Edit.accept(v1, v2, state)
@@ -465,20 +466,88 @@ defmodule Logex.EditTest do
       assert %{"pre" => 5000} = state.env["k"]
     end
 
-    test "a timer's map that a plain swap left without all its members does not fit" do
-      # Over a counter's map, a member write adds that member alone. (Over a bool's 1 the
-      # swap is refused at its next call, decision 184.)
+    # Decision 690 (RV-36): a counter's map a plain swap left under a timer is refused at
+    # the next call, so no edit meets one under a tag both programs declare; an edit whose
+    # candidate adds the timer starts it over what was left.
+    test "a counter's map that a plain swap left under a timer is refused, and an edit that " <>
+           "adds the timer starts it" do
       v0 = c!("var_input go bool\nvar t1 ctu\nxic go ctu t1 3")
       v1 = c!("var_input go bool\nvar t1 ton\nxic go move 40 t1.pre")
+      bare = c!("var_input go bool\nvar y bool\nxic go ote y")
       v2 = c!("var_input go bool\nvar t1 ton\nxic go move 40 t1.pre\nxic go ton t1 300")
       {_, state} = run(v0, [{0, %{"go" => 1}}])
-      counter = state.env["t1"]
-      {_, state} = Runtime.scan(v1, state, 10)
-      assert state.env["t1"] == Map.put(counter, "pre", 40)
-      {:ok, edit, forecast} = Edit.accept(v1, v2, state)
+
+      told =
+        "state.env holds `t1` without `pre`, `acc`, `dn`, `tt`, `en` and `last`: it is a " <>
+          "ton, a timer, whose every member a state holds, as `Logex.Runtime.instance/1` " <>
+          "makes it"
+
+      assert_raise ArgumentError, told, fn -> Runtime.scan(v1, state, 10) end
+      assert_raise ArgumentError, told, fn -> Edit.accept(v1, v2, state) end
+
+      {_, state} = Runtime.scan(bare, state, 10)
+      {:ok, edit, forecast} = Edit.accept(bare, v2, state)
       {_edit, state, report} = Edit.test(edit, state)
       assert report == [{:added, "t1", Runtime.instance(v2).env["t1"]}] and report == forecast
       assert %{"pre" => 300, "acc" => 0, "en" => 0} = state.env["t1"]
+    end
+
+    # Decision 690 (RV-36): a counter changed to a timer by way of a plain swap, or in a
+    # block's version, arrays of them among them, goes through every step, each switch
+    # leaving a state the next step takes.
+    test "a counter's leftovers under timers an edit adds start new, in a block too" do
+      block = fn body ->
+        {:ok, b} = Logex.compile("function_block b\nvar_input en bool\n" <> body, name: "b")
+        b
+      end
+
+      counting = block.("var c ctu\nvar ca ctu[2]\nxic en ctu c 5\nxic en ctu ca[0] 5\n")
+      empty = block.("var y bool\nxic en ote y\n")
+
+      timing =
+        block.("var c ton\nvar ca ton[2]\nxic en ton c 5000\nxic en ton ca[0] 5000\n")
+
+      program = fn top, rungs, b ->
+        {:ok, p} =
+          Logex.compile("var_input go bool\nvar m b\n" <> top <> "xic go cal m go\n" <> rungs,
+            name: "p",
+            types: [b]
+          )
+
+        p
+      end
+
+      v0 =
+        program.(
+          "var t ctu\nvar ta ctu[2]\n",
+          "xic go ctu t 5\nxic go ctu ta[0] 5\n",
+          counting
+        )
+
+      v1 = program.("", "", empty)
+
+      v2 =
+        program.(
+          "var t ton\nvar ta ton[2]\n",
+          "xic go ton t 5000\nxic go ton ta[0] 5000\n",
+          timing
+        )
+
+      {_, state} = run(v0, [{0, %{"go" => 1}}])
+      {_, state} = Runtime.scan(v1, state, 10)
+      {edit, state, _} = Edit.test(accept!(v1, v2, state), state)
+      {_, state} = Runtime.scan(v2, state, 10)
+      {edit, state, _} = Edit.untest(edit, state)
+      {_, state} = Runtime.scan(v1, state, 10)
+      {edit, state, _} = Edit.test(edit, state)
+      {_, state} = Runtime.scan(v2, state, 10)
+      {_program, state, _} = Edit.assemble(edit, state)
+      {_, state} = Runtime.scan(v2, state, 10)
+
+      assert %{"pre" => 5000, "dn" => 0} = state.env["t"]
+      assert %{"pre" => 5000, "dn" => 0} = state.env["m"]["c"]
+      assert [%{"dn" => 0}, %{"dn" => 0}] = Tuple.to_list(state.env["ta"])
+      assert [%{"dn" => 0}, %{"dn" => 0}] = Tuple.to_list(state.env["m"]["ca"])
     end
 
     test "a kept timer fits, whatever values logic gave its members" do
@@ -498,19 +567,19 @@ defmodule Logex.EditTest do
 
     test "a value that does not fit is started only at the first test, and only for the " <>
            "candidate's tags" do
-      # The plain swap leaves a counter's map under `k`, a timer of the original the
-      # candidate drops: the first test leaves it alone, and so does the untest, which
-      # starts nothing, and whose timer rules read no timer that lacks its members. (A
-      # timer's map it left under a bool would be refused at its next call since decision
-      # 173, and a dint's 9 under the timer since decision 184.)
-      v0 = c!("var_input go bool\nvar k ctu\nxic go ctu k 3")
+      # The plain swap leaves a retentive timer's map under `k`, a ton of the original the
+      # candidate drops, which does not fit it by its member keys: the first test leaves it
+      # alone, and so does the untest, which starts nothing. (A counter's map left there is
+      # refused at its next call since decision 690, a timer's left under a bool since
+      # decision 173, and a dint's 9 under the timer since decision 184.)
+      v0 = c!("var_input go bool\nvar k rto\nxic go rto k 3")
       v1 = c!("var_input go bool\nvar k ton\nvar_output y bool\nxic go ote y")
       v2 = c!("var_input go bool\nvar_output y bool\nxic go ote y")
       {_, state} = run(v0, [{0, %{"go" => 1}}])
-      counter = state.env["k"]
+      retentive = state.env["k"]
       {_, state} = Runtime.scan(v1, state, 10)
       {edit, state, []} = Edit.test(accept!(v1, v2, state), state)
-      assert {_, %Instance{env: %{"k" => ^counter}}, []} = Edit.untest(edit, state)
+      assert {_, %Instance{env: %{"k" => ^retentive}}, []} = Edit.untest(edit, state)
     end
 
     test "a restart during the test drops what only the original declares, and untest " <>

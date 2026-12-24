@@ -354,8 +354,10 @@ defmodule Logex.Runner do
     `:erlang.md5/1` its one row, a scheme's word read in any case, each line naming its
     own, a line of version 4 that names none refused and told the form that names one,
     and a line whose scheme this logex does not read, a later logex's after a rollback,
-    refused naming the scheme and those it reads, with the way out (provisional,
-    `PLAN.md`'s RV-34); and since decision 355 its end line,
+    refused naming the scheme and those it reads, with the way out (decisions 677 to
+    682), but since decision 684 a scheme's word a hand mistyped, its line the store's own,
+    told as a line not in its form, with what to write and no way out; and since decision
+    355 its end line,
     `end 12 lines`,
     its count of lines, the header and the end line among them (the words decision
     409's), so that a store

@@ -414,6 +414,12 @@ defmodule Logex.EndToEndTest do
     program
   end
 
+  # What a `ton` under `t1` whose map lacks members is told (decision 690).
+  defp short(lacked),
+    do:
+      "state.env holds `t1` without #{lacked}: it is a ton, a timer, whose every member a " <>
+        "state holds, as `Logex.Runtime.instance/1` makes it"
+
   # One scan, not the first, at 7 ms, after one at 5 ms, from an env the test builds by
   # hand.
   defp later_scan(program, env) do
@@ -1037,22 +1043,33 @@ defmodule Logex.EndToEndTest do
   describe "ton on an env the host builds (M1-6)" do
     @ton "var_input go bool\nvar t1 ton\nxic go ton t1 50"
 
-    test "leaves a well-formed timer, whatever was there, energised or not" do
+    # Decision 690: until then a map that lacked a member was taken, and its timer done at
+    # once.
+    test "leaves a well-formed timer of a whole one, energised or not, and refuses one " <>
+           "that lacks a member" do
       p = program(@ton)
+      whole = %{"pre" => 0, "acc" => 0, "dn" => 0, "tt" => 0, "en" => 0, "last" => 0}
 
-      for junk <- [
-            %{},
-            %{"pre" => 0, "en" => 1},
-            %{"dn" => 0, "acc" => 0, "pre" => 0},
-            %Logex.Scan{now: 0, first: true}
+      for {junk, lacked} <- [
+            {%{}, "`pre`, `acc`, `dn`, `tt`, `en` and `last`"},
+            {%{"pre" => 0, "en" => 1}, "`acc`, `dn`, `tt` and `last`"},
+            {%{"dn" => 0, "acc" => 0, "pre" => 0}, "`tt`, `en` and `last`"},
+            {%Logex.Scan{now: 0, first: true}, "`pre`, `acc`, `dn`, `tt`, `en` and `last`"}
           ] do
+        assert_raise ArgumentError, short(lacked), fn ->
+          later_scan(p, %{"t1" => junk, "go" => 1})
+        end
+      end
+
+      for junk <- [whole, %{whole | "en" => 1, "last" => 5}, Map.put(whole, "other", 9)] do
         {_, on} = later_scan(p, %{"t1" => junk, "go" => 1})
         {_, off} = later_scan(p, %{"t1" => junk, "go" => 0})
 
-        assert on["t1"] == %{"pre" => 0, "acc" => 0, "dn" => 1, "tt" => 0, "en" => 1, "last" => 7},
+        assert Map.take(on["t1"], Map.keys(whole)) ==
+                 %{"pre" => 0, "acc" => 0, "dn" => 1, "tt" => 0, "en" => 1, "last" => 7},
                inspect(junk)
 
-        assert off["t1"] ==
+        assert Map.take(off["t1"], Map.keys(whole)) ==
                  %{"pre" => 0, "acc" => 0, "dn" => 0, "tt" => 0, "en" => 0, "last" => 7},
                inspect(junk)
       end
@@ -1068,7 +1085,7 @@ defmodule Logex.EndToEndTest do
                      "must be an integer, found \"q\"",
                    fn ->
                      later_scan(p, %{
-                       "t1" => %{"dn" => nil, "acc" => 2.5, "pre" => "q"},
+                       "t1" => %{whole | "dn" => nil, "acc" => 2.5, "pre" => "q"},
                        "go" => 1
                      })
                    end
@@ -1083,12 +1100,12 @@ defmodule Logex.EndToEndTest do
       end
     end
 
-    test "a `last` that is not an integer is refused, and one left out adds nothing" do
+    test "a `last` that is not an integer is refused, and one left out too" do
       # Decision 186: until then a `last` that was no integer added nothing, as one the env
-      # leaves out still does. A .pre with room above .acc, so the cap cannot hide what was
-      # added.
+      # left out did until decision 690. A .pre with room above .acc, so the cap cannot hide
+      # what was added.
       for last <- ["z", nil, 1.5] do
-        timer = %{"pre" => 50, "acc" => 5, "en" => 1, "last" => last}
+        timer = %{"pre" => 50, "acc" => 5, "dn" => 0, "tt" => 1, "en" => 1, "last" => last}
 
         assert_raise ArgumentError,
                      "state.env holds `t1.last` outside its type: it is a clock, and its " <>
@@ -1096,10 +1113,11 @@ defmodule Logex.EndToEndTest do
                      fn -> later_scan(program(@ton), %{"t1" => timer, "go" => 1}) end
       end
 
-      timer = %{"pre" => 50, "acc" => 5, "en" => 1}
+      timer = %{"pre" => 50, "acc" => 5, "dn" => 0, "tt" => 1, "en" => 1}
 
-      assert {_, %{"t1" => %{"acc" => 5, "last" => 7}}} =
-               later_scan(program(@ton), %{"t1" => timer, "go" => 1})
+      assert_raise ArgumentError, short("`last`"), fn ->
+        later_scan(program(@ton), %{"t1" => timer, "go" => 1})
+      end
     end
 
     # Decision 188: a `last` later than the instance's `now`, a time the timer cannot have
@@ -1176,11 +1194,18 @@ defmodule Logex.EndToEndTest do
   end
 
   describe "members on an env the host builds (M1-6)" do
-    # Outside the contract, like M1-4's contacts, but still total: whatever map a
-    # hand-built env holds where a timer belongs, nothing raises; a member of a bool or an
-    # integer type holding anything outside its type is the host's mistake (decisions 171
-    # and 173), and so is a timer's tag that holds no map (decision 184).
-    @junk [%{}, %{"acc" => 2}, %Logex.Scan{now: 0, first: true}]
+    # Outside the contract, like M1-4's contacts, but still total: whatever a hand-built env
+    # holds where a timer belongs, the runtime raises its own ArgumentError or runs. A
+    # member of a bool or an integer type holding anything outside its type is the host's
+    # mistake (decisions 171 and 173), so is a timer's tag that holds no map (decision 184),
+    # and since decision 690 a map that lacks a member, which was read until then.
+    @whole %{"pre" => 0, "acc" => 0, "dn" => 0, "tt" => 0, "en" => 0, "last" => 0}
+    @every "`pre`, `acc`, `dn`, `tt`, `en` and `last`"
+    @junk [
+      {%{}, @every},
+      {%{"acc" => 2}, "`pre`, `dn`, `tt`, `en` and `last`"},
+      {%Logex.Scan{now: 0, first: true}, @every}
+    ]
     @not_maps [5, nil, "x", [1]]
 
     defp not_a_map(junk),
@@ -1191,12 +1216,14 @@ defmodule Logex.EndToEndTest do
     test "a contact on a member is total, and xic and xio stay complementary" do
       p = program("var t1 ton\nvar hi bool\nvar lo bool\nxic t1.dn ote hi\nxio t1.dn ote lo")
 
-      for junk <- @junk ++ [%{"dn" => 1}, %{"dn" => 0}] do
-        {_, env} = later_scan(p, %{"t1" => junk})
-        assert env["hi"] + env["lo"] == 1, inspect(junk)
+      for dn <- [1, 0] do
+        {_, env} = later_scan(p, %{"t1" => %{@whole | "dn" => dn}})
+        assert {env["hi"], env["lo"]} == {dn, 1 - dn}
       end
 
-      assert {_, %{"hi" => 1}} = later_scan(p, %{"t1" => %{"dn" => 1}})
+      for {junk, lacked} <- [{%{"dn" => 1}, "`pre`, `acc`, `tt`, `en` and `last`"} | @junk] do
+        assert_raise ArgumentError, short(lacked), fn -> later_scan(p, %{"t1" => junk}) end
+      end
 
       for junk <- @not_maps do
         assert_raise ArgumentError, not_a_map(junk), fn -> later_scan(p, %{"t1" => junk}) end
@@ -1207,16 +1234,19 @@ defmodule Logex.EndToEndTest do
         assert_raise ArgumentError,
                      "state.env holds `t1.dn` outside its type: it is a bool, and only 0 or 1 " <>
                        "fit, found #{inspect(junk)}",
-                     fn -> later_scan(p, %{"t1" => %{"dn" => junk}}) end
+                     fn -> later_scan(p, %{"t1" => %{@whole | "dn" => junk}}) end
       end
     end
 
-    test "move from a member the host left out copies 0, and of a timer that is not a map " <>
-           "is refused" do
+    test "move from a member the host left out is refused, as of a timer that is not a map" do
       p = program("var t1 ton\nvar d dint\nmove t1.acc d")
 
-      for junk <- @junk -- [%{"acc" => 2}] do
-        assert {_, %{"d" => 0}} = later_scan(p, %{"t1" => junk, "d" => 9}), inspect(junk)
+      assert {_, %{"d" => 4}} = later_scan(p, %{"t1" => %{@whole | "acc" => 4}, "d" => 9})
+
+      for {junk, lacked} <- @junk do
+        assert_raise ArgumentError, short(lacked), fn ->
+          later_scan(p, %{"t1" => junk, "d" => 9})
+        end
       end
 
       for junk <- @not_maps do
@@ -1226,12 +1256,12 @@ defmodule Logex.EndToEndTest do
       end
     end
 
-    test "a write into a timer the host left without the member adds it, and into one that " <>
-           "is not a map is refused" do
+    test "a write into a timer the host left without the member is refused, as into one " <>
+           "that is not a map" do
       p = program("var t1 ton\nmove 3 t1.pre")
 
-      for junk <- [%{}, %Logex.Scan{now: 0, first: true}] do
-        assert {_, %{"t1" => %{"pre" => 3}}} = later_scan(p, %{"t1" => junk}), inspect(junk)
+      for {junk, lacked} <- @junk do
+        assert_raise ArgumentError, short(lacked), fn -> later_scan(p, %{"t1" => junk}) end
       end
 
       for junk <- @not_maps do
@@ -1239,7 +1269,7 @@ defmodule Logex.EndToEndTest do
       end
 
       assert {_, %{"t1" => %{"pre" => 3, "acc" => 4}}} =
-               later_scan(p, %{"t1" => %{"pre" => 1, "acc" => 4}})
+               later_scan(p, %{"t1" => %{@whole | "pre" => 1, "acc" => 4}})
     end
   end
 

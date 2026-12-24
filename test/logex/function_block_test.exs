@@ -2793,8 +2793,8 @@ defmodule Logex.FunctionBlockTest do
       with_others =
         runs(
           holder.(
-            "var n ton\nvar k ctu\nvar s dint",
-            "xic go ton n 7\nxic go ctu k 3\nxic go move 2 s"
+            "var n ton\nvar k rto\nvar s dint",
+            "xic go ton n 7\nxic go rto k 3\nxic go move 2 s"
           )
         )
 
@@ -2812,8 +2812,8 @@ defmodule Logex.FunctionBlockTest do
       with_bool = runs(holder.("var n bool", "xic go otl n"))
 
       {_, state} = running(with_others, [{0, %{"a" => 1, "en" => 1}}])
-      counter = state.env["p"]["k"]
-      assert %{"n" => %{"pre" => 7}, "k" => %{"cu" => 1}, "s" => 2} = state.env["p"]
+      retentive = state.env["p"]["k"]
+      assert %{"n" => %{"pre" => 7}, "k" => %{"en" => 1}, "s" => 2} = state.env["p"]
 
       # A plain swap that leaves the timer's map under a bool is refused at its next call:
       # it is no integer (decision 173), where until then the first test started it again;
@@ -2830,10 +2830,19 @@ defmodule Logex.FunctionBlockTest do
                      "its value must be a map of its members, found 2",
                    fn -> step(with_kinds, state, %{"en" => 0}) end
 
-      # One keeps the counter's map under a timer its program declares, while no cal runs
-      # the body.
+      # One keeps the retentive timer's map, a member more than a ton's, under a ton its
+      # program declares, while no cal runs the body; a counter's map left there, which
+      # lacks members, is refused (decision 690).
+      counted = put_in(state.env["p"]["k"], FbType.initial(FbType.ctu()))
+
+      assert_raise ArgumentError,
+                   "state.env holds `p.k` without `pre`, `acc`, `dn`, `tt`, `en` and " <>
+                     "`last`: it is a ton, a timer, whose every member a state holds, as " <>
+                     "`Logex.Runtime.instance/1` makes it",
+                   fn -> step(with_timer, counted, %{"en" => 0}) end
+
       {_, state} = step(with_timer, state, %{"en" => 0})
-      assert %{"n" => %{"pre" => 7}, "k" => ^counter, "s" => 2} = state.env["p"]
+      assert %{"n" => %{"pre" => 7}, "k" => ^retentive, "s" => 2} = state.env["p"]
 
       {_edit, state, report} = Edit.test(accept!(with_timer, with_timer, state), state)
       timer = FbType.initial(FbType.ton(), %{"pre" => 40})

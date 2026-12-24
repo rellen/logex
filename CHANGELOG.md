@@ -142,16 +142,28 @@ API".
   in the `digest` line, where the edit is meant and each value known; else start cold. A
   store an older logex wrote, of version 3, 2 or 1, is read as before. The refusal of a
   line that names no scheme, or one this logex does not read, is decisions 679 and 680.
+  Since decision 684 a scheme's word a hand mistyped is told as that, where logex can tell
+  the line is the store's own, its digest the value lines' or its two words swapped,
+  `digest mb5 <digest>` and `digest <digest> md5`: the line is no line of the store's
+  form, with what to write and no way to start cold, where it was told that this logex
+  does not read the scheme, a naming line's swapped words among them. Since decision 685 a
+  `digest` line that reads after one that does not is told at once, naming what the first
+  names, and the first alone, where the line the refusal gave, written in, left two.
 
-- **A state that lacks a timer is refused** (decision 654), by `call/4`, `put_inputs/3`,
-  `scan/2` and `scan/3` and `Logex.Edit`'s steps, an `ArgumentError` a timer: ``state.env
-  lacks `t`: it is a ton, a timer, which a state holds, as `Logex.Runtime.instance/1`
-  makes it``, at any depth, a timer in a block's instance the state lacks among them, where
-  its preset read as 0 and a conveyor's `ton t 5000` was done at once. A host meets it
-  with a state it built or cut itself, or with a plain swap of a program that adds a
-  timer. Write instead: the state `instance/1` or a scan gave, or `restart/3`, which takes
-  such a state and starts the timer, or a `Logex.Edit`, which does so by rule. That
-  `restart/3` and `retained/2` take it is decision 689.
+- **A state that lacks a timer or a counter, or a member of one, is refused** (decisions
+  654 and 690), by `call/4`, `put_inputs/3`, `scan/2` and `scan/3` and `Logex.Edit`'s
+  steps, an `ArgumentError` each: ``state.env lacks `t`: it is a ton, a timer, which a
+  state holds, as `Logex.Runtime.instance/1` makes it``, and for a map that lacks members
+  ``state.env holds `n` without `cv`: it is a ctu, a counter, whose every member a state
+  holds, ...``, at any depth, in a block's instance and each element of an array, where a
+  timer's preset and a counter's read as 0 and a conveyor's `ton t 5000` was done at
+  once. A host meets it with a state it built or cut itself, or with a plain swap of a
+  program that adds a timer or a counter, or declares a timer where a counter stood. A map
+  that holds every member of its type is taken, a `ton`'s under a `tof` among them. Write
+  instead: the state `instance/1` or a scan gave, or `restart/3`, which takes such a state
+  and starts a new timer or counter, a retained one's too, or a `Logex.Edit`, which starts
+  what a candidate adds. `retained/2` takes it and leaves that instance out of the image
+  (decision 689).
 - **A program built by hand with a key of its tag table that is no name is refused**
   (decision 648), a line a key, ``"`box`'s tag key :total is no name: `box` was edited by
   hand after it compiled"``, at every check of decision 630 below, where `:total` was
@@ -236,6 +248,13 @@ API".
   ``unknown instruction `otx` — did you mean `ote`?``, where it was offered nothing; a
   suggestion the search gives stands. A `bool`'s conversion
   told nothing more is decision 687.
+- **A conversion mistyped is offered the nearest, and two letters swapped count as one
+  edit** (decisions 686 and 688): ``unknown instruction `int_to_dnt` — did you mean
+  `int_to_dint`? The conversions from `int` are ...``, where it was told the list alone, a
+  conversion between two types logex lacks, `int_to_bool`, told the list as before; and
+  ``unknown instruction `oet` — did you mean `ote`?``, where it was offered nothing, every
+  suggestion given before standing. Look for: a test or a tool that reads these messages
+  whole.
   Look for: a test or a tool that reads these messages whole.
 
 ### The host's API

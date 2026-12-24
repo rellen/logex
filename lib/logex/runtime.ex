@@ -336,10 +336,13 @@ defmodule Logex.Runtime do
   each array whole, as before.
   Scanning a recompile of
   the same name over a kept instance, a *plain swap*, stays in this contract: the instance
-  keeps its values until `restart/3`, so a tag the recompile adds reads 0. A timer it
-  adds is the exception: since decision 654 a state that lacks one is refused by
-  `call/4`, `put_inputs/3`, the scans and `Logex.Edit`'s steps, and `restart/3` takes it
-  and starts the timer. A tag whose type the recompile changes keeps its old value, refused at
+  keeps its values until `restart/3`, so a tag the recompile adds reads 0. A timer or a
+  counter it adds is the exception: since decisions 654 and 690 a state that lacks one, or
+  lacks a member of one, a counter's map left under what is now a timer among them, is
+  refused by `call/4`, `put_inputs/3`, the scans and `Logex.Edit`'s steps, and
+  `restart/3` takes it and starts a new one. A map that holds every member of its type is
+  taken: a `ton`'s under a `tof` or a `tp`, whose members are its own, and an `rto`'s
+  under any of the three. A tag whose type the recompile changes keeps its old value, refused at
   the next call where it is an integer outside its new type (decision 171), or a value
   that is no map under what is now an instance (decision 184), a timer's map
   reaching the outputs and the contacts, and a timer whose `ton` it gives back catches up
@@ -743,7 +746,8 @@ defmodule Logex.Runtime do
   A program that retains nothing gives empty maps. Its cost is the retained values' and
   the program's retained paths', besides the state's check. A retained path the state
   lacks, which a plain swap gives, is not in it, so `instance/2` starts it at its initial
-  value, as a warm restart does.
+  value, as a warm restart does; nor, since decision 690, is a timer or a counter that
+  lacks a member.
   """
   @spec retained(Program.t(), Instance.t()) :: lone_image
   def retained(program, state) do
@@ -798,9 +802,10 @@ defmodule Logex.Runtime do
   @doc """
   Starts an instance again: every tag back at its initial value except the `var_input`s,
   which keep their values, the next scan marked first, no one-shot blocked, and the clock
-  kept, since time never goes backwards. A state that lacks a timer, which `call/4`,
-  `put_inputs/3`, the scans and `Logex.Edit`'s steps refuse (decision 654), is taken, and
-  the timer started. A state whose `var_input` does not fit its type is
+  kept, since time never goes backwards. A state that lacks a timer or a counter, or a
+  member of one, which `call/4`, `put_inputs/3`, the scans and `Logex.Edit`'s steps refuse
+  (decisions 654 and 690), is taken (decision 689), and the timer or counter is a new one,
+  a retained one's too. A state whose `var_input` does not fit its type is
   refused first, as at every entry point that takes a state (decision 171), so each one
   kept fits; a `var_input` the state lacks, which a plain swap leaves, starts at its
   initial value (the review after Milestone 6 found the doc's "whose values fit" a rule no
@@ -830,7 +835,8 @@ defmodule Logex.Runtime do
   first, warm or cold, so no edge fires on it, a retained counter's among them (decision
   274), and no one-shot is blocked; there is no prescan (decision 279).
 
-  A retained path the state lacks, where a plain swap hands a state to a program that
+  A retained path the state lacks, or a timer or a counter that lacks a member (decision
+  690), where a plain swap hands a state to a program that
   declares a tag, a timer that has not run, or a block's member the state never held, at
   any depth, in every element of an array of instances among it, keeps nothing: it starts
   at its initial value, as a cold restart starts it and as `instance/2` starts a path its
@@ -990,8 +996,11 @@ defmodule Logex.Runtime do
   # the state lacks, one a block's new version adds that a plain swap's state never held,
   # starts at its cold value, `started`'s, as the review after Milestone 6 found
   # (c4-api-fuzz-1), where `Map.update!/3` raised.
-  defp rebased(%FbType{body: nil} = type, value, _started, now),
-    do: rebased_built_in(FbType.rules(type), value, now)
+  # Decision 690 (RV-36): one that lacks a member, which only a plain swap or a host's own
+  # state gives, keeps nothing and starts at its cold value, where the rest of the state
+  # kept it and every entry point then refused it.
+  defp rebased(%FbType{body: nil, members: members} = type, value, started, now),
+    do: rebased_whole(holds_all?(members, value), type, value, started, now)
 
   defp rebased(%FbType{} = type, value, started, now),
     do:
@@ -1003,6 +1012,13 @@ defmodule Logex.Runtime do
     do: zipped(length(dims), values, started, &rebased(type, &1, &2, now))
 
   defp rebased(_elementary, value, _started, _now), do: value
+
+  defp rebased_whole(true, type, value, _started, now),
+    do: rebased_built_in(FbType.rules(type), value, now)
+
+  defp rebased_whole(false, _type, _value, started, _now), do: started
+
+  defp holds_all?(members, value), do: Enum.all?(members, &is_map_key(value, &1.name))
 
   defp rebased_member({:ok, kept}, {type, member}, {value, started}, now),
     do:
@@ -2021,9 +2037,10 @@ defmodule Logex.Runtime do
   defp computable!(lines), do: raise(ArgumentError, Declarations.told(lines))
 
   # The state a host hands in: its shape, then its values (decision 171). Decision 654
-  # (RV-35): a state that lacks a timer is refused where it is run or written, `:needed`;
-  # `restart/3`, which starts every tag again, and `retained/2`, which only reads, take it,
-  # `:restarted` (decision 689).
+  # (RV-35), and decision 690 (RV-36): a state that lacks a timer or a counter, or a member
+  # of one, is refused where it is run or written, `:needed`; `restart/3`, which starts
+  # every tag again, and `retained/2`, which only reads, take it, `:restarted` (decision
+  # 689).
   # The review after Milestone 6 (a5-data-model-7): a map that names the struct but lacks
   # one of its keys, as `Map.delete/2` makes one, or holds one more, is no state, refused
   # as anything else that is no state is, before any field is read, where until then a
@@ -2194,23 +2211,29 @@ defmodule Logex.Runtime do
     do: of_type(type, %{}, path, blocks, acc)
 
   # Decision 654 (RV-35): a timer the state lacks is refused, where its preset read as 0
-  # and a `ton` was done at once; at any depth, a block's instance the state lacks read
-  # through as above. A counter's, and a member a timer's map lacks, are left as they were,
-  # as built until decision 690 is.
+  # and a `ton` was done at once, and since decision 690 (RV-36) a counter too, which was
+  # done at once the same way; at any depth, a block's instance the state lacks read
+  # through as above.
   defp present(:error, %FbType{body: nil} = type, path, {_blocks, _now, :needed}, acc),
     do: lacking(FbType.rules(type), type, path, acc)
 
   defp present(:error, _type, _path, _blocks, acc), do: acc
 
-  defp lacking(%{kind: :timer}, type, path, acc),
+  # A built-in type with no rules, which only a program built by hand gives, is no timer
+  # and no counter, so nothing of it is judged.
+  defp lacking(nil, _type, _path, acc), do: acc
+
+  defp lacking(%{kind: kind}, type, path, acc),
     do: [
-      "state.env lacks #{quoted(pathed(path))}: it is " <>
-        "#{Declarations.instance_of(type)}, a timer, which a state holds, as " <>
-        "`Logex.Runtime.instance/1` makes it"
+      "state.env lacks #{quoted(pathed(path))}: it is #{built_in(type, kind)}, which a " <>
+        "state holds, as `Logex.Runtime.instance/1` makes it"
       | acc
     ]
 
-  defp lacking(_counter, _type, _path, acc), do: acc
+  defp built_in(type, kind), do: "#{Declarations.instance_of(type)}, #{kind_words(kind)}"
+
+  defp kind_words(:timer), do: "a timer"
+  defp kind_words(:counter), do: "a counter"
 
   defp held({:ok, value}, type, path, blocks, acc), do: of_type(type, value, path, blocks, acc)
 
@@ -2245,11 +2268,8 @@ defmodule Logex.Runtime do
         acc
       )
 
-  defp of_type(%FbType{body: nil, members: members}, %{} = map, path, blocks, acc),
-    do:
-      Enum.reduce(members, acc, fn %Member{name: name, type: type}, acc ->
-        present(Map.fetch(map, name), type, [name | path], blocks, acc)
-      end)
+  defp of_type(%FbType{body: nil, members: members} = type, %{} = map, path, blocks, acc),
+    do: built_in_held(members, map, {type, path}, blocks, [], acc)
 
   defp of_type(%FbType{body: %Program{tags: tags}}, %{} = map, path, blocks, acc),
     do: misfits(map, tags, blocks, path, acc)
@@ -2277,6 +2297,40 @@ defmodule Logex.Runtime do
 
   defp of_type(:clock, value, path, _blocks, acc),
     do: [described(Declarations.a_type(:clock), unfitting(:clock, :clock, value), path) | acc]
+
+  # A built-in instance's map, each member it holds judged by its type and those it lacks
+  # kept, to be told once, in the type's order.
+  defp built_in_held([%Member{name: name, type: type} | rest], map, at, blocks, lacked, acc)
+       when is_map_key(map, name) do
+    {_built_in, path} = at
+    acc = of_type(type, :erlang.map_get(name, map), [name | path], blocks, acc)
+    built_in_held(rest, map, at, blocks, lacked, acc)
+  end
+
+  defp built_in_held([%Member{name: name} | rest], map, at, blocks, lacked, acc),
+    do: built_in_held(rest, map, at, blocks, [name | lacked], acc)
+
+  defp built_in_held([], _map, _at, _blocks, [], acc), do: acc
+
+  # Decision 690 (RV-36): a timer's or a counter's map that lacks a member, a counter's
+  # held under a timer after a plain swap among them, where the timer was done at once.
+  # One that holds every member of its type is taken, whatever else it holds, an `rto`'s
+  # map under a `ton`, and a `ton`'s under a `tof`, whose members are its own, provisional
+  # (PLAN.md's RV-36, question 4).
+  defp built_in_held([], _map, {type, path}, {_blocks, _now, :needed}, lacked, acc),
+    do: short(FbType.rules(type), type, {path, Enum.reverse(lacked)}, acc)
+
+  defp built_in_held([], _map, _at, _restarted, _lacked, acc), do: acc
+
+  defp short(nil, _type, _lacked, acc), do: acc
+
+  defp short(%{kind: kind}, type, {path, lacked}, acc),
+    do: [
+      "state.env holds #{quoted(pathed(path))} without " <>
+        "#{and_list(Enum.map(lacked, &"`#{&1}`"))}: it is #{built_in(type, kind)}, whose " <>
+        "every member a state holds, as `Logex.Runtime.instance/1` makes it"
+      | acc
+    ]
 
   defp later(value, now),
     do: later(Logex.Lexer.shown_number(value), Logex.Lexer.shown_number(now), value - now)

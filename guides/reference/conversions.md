@@ -1587,6 +1587,10 @@ $ mix run conversions-wrong-names.exs
       line 37: unknown instruction `round`
 ```
 
+A conversion that you type wrong, for example `int_to_dnt`, gets the nearest conversion
+also: ``did you mean `int_to_dint`?``, and then the list. A word that ends in the name of
+a type, for example `int_to_bool`, gets the list only.
+
 ### Wrong rungs 30 to 50: the types
 
 Wrong rungs 30 to 40 have a source of a wrong type. Wrong rungs 41 to 50 have a

@@ -499,7 +499,7 @@ to the next call. logex keeps no state between 2 calls.
 | Field | Value | What logex refuses |
 |---|---|---|
 | `type` | The name of the program | A state of a different program. A `type` that is not a string |
-| `env` | Each tag by its name, with its value. [The values in `env`](#the-values-in-env) gives each kind | A value outside the type of its tag or member. An atom key that logex keeps for itself: `:faults`, `:jump`, `:ran` or `:open`. A state that has no array that the program declares. A state that has no [timer](glossary.md#timer) that the program declares, except for `restart/3` and `retained/2` |
+| `env` | Each tag by its name, with its value. [The values in `env`](#the-values-in-env) gives each kind | A value outside the type of its tag or member. An atom key that logex keeps for itself: `:faults`, `:jump`, `:ran` or `:open`. A state that has no array that the program declares. A state that has no [timer](glossary.md#timer) or [counter](glossary.md#counter) that the program declares, or lacks a member of one, except for `restart/3` and `retained/2` |
 | `now` | The time of the last scan, in ms. It is 0 before the first scan | A value that is not an integer of 0 or more |
 | `first` | `true` before the [first scan](glossary.md#first-scan), and after a restart | A value that is not `true` or `false` |
 | `faults` | Each fault of the last scan, in sequence. `[]` if the scan met none | A value that is not a list of faults |
@@ -523,11 +523,13 @@ These rules apply to the values in `env`:
 - The member `last` of a timer is the time of its last run. It must be an integer that is
   not after the `now` of the state.
 - A tag that is not an array or an instance, and that the state does not hold, reads as 0.
-- logex refuses a state that does not hold a timer that the program declares, at each
-  level. `restart/3` accepts such a state and starts the timer. `retained/2` accepts it
-  too.
-- A counter that the state does not hold has each member at 0, its preset too. With a
-  preset of 0, a `ctu` whose rung is true sets `q` in that scan.
+- logex refuses a state that does not hold a timer or a counter that the program
+  declares, at each level.
+- It also refuses a timer or a counter whose map lacks a member. An example is the map of
+  a counter under a name that a new program declares as a timer.
+- `restart/3` accepts such a state and starts a new timer or counter. `retained/2`
+  accepts it too, and leaves that timer or counter out.
+- A map that holds each member of its type is accepted, also with a member more.
 - 1 message gives each value outside its type, with 1 line for each value.
 
 ### Time

@@ -452,15 +452,17 @@ defmodule Logex.ApiContractTest.EditWalk do
   # is no integer under a bool or a dint, a timer's map under what is now a bool, and since
   # decision 184 an integer under what is now a timer; the rule restated, with no call into
   # Logex.Declarations.
-  # Decision 654: a swap whose program declares a timer the state does not hold, one the
-  # walk's programs add, is refused by the swap's first call, the state kept. The walk then
-  # hands the timer in as a map of no members, which is a timer held, and swaps on.
+  # Decisions 654 and 690: a swap whose program declares a timer or a counter the state
+  # does not hold, one the walk's programs add, is refused by the swap's first call, the
+  # state kept, and so is one handed in as a map of no members. The walk then hands each in
+  # as `instance/1` makes it, a timer with an `rto`'s `r` besides, which the state check
+  # takes and which does not fit by its keys, and swaps on.
   defp swap(new, w), do: held(Enum.filter(new.tags, &lacking?(&1, w.s.env)), new, w)
 
-  defp lacking?({name, %Tag{type: %Logex.FbType{name: "ton"}}}, env),
+  defp lacking?({name, %Tag{type: %Logex.FbType{body: nil}}}, env),
     do: not is_map_key(env, name)
 
-  defp lacking?(_no_timer, _env), do: false
+  defp lacking?(_no_built_in, _env), do: false
 
   defp held([], new, w),
     do: swapped(Enum.any?(w.s.env, &outside_type?(new.tags, &1)), new, w)
@@ -468,9 +470,20 @@ defmodule Logex.ApiContractTest.EditWalk do
   defp held(lacked, new, w) do
     edit_reach(:swap_lacking, true)
     assert :refused = edit_attempt(fn -> Runtime.scan(new, w.s, 0) end)
-    env = Enum.reduce(lacked, w.s.env, fn {name, _tag}, env -> Map.put(env, name, %{}) end)
+    empty = Enum.reduce(lacked, w.s.env, fn {name, _tag}, env -> Map.put(env, name, %{}) end)
+    assert :refused = edit_attempt(fn -> Runtime.scan(new, %{w.s | env: empty}, 0) end)
+    made = Runtime.instance(new).env
+
+    env =
+      Enum.reduce(lacked, w.s.env, fn {name, _tag}, env ->
+        Map.put(env, name, longer(made[name]))
+      end)
+
     held([], new, %{w | s: %{w.s | env: env}})
   end
+
+  defp longer(%{"dn" => _} = timer), do: Map.put(timer, "r", 0)
+  defp longer(counter), do: counter
 
   defp swapped(true, new, w) do
     edit_reach(:swap_outside, true)

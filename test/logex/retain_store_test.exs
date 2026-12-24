@@ -1692,7 +1692,9 @@ defmodule Logex.RetainStoreTest do
         fn -> Retain.decoded!(both, {"s", "plant"}) end
       )
 
-      # A digest line that reads after one that does not keeps it from being told.
+      # A digest line that reads after one that does not is told at once, as naming what
+      # the first names, and the first alone (decision 685), so that neither digest nor way
+      # out is given, and one repair mends both.
       after_unread =
         String.replace(
           unread,
@@ -1701,14 +1703,36 @@ defmodule Logex.RetainStoreTest do
         )
 
       raises(
-        unread_digest(
-          count - 1,
-          "`#{String.upcase(digest)}` is no `md5` digest: one is 32 lowercase hexadecimal " <>
-            "digits",
-          digest
-        ),
+        "s: line #{count - 1}: `#{String.upcase(digest)}` is no `md5` digest: one is 32 " <>
+          "lowercase hexadecimal digits\n" <>
+          "s: line #{count}: `digest md5 #{digest}` names what line #{count - 1} names " <>
+          "already",
         fn -> Retain.decoded!(after_unread, {"s", "plant"}) end
       )
+
+      # The fan plant's store of the question: a line naming no scheme, then a good one. The
+      # first removed, the store reads.
+      schemeless =
+        String.replace(
+          text,
+          "digest md5 #{digest}\nend #{count} lines",
+          "digest #{digest}\ndigest md5 #{digest}\nend #{count + 1} lines"
+        )
+
+      raises(
+        "s: line #{count - 1}: `digest #{digest}` is no digest's line of a store of " <>
+          "`logex retain 4`, which names each digest's scheme: it is `digest <scheme> " <>
+          "<digest>`, as `digest md5 <32 lowercase hexadecimal digits>`\n" <>
+          "s: line #{count}: `digest md5 #{digest}` names what line #{count - 1} names already",
+        fn -> Retain.decoded!(schemeless, {"s", "plant"}) end
+      )
+
+      repaired =
+        schemeless
+        |> String.replace("digest #{digest}\n", "")
+        |> String.replace("end #{count + 1} lines", "end #{count} lines")
+
+      assert repaired == text
 
       # A digest line that does not read after another digest line is told its form alone,
       # at once, the first kept: after one that reads, no way out, the store having a
@@ -2045,6 +2069,117 @@ defmodule Logex.RetainStoreTest do
       )
     end
 
+    # Decision 684 (RV-36; the maintainer, 2026-12-24): where logex can tell that a line is
+    # this store's own, its digest the value lines' or its words swapped, a scheme's word
+    # it does not read is a hand's typo: told as a line not in its form, with the line to
+    # write and no way to start cold.
+    test "a scheme's word a hand mistyped is told as a typo, with what to write" do
+      text = written_store()
+      digest = sealed(sealed_lines(text))
+      count = length(String.split(text, "\n")) - 1
+      edited = String.replace(text, "global total_boxes dint 41", "global total_boxes dint 42")
+      new = sealed(sealed_lines(edited))
+
+      no_digest_line = fn line ->
+        "`#{line}` is no digest's line of a store of `logex retain 4`, which names each " <>
+          "digest's scheme: it is `digest <scheme> <digest>`, as `digest md5 <32 " <>
+          "lowercase hexadecimal digits>`"
+      end
+
+      typo = fn line, value ->
+        "s: line #{count - 1}: " <>
+          no_digest_line.(line) <>
+          ", and the store's value lines' digest is `md5 #{value}`: to keep them write " <>
+          "`digest md5 #{value}` in its place"
+      end
+
+      for {store, line, value} <- [
+            {text, "digest mb5 #{digest}", digest},
+            {edited, "digest mb5 #{new}", new},
+            {text, "digest #{digest} md5", digest},
+            {edited, "digest #{digest} MD5", new}
+          ] do
+        mistyped = relined(store, "digest ", line)
+        raises(typo.(line, value), fn -> Retain.decoded!(mistyped, {"s", "plant"}) end)
+
+        # Written as told, it reads.
+        assert {%{}, _at, _by} =
+                 Retain.decoded!(
+                   relined(mistyped, "digest ", "digest md5 #{value}"),
+                   {"s", "plant"}
+                 )
+      end
+
+      # A value mended and the digest not: logex cannot tell, and tells a scheme it does
+      # not read, as before.
+      line = "digest mb5 #{digest}"
+
+      raises(
+        "s: line #{count - 1}: " <> unread_scheme(line, "mb5") <> ": " <> @way_out,
+        fn -> Retain.decoded!(relined(edited, "digest ", line), {"s", "plant"}) end
+      )
+
+      # Beside another problem, the line's form alone, the digest waiting for the rest.
+      line = "digest #{digest} md5"
+
+      both =
+        text
+        |> String.replace("global total_boxes dint 41", "global total_boxes dint x")
+        |> relined("digest ", line)
+
+      raises(
+        "s: line 5: `x` is no number\ns: line #{count - 1}: " <> no_digest_line.(line),
+        fn -> Retain.decoded!(both, {"s", "plant"}) end
+      )
+
+      # A good line after it is told at once (decision 685).
+      twice =
+        relined(text, "digest ", "digest mb5 #{digest}\ndigest md5 #{digest}")
+        |> String.replace("end #{count} lines", "end #{count + 1} lines")
+
+      raises(
+        "s: line #{count - 1}: " <>
+          no_digest_line.("digest mb5 #{digest}") <>
+          "\ns: line #{count}: `digest md5 #{digest}` names what line #{count - 1} names already",
+        fn -> Retain.decoded!(twice, {"s", "plant"}) end
+      )
+    end
+
+    # Decision 684 (RV-36): a naming line's words swapped are a typo too, told the line's
+    # form and what to write where its first word is a digest; its word alone mistyped is
+    # not told so, its digest a text's that the store does not hold.
+    test "a naming line's words swapped are told as a typo" do
+      text = written_store()
+
+      [_, _, "resource md5 " <> resource, "program tally md5 " <> program | _] =
+        String.split(text, "\n")
+
+      swapped = fn line, kind, shape ->
+        "`#{line}` is no #{kind}'s line of a store of `logex retain 4`, which names each " <>
+          "digest's scheme: it is `#{shape} <scheme> <digest>`, as `#{shape} md5 <32 " <>
+          "lowercase hexadecimal digits>`"
+      end
+
+      for {starts, line, n, kind, shape, told} <- [
+            {"resource ", "resource #{resource} md5", 3, "resource", "resource",
+             ": write `md5 #{resource}` in place of its last two words"},
+            {"program ", "program tally #{program} MD5", 4, "program", "program <type>",
+             ": write `md5 #{program}` in place of its last two words"},
+            {"resource ", "resource abc md5", 3, "resource", "resource", ""}
+          ] do
+        raises(
+          "s: line #{n}: " <> swapped.(line, kind, shape) <> told,
+          fn -> Retain.decoded!(relined(text, starts, line), {"s", "plant"}) end
+        )
+      end
+
+      line = "resource mb5 #{resource}"
+
+      raises("s: line 3: " <> unread_scheme(line, "mb5") <> ": " <> @way_out, fn ->
+        Retain.decoded!(relined(text, "resource ", line), {"s", "plant"})
+      end)
+    end
+
     test "a digest that is not its scheme's form is told the form its scheme gives" do
       text = written_store()
 
@@ -2102,7 +2237,10 @@ defmodule Logex.RetainStoreTest do
       )
 
       # A short word, shown whole; a digest in the scheme's place, a word after it; and a
-      # word of 5,000 bytes, each quoted bounded, the way out kept whole.
+      # word of 5,000 bytes, each quoted bounded, the way out kept whole. No digest of
+      # theirs is the value lines', which would tell the word as a typo (decision 684).
+      other = String.duplicate("0", 32)
+
       raises(
         "s: line #{count - 1}: " <>
           unread_scheme("digest crc32 6f377247", "crc32") <> ": " <> @way_out,
@@ -2122,7 +2260,7 @@ defmodule Logex.RetainStoreTest do
       for {starts, line, n} <- [
             {"resource ", "resource #{long} #{sha}", 3},
             {"program ", "program tally #{long} #{sha}", 4},
-            {"digest ", "digest #{long} #{digest}", count - 1}
+            {"digest ", "digest #{long} #{other}", count - 1}
           ] do
         message = refused(fn -> Retain.decoded!(relined(text, starts, line), {"s", "plant"}) end)
         assert message == "s: line #{n}: " <> unread_scheme(line, long) <> ": " <> @way_out
@@ -2583,10 +2721,19 @@ defmodule Logex.RetainStoreTest do
              end) == unread_digest(n, no_line("digest #{old}", "digest"), md5_digest)
 
       assert refused(fn ->
-               reads.decoded!(relined(crc, "digest ", "digest sha1 #{old}"), {"s", "plant"})
+               reads.decoded!(relined(crc, "digest ", "digest sha1 00000000"), {"s", "plant"})
              end) ==
-               "s: line #{n}: `digest sha1 #{old}` names the scheme `sha1`, which this logex " <>
-                 "does not read: it reads `md5` and `crc32`: " <> @way_out
+               "s: line #{n}: `digest sha1 00000000` names the scheme `sha1`, which this " <>
+                 "logex does not read: it reads `md5` and `crc32`: " <> @way_out
+
+      # Decision 684: the value lines' digest by the row added tells the word as a typo.
+      typo =
+        refused(fn ->
+          reads.decoded!(relined(crc, "digest ", "digest sha1 #{old}"), {"s", "plant"})
+        end)
+
+      assert typo =~ "to keep them write `digest crc32 #{old}` in its place"
+      refute typo =~ @way_out
 
       # This logex, whose table holds no such row, refuses the store, naming the scheme.
       [_, _, resource_line, program_line | _] = String.split(crc, "\n")
@@ -2606,6 +2753,7 @@ defmodule Logex.RetainStoreTest do
     test "a row added first is the scheme the writer writes, md5 read still, a store of " <>
            "version 3 or 2 among them" do
       writes = with_rows(Logex.RetainStoreTest.WritesCrc32, [@crc32_row, @md5_row])
+      md5_lines = sealed(sealed_lines(written_store()))
       config = configured()
       by = Retain.written_by(config)
       text = written_store()
@@ -2687,13 +2835,23 @@ defmodule Logex.RetainStoreTest do
       # A scheme that names neither row is told both, the writer's first, `and` before the
       # last (decision 641's review).
       assert refused(fn ->
-               writes.decoded!(
-                 relined(crc, "digest ", "digest sha1 #{crc_digest}"),
-                 {"s", "plant"}
-               )
+               writes.decoded!(relined(crc, "digest ", "digest sha1 00000000"), {"s", "plant"})
              end) ==
-               "s: line #{n}: `digest sha1 #{crc_digest}` names the scheme `sha1`, which this " <>
+               "s: line #{n}: `digest sha1 00000000` names the scheme `sha1`, which this " <>
                  "logex does not read: it reads `crc32` and `md5`: " <> @way_out
+
+      # Decision 684: the value lines' digest by either row tells the word as a typo, with
+      # the line to write by that row, the writer's or another.
+      for {row, value} <- [{"crc32", crc_digest}, {"md5", md5_lines}] do
+        message =
+          refused(fn ->
+            writes.decoded!(relined(crc, "digest ", "digest sha1 #{value}"), {"s", "plant"})
+          end)
+
+        assert message =~ "is no digest's line of a store"
+        assert message =~ "to keep them write `digest #{row} #{value}` in its place"
+        refute message =~ @way_out
+      end
     end
   end
 

@@ -94,9 +94,9 @@ This is a plain swap. A plain swap changes no value in the state, and the host g
 report:
 
 - A tag that the new program adds reads 0, not its initial value.
-- If the new program adds a [timer](../reference/glossary.md#timer), logex refuses the
-  state: a scan raises `ArgumentError`. `restart/3` accepts the state and starts the
-  timer.
+- If the new program adds a [timer](../reference/glossary.md#timer) or a
+  [counter](../reference/glossary.md#counter), logex refuses the state: a scan raises
+  `ArgumentError`. `restart/3` accepts the state and starts a new one.
 - A timer that the new program runs again, after a program that did not run it, adds all
   the time that it missed.
 

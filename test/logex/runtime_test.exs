@@ -507,8 +507,8 @@ defmodule Logex.RuntimeTest do
 
     # Decision 654 (RV-35; the maintainer, 2026-11-27): a state that lacks a timer is the
     # host's mistake, where its preset read as 0 and a `ton` was done at once: a timer of
-    # each kind, and one inside a block's instance the state lacks; a counter is not, and
-    # `restart/3` and `retained/2` take the state.
+    # each kind, and one inside a block's instance the state lacks; since decision 690 a
+    # counter too, and `restart/3` and `retained/2` take the state.
     test "a state that lacks a timer is refused, and restart/3 and retained/2 take it" do
       {:ok, blk} =
         Logex.compile("function_block blk\nvar_input en bool\nvar t ton\nxic en ton t 5\n",
@@ -535,11 +535,14 @@ defmodule Logex.RuntimeTest do
             {"c", "a tp"},
             {"d", "an rto"},
             {"e", "a ton_ltime"},
-            {"m.t", "a ton"}
+            {"m.t", "a ton"},
+            {"n", "a ctu"}
           ],
           "\n",
           fn {path, type} ->
-            "state.env lacks `#{path}`: it is #{type}, a timer, which a state holds, as " <>
+            kind = kind_of(type)
+
+            "state.env lacks `#{path}`: it is #{type}, a #{kind}, which a state holds, as " <>
               "`Logex.Runtime.instance/1` makes it"
           end
         )
@@ -553,14 +556,152 @@ defmodule Logex.RuntimeTest do
         raises(message, call)
       end
 
-      counterless = %{state | env: Map.delete(state.env, "n")}
-      assert %Instance{} = Runtime.put_inputs(p, counterless, %{})
-
       assert %{program: "p"} = Runtime.retained(p, lacking)
       restarted = Runtime.restart(p, lacking, :warm)
       assert restarted.env["a"]["pre"] == 5
       assert restarted.env["m"]["t"]["pre"] == 5
       assert {%{}, %Instance{}} = Runtime.scan(p, restarted)
+    end
+
+    # Decision 690 (RV-36; the maintainer, 2026-12-24): a counter the state lacks, `ctu n
+    # 5` done at once, and a timer's or a counter's map that lacks a member, a counter's
+    # left under a timer by a plain swap among them, are refused as a missing timer is, at
+    # any depth and in each element of an array; `restart/3` starts a new one, a retained
+    # one's too, and `retained/2` leaves it out of the image.
+    test "a state that lacks a counter, or a member of a timer or a counter, is refused" do
+      counting = fn source, blocks ->
+        {:ok, p} = Logex.compile(source, name: "p", types: blocks)
+        p
+      end
+
+      {:ok, inner} =
+        Logex.compile(
+          "function_block blk\nvar_input en bool\nvar retain c ctu\nvar retain a ctu[2]\n" <>
+            "xic en ctu c 5\nxic en ctu a[0] 5\n",
+          name: "blk"
+        )
+
+      p =
+        counting.(
+          "var_input go bool\nvar retain n ctu\nvar d ctd\nvar u ctud\nvar i ctu_int\n" <>
+            "var retain a ctu[2]\nvar m blk\nxic go ctu n 5\nxic go ctd d 5\n" <>
+            "xic go ctu u 5\nxic go ctu i 5\nxic go ctu a[0] 5\nxic go cal m go\n",
+          [inner]
+        )
+
+      state = Runtime.instance(p)
+
+      missing = fn path, type ->
+        "state.env lacks `#{path}`: it is #{type}, a counter, which a state holds, as " <>
+          "`Logex.Runtime.instance/1` makes it"
+      end
+
+      raises(
+        Enum.join(
+          [
+            missing.("d", "a ctd"),
+            missing.("i", "a ctu_int"),
+            missing.("m.c", "a ctu"),
+            missing.("n", "a ctu"),
+            missing.("u", "a ctud")
+          ],
+          "\n"
+        ),
+        fn ->
+          env = Map.drop(state.env, ["n", "d", "u", "i"])
+          env = %{env | "m" => Map.delete(env["m"], "c")}
+          Runtime.scan(p, %{state | env: env})
+        end
+      )
+
+      # A plain swap to a program that declares a timer where this one declares a counter:
+      # the counter's map stays under the name, where the timer was done at once.
+      timing =
+        counting.(
+          "var_input go bool\nvar retain n ton\nvar retain a ton[2]\nxic go ton n 5000\n" <>
+            "xic go ton a[0] 5000\n",
+          []
+        )
+
+      without = fn path, type, kind, lacked ->
+        "state.env holds `#{path}` without #{lacked}: it is #{type}, a #{kind}, whose every " <>
+          "member a state holds, as `Logex.Runtime.instance/1` makes it"
+      end
+
+      every = "`pre`, `acc`, `dn`, `tt`, `en` and `last`"
+      counted = %{state | env: Map.put(state.env, "go", 1)}
+
+      message =
+        Enum.join(
+          [
+            without.("a[0]", "a ton", "timer", every),
+            without.("a[1]", "a ton", "timer", every),
+            without.("n", "a ton", "timer", every)
+          ],
+          "\n"
+        )
+
+      for call <- [
+            fn -> Runtime.scan(timing, counted) end,
+            fn -> Runtime.put_inputs(timing, counted, %{}) end,
+            fn -> Runtime.call(timing, counted, %{}, %Scan{now: 0, first: true}) end,
+            fn -> Logex.Edit.accept(timing, timing, counted) end
+          ] do
+        raises(message, call)
+      end
+
+      # One member gone, from a scalar, from an element and from a member of a block's.
+      cut = fn env, path -> update_in(env, path, &Map.delete(&1, "cv")) end
+      {first, second} = state.env["a"]
+      env = cut.(state.env, ["n"])
+      env = %{env | "a" => {Map.delete(first, "cv"), second}}
+      env = cut.(env, ["m", "c"])
+
+      raises(
+        Enum.join(
+          [
+            without.("a[0]", "a ctu", "counter", "`cv`"),
+            without.("m.c", "a ctu", "counter", "`cv`"),
+            without.("n", "a ctu", "counter", "`cv`")
+          ],
+          "\n"
+        ),
+        fn -> Runtime.scan(p, %{state | env: env}) end
+      )
+
+      # `retained/2` takes it and leaves each out, the rest kept; `instance/2` then starts
+      # them, and `restart/3`, warm, starts a new one of each and keeps the whole ones.
+      {_, ran} = Runtime.scan(p, state)
+      {_, ran} = Runtime.scan(p, Runtime.put_inputs(p, ran, %{"go" => 1}), 10)
+      {first, second} = ran.env["a"]
+      env = cut.(ran.env, ["n"])
+      env = %{env | "a" => {Map.delete(first, "cv"), second}}
+      env = cut.(env, ["m", "c"])
+      short = %{ran | env: env}
+      image = Runtime.retained(p, short)
+
+      refute Map.has_key?(image.kinds, "n") or Map.has_key?(image.kinds, "m.c")
+      paths = Map.keys(image.values)
+      refute Enum.any?(paths, &String.starts_with?(&1, ["n.", "m.c.", "a[0]."]))
+      assert "a[1].cv" in paths and "m.a[0].cv" in paths
+
+      assert {%Instance{} = started, []} = Runtime.instance(p, image)
+      assert {%{}, %Instance{}} = Runtime.scan(p, started)
+
+      warm = Runtime.restart(p, short, :warm)
+      fresh = Runtime.instance(p).env
+      assert warm.env["n"] == fresh["n"]
+      assert elem(warm.env["a"], 0) == elem(fresh["a"], 0)
+      assert warm.env["m"]["c"] == fresh["m"]["c"]
+      assert warm.env["m"]["a"] == ran.env["m"]["a"]
+      assert elem(ran.env["m"]["a"], 0)["cv"] == 1
+      assert {%{}, %Instance{}} = Runtime.scan(p, warm)
+
+      # A counter's map under a retained timer starts a new timer at a warm restart.
+      warm = Runtime.restart(timing, counted, :warm)
+      assert warm.env["n"] == Runtime.instance(timing).env["n"]
+      assert warm.env["a"] == Runtime.instance(timing).env["a"]
+      assert {%{}, %Instance{}} = Runtime.scan(timing, warm)
     end
 
     # Decision 184: an instance's tag holds a map of its members, a built-in's and a user
@@ -697,13 +838,18 @@ defmodule Logex.RuntimeTest do
                  %Scan{now: 50, first: true}
                )
 
-      # One the env leaves out reads as before, a timer that adds nothing on its next run.
-      assert %Instance{} =
-               Runtime.put_inputs(
-                 m,
-                 %{s | env: %{s.env | "t1" => Map.delete(s.env["t1"], "last")}},
-                 %{}
-               )
+      # One the timer's map leaves out is a member it lacks, refused (decision 690).
+      raises(
+        "state.env holds `t1` without `last`: it is an rto, a timer, whose every member a " <>
+          "state holds, as `Logex.Runtime.instance/1` makes it",
+        fn ->
+          Runtime.put_inputs(
+            m,
+            %{s | env: %{s.env | "t1" => Map.delete(s.env["t1"], "last")}},
+            %{}
+          )
+        end
+      )
     end
 
     test "a plain swap that narrows a tag over a value outside it is refused at its next call" do
@@ -946,6 +1092,15 @@ add e i y",
       {outputs, state.env["d"], state.env["c1"]["pv"]}
     end
 
+    # The state `s` as `program` needs it where `program` declares `c1` a timer.
+    defp held_under(%{tags: %{"c1" => %{type: %Logex.FbType{name: "ton"} = ton}}}, s),
+      do: %{s | env: %{s.env | "c1" => Logex.FbType.initial(ton)}}
+
+    defp held_under(_program, s), do: s
+
+    defp kind_of("a ctu"), do: "counter"
+    defp kind_of(_timer), do: "timer"
+
     defp retyped(program, name, type),
       do: %{program | tags: Map.update!(program.tags, name, &%{&1 | type: type})}
 
@@ -1150,10 +1305,14 @@ add e i y",
           ] do
         at = if String.starts_with?(told, "`d`"), do: "`add` on line 7", else: "`mul` on line 8"
 
+        # Under the program that retypes `c1` the state holds a ton's map there, or the
+        # state is refused before any rung runs (decision 690).
+        held = held_under(program, s)
+
         assert_raise ArgumentError,
                      "a scan's #{at} computes in the type of #{told}: the program was edited " <>
                        "by hand after it was handed in and checked",
-                     fn -> Runtime.call(program, s, %{"go" => 1}, scan) end
+                     fn -> Runtime.call(program, held, %{"go" => 1}, scan) end
       end
     end
 

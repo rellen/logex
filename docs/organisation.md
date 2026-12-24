@@ -17629,6 +17629,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      told; as built. It is a fault a hand can mend, which decision 545 gives no way out.
      IEC 61131-3 has no store a person edits and no digest of one, and Logix keeps user
      memory in the controller. RV-36 builds it.
+     *(Built by RV-36, 2026-12-24: the digest the value lines' by a scheme logex reads, or
+     the words swapped, a naming line's words swapped among them.)*
 
 685. **A good `digest` line behind one that does not read (RV-34),** RV-34's question 44,
      decision 604: a fan plant's store holds `digest 8cfa…` and after it `digest md5
@@ -17639,6 +17641,7 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      line and mends the other in one repair. Not taken: as built. A pin of decision 604
      changes. IEC 61131-3 has no store a person edits and no digest of one, and Logix
      keeps user memory in the controller. RV-36 builds it.
+     *(Built by RV-36, 2026-12-24.)*
 
 686. **What a mistyped conversion is told (RV-35),** RV-35's question 1, decision 643: a
      lamp panel's programmer mistypes `int_to_dnt` and is told the conversions from `int`,
@@ -17651,6 +17654,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      maintainer, who then said to record and build. IEC names the conversions and words no
      message; most compilers suggest the nearest name (as put to the maintainer, not
      checked). RV-36 builds it.
+     *(Built by RV-36, 2026-12-24: the nearest of the source type's conversions, by the
+     whole word (provisional, `PLAN.md`'s RV-36).)*
 
 687. **A source type with no conversion (RV-35),** RV-35's question 2: a programmer types
      `bool_to_int`.
@@ -17667,6 +17672,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      `ote`. Not taken: the letters changed, left out or added alone, as built; another
      system's word, `jsr`, offered nothing. IEC is silent; Logix's editor suggests none.
      RV-36 builds it.
+     *(Built by RV-36, 2026-12-24: neighbouring letters of a word of three, after a
+     letter's edit (provisional, `PLAN.md`'s RV-36).)*
 
 689. **`restart/3` and a state that lacks a timer (RV-35),** RV-35's question 4, decision
      654: a conveyor's host swaps in a program that adds `t2` and calls `restart/3`.
@@ -17684,6 +17691,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      **Taken: each refused as a missing timer is (a)** (the maintainer, 2026-12-24): Not
      taken: a missing timer alone, as built. IEC is silent; a Logix controller cannot lose
      a tag this way. RV-36 builds it.
+     *(Built by RV-36, 2026-12-24: `restart/3` starts a new timer or counter for one that
+     lacks a member, and `retained/2` leaves it out of the image.)*
 
 691. **How `status/1` tells that no digest was checked (RV-35),** RV-35's question 6,
      decision 669.

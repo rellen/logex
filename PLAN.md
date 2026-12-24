@@ -27034,6 +27034,48 @@ order, and RV-35's questions 1 to 9 below, decisions 686 to 694 in this order; R
   type, `{:added, "s1.limits", {3, 4}}`, and every array inside an added instance's map,
   as the state's tuples, where a report gives a host a list (`Logex.Edit`'s "Arrays").
 
+**RV-36 as built** (2026-12-24, branch `rv36` over `f388777`): the five of decisions
+677–694 that change behaviour. Each rule has a test that a mutant of it turns red
+(`scripts/mutate.sh`, the named files).
+
+- *684*: a `digest` line whose word this logex does not read is a hand's typo where its
+  words are swapped or its digest is the value lines' by a scheme logex reads; a naming
+  line's where its words are swapped. Told the line's form and what to write, no way out.
+- *685*: a `digest` line that reads after one that does not is told as naming what the
+  first names.
+- *686*: an unknown `<from>_to_<to>` whose `<to>` names no type, IEC's words and `bcd`
+  among them, is offered the nearest conversion from `<from>` beside the list.
+- *688*: a word of three letters with no other suggestion is offered the mnemonic with
+  two neighbouring letters swapped: 34 words gain one and none changes, checked over all
+  18,252 names of two and three letters against `f388777`. A longer word is the search's,
+  unchanged, which offers every swap of a longer mnemonic but a conversion's.
+- *690*: a timer or a counter the state lacks, or a map that lacks a member, is refused
+  where a missing timer was; `restart/3` starts a new one and `retained/2` leaves it out.
+  Tests of M1-6, which took a partial timer map, and of decision 26, which reached a kept
+  instance through a counter's map under a timer, now reach it through an `rto`'s.
+
+  The questions, the recommended option first, each provisional where it is built:
+  1. *Which conversion is nearest* (686). `int_to_dnt`. (a) The whole word's nearest, as
+     every other did-you-mean finds it, so one is offered for any end that is no type,
+     `int_to_zzz` among them; (b) the end alone compared, and none offered where none is
+     near, which leaves `word_to_itn` with the list alone.
+  2. *Which ends name a type* (686). `int_to_string`, `int_to_bcd`. (a) logex's types and
+     IEC's others, `time`, `date`, `string`, `char` and BCD among them; (b) logex's alone,
+     so that `int_to_string` is offered a conversion.
+  3. *Which swaps count* (688). (a) Neighbouring letters of a word of three, after a
+     letter's edit, so `eot` is told `not`; (b) any two letters; (c) words of two letters
+     too, `qe` told `eq`.
+  4. *A timer's map with a member more* (690). A conveyor's plain swap of `var t rto` to
+     `var t ton`, or of a `ton` to a `tof`, whose members are a `ton`'s. (a) Taken, every
+     member there, as built; an `rto`'s under a `ton` could be refused, a `ton`'s under a
+     `tof` cannot be told apart.
+  5. *A naming line's mistyped word* (684). `resource mb5 013c…`. (a) Told as a scheme
+     logex does not read, its digest a text's that the store does not hold; (b) judged
+     against the start's program, which the reader is not given.
+  6. *Two `digest` lines, the first of a scheme logex does not read* (685). `digest sha256
+     …` then `digest md5 …`. (a) The first alone told, with the way out, as before; (b)
+     both, so that the operator can remove the first.
+
 **RV-25 as built** (2026-12-23, branch `rv25` over `afa9694`). A move: no rule, message
 or public function changes, and no test is added, removed or renamed.
 

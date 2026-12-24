@@ -192,21 +192,37 @@ defmodule Logex.Image do
 
   # Everything under a path: an instance's members, a timer's `last` left out, each
   # element of an array of instances, or a value.
-  defp whole({path, %FbType{members: members} = type}, value, {acc, leaf}) do
-    acc = kind(path, type, acc)
-    members(members, type, {path, value}, {acc, leaf})
-  end
+  defp whole({path, %FbType{} = type}, value, with),
+    do: instance(held?(type, value), {path, type, value}, with)
 
   defp whole({path, {:array, %FbType{} = type, dims} = array}, values, {acc, leaf}) do
     acc = kind(path, array, acc)
 
     indexed(dims, values, {acc, leaf}, fn index, value, with ->
-      members(type.members, type, {Array.name(path, index), value}, with)
+      element_whole(held?(type, value), {Array.name(path, index), type, value}, with)
     end)
   end
 
   defp whole({_path, :clock}, value, {acc, _leaf}), do: {value, acc}
   defp whole({path, type}, value, {acc, leaf}), do: leaf.(path, type, value, acc)
+
+  # Decision 690 (RV-36): a timer or a counter whose map lacks a member, which
+  # `Logex.Runtime.retained/2` takes (decision 689), is left out of the image, kind and
+  # values, so that `instance/2` starts it at its initial value, as a warm restart does.
+  defp held?(%FbType{body: nil, members: members}, value),
+    do: Enum.all?(members, &is_map_key(value, &1.name))
+
+  defp held?(_block, _value), do: true
+
+  defp instance(true, {path, %FbType{members: members} = type, value}, {acc, leaf}),
+    do: members(members, type, {path, value}, {kind(path, type, acc), leaf})
+
+  defp instance(false, {_path, _type, value}, {acc, _leaf}), do: {value, acc}
+
+  defp element_whole(true, {path, %FbType{members: members} = type, value}, with),
+    do: members(members, type, {path, value}, with)
+
+  defp element_whole(false, {_path, _type, value}, {acc, _leaf}), do: {value, acc}
 
   defp members(members, type, {path, value}, with),
     do:
