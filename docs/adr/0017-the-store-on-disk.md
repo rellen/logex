@@ -27,8 +27,8 @@ lists each change.
 
 ## Date
 
-2026-10-27, the date of decisions 276, 277 and 285. The last decision of the record, 664,
-is of 2026-11-27.
+2026-10-27, the date of decisions 276, 277 and 285. The last decision of the record, 683,
+is of 2026-12-24.
 
 ## Context
 
@@ -203,11 +203,11 @@ Section 7 gives the other options of each decision.
 
 ## The decisions that this record sums up
 
-This record sums up 55 decisions of
+This record sums up 62 decisions of
 [`docs/organisation.md`](../organisation.md#7-decisions):
 
 - 276, 307, 309, 410, 411 and 419: the text, the image and its line ends.
-- 355, 409, 530, 534, 536, 604, 641 and 664: the end line, the versions, the digest of the
+- 355, 409, 530, 534, 536, 604, 641, 664 and 677 to 683: the end line, the versions, the digest of the
   values and its scheme.
 - 527, 528, 531, 533, 535, 537 to 539, 543 and 544: the naming lines and the warning.
 - 277, 308, 310 to 312, 320, 378, 389 and 425: the matching and the dropped values.

@@ -2023,7 +2023,7 @@ defmodule Logex.Runtime do
   # The state a host hands in: its shape, then its values (decision 171). Decision 654
   # (RV-35): a state that lacks a timer is refused where it is run or written, `:needed`;
   # `restart/3`, which starts every tag again, and `retained/2`, which only reads, take it,
-  # `:restarted`, provisional (PLAN.md's RV-35, question 4).
+  # `:restarted` (decision 689).
   # The review after Milestone 6 (a5-data-model-7): a map that names the struct but lacks
   # one of its keys, as `Map.delete/2` makes one, or holds one more, is no state, refused
   # as anything else that is no state is, before any field is read, where until then a
@@ -2196,7 +2196,7 @@ defmodule Logex.Runtime do
   # Decision 654 (RV-35): a timer the state lacks is refused, where its preset read as 0
   # and a `ton` was done at once; at any depth, a block's instance the state lacks read
   # through as above. A counter's, and a member a timer's map lacks, are left as they were,
-  # provisional (PLAN.md's RV-35, question 5).
+  # as built until decision 690 is.
   defp present(:error, %FbType{body: nil} = type, path, {_blocks, _now, :needed}, acc),
     do: lacking(FbType.rules(type), type, path, acc)
 

@@ -387,7 +387,7 @@ defmodule Logex.Program do
   # Decision 648 (RV-35): a key of a routine's table that is no name, `:total` or `"a b"`,
   # which `instance/1` would take into the env beside the runtime's own keys, is kept
   # among the units as a value that is no tag is, whatever it holds. What a name is, is
-  # provisional (PLAN.md's RV-35, question 8).
+  # decision 693's.
   defp keyed({name, _value} = entry, acc),
     do: named(Logex.Declarations.name?(name), entry, acc)
 

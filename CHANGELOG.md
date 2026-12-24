@@ -30,7 +30,7 @@ Under it, what a host who upgrades must know first, each item naming its decisio
 
 ## Unreleased
 
-Decisions: 1–676.
+Decisions: 1–694.
 
 The first release, carrying every decision §7 records, taken from 2026-09-28 to 2026-11-15
 (waiting under decision 541, no release planned: its number, and whether its tag is
@@ -141,8 +141,7 @@ API".
   (decision 641). Write instead: what the refusal gives, the scheme's word and the digest,
   in the `digest` line, where the edit is meant and each value known; else start cold. A
   store an older logex wrote, of version 3, 2 or 1, is read as before. The refusal of a
-  line that names no scheme, or one this logex does not read, is provisional (`PLAN.md`'s
-  RV-34, questions 38 and 39).
+  line that names no scheme, or one this logex does not read, is decisions 679 and 680.
 
 - **A state that lacks a timer is refused** (decision 654), by `call/4`, `put_inputs/3`,
   `scan/2` and `scan/3` and `Logex.Edit`'s steps, an `ArgumentError` a timer: ``state.env
@@ -152,13 +151,12 @@ API".
   with a state it built or cut itself, or with a plain swap of a program that adds a
   timer. Write instead: the state `instance/1` or a scan gave, or `restart/3`, which takes
   such a state and starts the timer, or a `Logex.Edit`, which does so by rule. That
-  `restart/3` and `retained/2` take it, and that a counter a state lacks is left, are
-  provisional (`PLAN.md`'s RV-35, questions 4 and 5).
+  `restart/3` and `retained/2` take it is decision 689.
 - **A program built by hand with a key of its tag table that is no name is refused**
   (decision 648), a line a key, ``"`box`'s tag key :total is no name: `box` was edited by
   hand after it compiled"``, at every check of decision 630 below, where `:total` was
-  taken into the env. A name is a letter or `_`, then letters, digits or `_`, provisional
-  (`PLAN.md`'s RV-35, question 8). Look for: a host that puts its own keys into
+  taken into the env. A name is a letter or `_`, then letters, digits or `_`
+  (decision 693). Look for: a host that puts its own keys into
   `program.tags`.
 
 ### The language
@@ -236,8 +234,8 @@ API".
   nothing more, `bool` having none. A word of three letters for which the search offers
   none is offered the mnemonic one letter changed, left out or added, a coil first,
   ``unknown instruction `otx` — did you mean `ote`?``, where it was offered nothing; a
-  suggestion the search gives stands. These readings of
-  where the decisions are silent are provisional (`PLAN.md`'s RV-35, questions 1 to 3).
+  suggestion the search gives stands. A `bool`'s conversion
+  told nothing more is decision 687.
   Look for: a test or a tool that reads these messages whole.
 
 ### The host's API
@@ -446,7 +444,7 @@ API".
   669), a new key, `unchecked`, `true` where a warm fresh start read a store of version 3,
   2 or 1, a lamp panel's store of version 4 relabelled `logex retain 3` with its `digest`
   line taken out among them, and `false` otherwise. The key, and that versions 2 and 1
-  count, are provisional (`PLAN.md`'s RV-35, questions 6 and 7). Look for: code that
+  count, are decisions 691 and 692. Look for: code that
   compares the whole map of `retain`.
 - **`Logex.Runner.status/1`'s `forces_unknown` is a list of every set a cut write of the
   forces file held** (decision 600), newest first and each once, `[]` where none stands,
@@ -503,8 +501,7 @@ API".
   is refused and told the form that names one, and a scheme this logex does not read is
   refused by its name, with the way out (decision 641). An older logex refuses
   version 4 and starts it only cold. The table of schemes, and a line that names no scheme
-  or one this logex does not read, are provisional (`PLAN.md`'s RV-34, questions 36, 38
-  and 39). Look for: a script
+  or one this logex does not read, are decisions 677, 679 and 680. Look for: a script
   that edits the store, which now writes the digest and each scheme's word, and code that
   matches the header `logex retain 3`, the count of the end line or a naming line's two or
   three words.

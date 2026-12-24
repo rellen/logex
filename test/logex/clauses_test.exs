@@ -22,8 +22,7 @@ defmodule Logex.ClausesTest do
 
   @root Path.expand("../..", __DIR__)
   # Decision 655: `with` and `&&` are conditionals too, everywhere but in a script of
-  # scripts/ other than `page.exs`, and in a draw; `||` is not one, provisional (PLAN.md's
-  # RV-35, question 9).
+  # scripts/ other than `page.exs`, and in a draw; `||` is not one (decision 694).
   @kinds [:case, :cond, :if, :unless, :with, :&&]
   @scripted [:cond, :if, :unless]
   @defs [:def, :defp, :defmacro, :defmacrop]

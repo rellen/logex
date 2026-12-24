@@ -202,12 +202,14 @@ no power on the scan that wraps.
 
 `PLAN.md` gives this sequence. The column of decisions gives the decisions that the
 entry of the item in `PLAN.md` names. On 2026-12-23 the maintainer asked for RV-35 and
-then RV-25. RV-23, DOC-2 and questions 36 to 44 of RV-34 wait.
+then RV-25. On 2026-12-24 the maintainer answered questions 36 to 44 of RV-34 and the
+questions of RV-35, and asked for RV-36. RV-23 and DOC-2 wait.
 
 | Item | What it does | Decisions |
 |---|---|---|
 | RV-35 | The 7 answers to RV-34 that need code. A did-you-mean for a conversion and for a word of 3 letters. The rule of the golden record. A key of the tag table that is no name, and a host's state with no timer. `with` and `&&` in the clauses check. A store with its header changed to `logex retain 3` | 643, 644, 646, 648, 654, 655 and 669 |
 | RV-25 | The runner and the contract test file split by concern, with no change of behaviour | 515 |
+| RV-36 | The 5 answers that need code. A scheme's word a person typed wrong, and a good `digest` line after a bad one. A did-you-mean for a conversion typed wrong, and for 2 letters swapped. A state with a counter or a timer's member missing | 684, 685, 686, 688 and 690 |
 | RV-23 | Each "provisional" mark traced to its decision, or put to the maintainer | 519 |
 | DOC-2 | The documentation of each module written again by the style guide, with the words of the messages and the warnings | 546, 596, 626 |
 

@@ -17241,6 +17241,9 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      out, the pages telling a reader to write `md5` where a hand mistyped it; and a
      `digest` line that reads after one that does not, kept from the first's place and
      not told, so that the line the refusal gives, written in, leaves two (decision 604).
+     *(Since the answers to RV-34's questions, 2026-12-24: decisions 677 to 683 take the
+     builder's readings as built; decision 684 tells a scheme's word a hand mistyped as a
+     typo, and decision 685 tells both `digest` lines at once, which RV-36 builds.)*
 
 642. **The lists capped at ten (RV-34),** RV-34's question 1, from the merge of its lanes:
      a conveyor's instance writes 50 elements of `speeds` that another instance writes
@@ -17261,6 +17264,9 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      kept as built. Not taken: (a); none for a word shaped as a conversion. IEC names the
      conversions and words no message; Logix's editor shows the instructions that exist.
      RV-35 builds it. *(Built by RV-35, 2026-12-23.)*
+     *(Since the answers to RV-35's questions, 2026-12-24: decision 686 adds the nearest
+     conversion's name for a mistyped one, and decision 687 keeps a `bool`'s told nothing
+     more.)*
 
 644. **A did-you-mean for a mnemonic of three letters (RV-34),** RV-34's question 3, from
      its review: a fan's programmer types `xic run otx fan` and is offered nothing.
@@ -17269,6 +17275,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      2026-11-27): "did you mean `ote`?". Not taken: decision 520's search as built, which
      offers nothing at that length. IEC is silent; Logix's editor refuses the word and
      suggests none. RV-35 builds it. *(Built by RV-35, 2026-12-23.)*
+     *(Since the answers to RV-35's questions, 2026-12-24: decision 688 counts two letters
+     swapped as one edit.)*
 
 645. **A `cal`'s coil and a `move` (RV-34),** RV-34's question 4, decision 626, from its
      lane and its review: a conveyor's `cal s1 jog belt` beside `move 0 belt`.
@@ -17353,6 +17361,9 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      `instance/1` would; left as built, as the host contract's page documents it. RV-35
      builds it. *(Built by RV-35, 2026-12-23: a timer's; `restart/3` and `retained/2`
      take the state, provisional, `PLAN.md`'s RV-35, questions 4 and 5.)*
+     *(Since the answers to RV-35's questions, 2026-12-24: decision 689 takes `restart/3`
+     and `retained/2` as built, and decision 690 refuses a counter, or a timer's member,
+     the state lacks too.)*
 
 655. **`with` and `&&` in the clauses check (RV-34),** RV-34's question 14: the check of
      the clauses rule passes `with` and `&&`.
@@ -17545,6 +17556,164 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      **Taken: after the program's own, in its table's order, as built (a)** (the
      maintainer, 2026-11-27). Not taken: at their lines among the program's own. As built;
      no mark stood for it.
+
+677. **One table of schemes (RV-34),** RV-34's question 36, decision 641: a box counter's
+     maintenance person reads the store reference's table and sees each scheme this logex
+     reads.
+
+     **Taken: one table, a row a scheme, as built (a)** (the maintainer, 2026-12-24):
+     another scheme is a row and a decision, and a host sees no change until a second row
+     lands. Not taken: each reader and message naming MD5 itself. IEC 61131-3 has no store
+     a person edits and no digest of one, and Logix keeps user memory in the controller.
+     Its marks made the number with this record.
+
+678. **A scheme's word in any case (RV-34),** RV-34's question 37: a box counter's store
+     edited by hand to `digest MD5 8cfa…`.
+
+     **Taken: read, the next write lowercase, as built (a)** (the maintainer, 2026-12-24):
+     as decision 532 reads the store's other words. Not taken: refused unless lowercase.
+     IEC 61131-3 has no store a person edits and no digest of one, and Logix keeps user
+     memory in the controller.
+
+679. **A line of version 4 with a digest and no scheme (RV-34),** RV-34's question 38: an
+     old script writes `digest 8cfa…`.
+
+     **Taken: refused at its line, told the form with the scheme, as built (a)** (the
+     maintainer, 2026-12-24): the `digest` line with nothing else wrong told also the line
+     to write and the way out. Not taken: read as `md5`, which decision 641 rules out. IEC
+     61131-3 has no store a person edits and no digest of one, and Logix keeps user memory
+     in the controller.
+
+680. **A scheme this logex does not read (RV-34),** RV-34's question 39: a fan plant
+     rolled back from a later logex that wrote `digest sha256 …`.
+
+     **Taken: refused at its line, naming the scheme and those it reads, with the
+     cold-start way out and no digest offered, as built (a)** (the maintainer,
+     2026-12-24): Not taken: this logex's own `md5` digest offered, which invites a hand
+     to write over a later logex's store. IEC 61131-3 has no store a person edits and no
+     digest of one, and Logix keeps user memory in the controller.
+
+681. **A scheme's word in a store of version 3 or 2 (RV-34),** RV-34's question 40: a lamp
+     panel's store of version 3 given `resource md5 …` by hand.
+
+     **Taken: refused as a line of that version that does not read, as built (a)** (the
+     maintainer, 2026-12-24): Not taken: read. IEC 61131-3 has no store a person edits and
+     no digest of one, and Logix keeps user memory in the controller.
+
+682. **Each line names its own scheme (RV-34),** RV-34's question 41: a conveyor's store
+     holds `resource crc32 …` beside `digest md5 …`, both schemes this logex reads.
+
+     **Taken: read, each line by the scheme it names, as built (a)** (the maintainer,
+     2026-12-24): Not taken: one scheme required across the store. IEC 61131-3 has no
+     store a person edits and no digest of one, and Logix keeps user memory in the
+     controller.
+
+683. **A header this logex does not read (RV-34),** RV-34's question 42: a lamp panel's
+     store headed `logex retain 5`, or a header a hand mistyped.
+
+     **Taken: naming lines of either form read, as built (a)** (the maintainer,
+     2026-12-24): so that the operator is told the header and the other real faults, and
+     not also that correctly written naming lines are missing. Not taken: read as version
+     3's. IEC 61131-3 has no store a person edits and no digest of one, and Logix keeps
+     user memory in the controller.
+
+684. **A scheme's word a hand mistyped (RV-34),** RV-34's question 43: a box counter's
+     operator mends a value and the digest line, and types `digest mb5 8cfa…`, or swaps
+     the words, `digest 8cfa… md5`, and is told that this logex does not read the scheme,
+     with the way to start cold.
+
+     **Taken: told as a typo (a)** (the maintainer, 2026-12-24): where logex can tell that
+     the line is its own, its digest that of the value lines by a scheme logex reads, or
+     the words swapped, it is told as a line not in its form, with the line to write and
+     no cold-start sentence; any other word is told as before. Not taken: both causes
+     told; as built. It is a fault a hand can mend, which decision 545 gives no way out.
+     IEC 61131-3 has no store a person edits and no digest of one, and Logix keeps user
+     memory in the controller. RV-36 builds it.
+
+685. **A good `digest` line behind one that does not read (RV-34),** RV-34's question 44,
+     decision 604: a fan plant's store holds `digest 8cfa…` and after it `digest md5
+     8cfa…`, and the line the first's refusal gives, written in, leaves two.
+
+     **Taken: both told at once (a)** (the maintainer, 2026-12-24): the second as naming
+     what the first's line names, the first told alone, so that the operator removes one
+     line and mends the other in one repair. Not taken: as built. A pin of decision 604
+     changes. IEC 61131-3 has no store a person edits and no digest of one, and Logix
+     keeps user memory in the controller. RV-36 builds it.
+
+686. **What a mistyped conversion is told (RV-35),** RV-35's question 1, decision 643: a
+     lamp panel's programmer mistypes `int_to_dnt` and is told the conversions from `int`,
+     `int_to_dint` among them, and no nearest name.
+
+     **Taken: both (a) and (b)** (the maintainer, 2026-12-24): the maintainer answered
+     "Both 2 and 1": a mistyped conversion is told "did you mean `int_to_dint`?" and also
+     the list of conversions from the source type, and a conversion between two real types
+     that logex lacks keeps the list alone. That reading was stated back to the
+     maintainer, who then said to record and build. IEC names the conversions and words no
+     message; most compilers suggest the nearest name (as put to the maintainer, not
+     checked). RV-36 builds it.
+
+687. **A source type with no conversion (RV-35),** RV-35's question 2: a programmer types
+     `bool_to_int`.
+
+     **Taken: told nothing more, as built (a)** (the maintainer, 2026-12-24): Not taken:
+     told that logex converts no `bool`, with the rungs that do the work. IEC defines the
+     conversion, which logex defers (decision 148). Its mark made the number with this
+     record.
+
+688. **Two letters swapped (RV-35),** RV-35's question 3, decision 644: a programmer types
+     `oet` and is offered nothing.
+
+     **Taken: a swap counted as one edit (b)** (the maintainer, 2026-12-24): `oet` is told
+     `ote`. Not taken: the letters changed, left out or added alone, as built; another
+     system's word, `jsr`, offered nothing. IEC is silent; Logix's editor suggests none.
+     RV-36 builds it.
+
+689. **`restart/3` and a state that lacks a timer (RV-35),** RV-35's question 4, decision
+     654: a conveyor's host swaps in a program that adds `t2` and calls `restart/3`.
+
+     **Taken: `restart/3` takes the state and starts the timer, and `retained/2` reads it,
+     as built (a)** (the maintainer, 2026-12-24): so the host has a way on. Not taken:
+     refused by both, the host making a new instance. IEC initialises a new variable at a
+     restart. Its marks made the number with this record.
+
+690. **A counter, or a timer's member, the state lacks (RV-35),** RV-35's question 5: a
+     box counter's `ctu n 5`, `n` missing from the state, sets `q` at once; a timer held
+     as `%{}` is done at once; and a plain swap of `var t ctu` to `var t ton` leaves the
+     counter's map under `t`, the timer done at once.
+
+     **Taken: each refused as a missing timer is (a)** (the maintainer, 2026-12-24): Not
+     taken: a missing timer alone, as built. IEC is silent; a Logix controller cannot lose
+     a tag this way. RV-36 builds it.
+
+691. **How `status/1` tells that no digest was checked (RV-35),** RV-35's question 6,
+     decision 669.
+
+     **Taken: a key of `retain`, `unchecked`, true or false, as built (a)** (the
+     maintainer, 2026-12-24): Not taken: a sentence in `warning`. IEC 61131-3 has no store
+     a person edits and no digest of one, and Logix keeps user memory in the controller.
+     Its mark made the number with this record.
+
+692. **Which stores are told `unchecked` (RV-35),** RV-35's question 7: a lamp panel's
+     store of version 2.
+
+     **Taken: every store that holds no digest, of version 3, 2 or 1, as built (a)** (the
+     maintainer, 2026-12-24): Not taken: version 3 alone. IEC 61131-3 has no store a
+     person edits and no digest of one, and Logix keeps user memory in the controller. Its
+     mark made the number with this record.
+
+693. **What a name of the tag table is (RV-35),** RV-35's question 8, decision 648: a
+     host's table holds the key `"a b"`.
+
+     **Taken: a letter or `_`, then letters, digits or `_`, as a tag is declared, and `"a
+     b"` refused, as built (a)** (the maintainer, 2026-12-24): Not taken: only a key that
+     is no text refused. Its mark made the number with this record.
+
+694. **`||` and the clauses check (RV-35),** RV-35's question 9, decision 655: `||`
+     chooses a value too.
+
+     **Taken: left, as built (a)** (the maintainer, 2026-12-24): as decision 655 names
+     `with` and `&&` alone. Not taken: caught with them. Its mark made the number with
+     this record.
 
 ---
 

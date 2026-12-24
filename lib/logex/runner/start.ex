@@ -450,7 +450,7 @@ defmodule Logex.Runner.Start do
   # not version 4's: one of version 3, 2 or 1, which holds none, a store of version 4
   # relabelled by hand with its `digest` line taken out among them. A store that reads has
   # its header as its first line, so that alone is read. The key and the versions that count
-  # are provisional (PLAN.md's RV-35, questions 6 and 7).
+  # are decisions 691 and 692.
   defp unchecked("logex retain 4" <> _lines), do: false
   defp unchecked(_older), do: true
 

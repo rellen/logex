@@ -67,7 +67,10 @@ and the order from here, RV-34, RV-23, RV-25 and DOC-2.)* *(2026-12-23: RV-34 ha
 `ee60900`; the maintainer's answers to its questions 1 to 35 are recorded as decisions
 642–676; and the maintainer asked for the order from here to be RV-35, the build of seven
 of those answers, then RV-25. RV-23, DOC-2 and questions 36 to 44 wait.)* *(2026-12-23:
-RV-35 is built on branch `rv35`, "RV-35 as built" below, its questions not yet asked.)* *(2026-12-23: RV-25 is
+RV-35 is built on branch `rv35`, "RV-35 as built" below, its questions not yet asked.)*
+*(2026-12-24: the maintainer answered RV-34's questions 36 to 44 and RV-35's questions 1
+to 9, recorded as decisions 677–694, and asked for the five of them that change behaviour
+to be built, RV-36 below.)* *(2026-12-23: RV-25 is
 built on branch `rv25`, "RV-25 as built" below.)*
 
 **§2 (Milestone 0) is complete.** It is kept as the record of what was wrong and why each
@@ -26932,6 +26935,10 @@ behaviour. Seven are not built yet, and RV-35 builds them. The maintainer asked 
 2026-12-23 for the order from here to be RV-35, then RV-25; RV-23, DOC-2 and questions
 36 to 44 wait.
 
+*(2026-12-24: questions 36 to 44 are answered and recorded, decisions 677 to 685 in this
+order, and RV-35's questions 1 to 9 below, decisions 686 to 694 in this order; RV-36 builds
+684, 685, 686, 688 and 690.)*
+
 - **RV-35 — the answers to RV-34's questions that need code** (decisions 643, 644, 646,
   648, 654, 655 and 669). Each built with a test that fails when it is reverted, and the
   mark it settles made its number:
@@ -26972,6 +26979,8 @@ behaviour. Seven are not built yet, and RV-35 builds them. The maintainer asked 
   - *669*: `status/1`'s `retain` has a key, `unchecked`.
 
   The questions, the recommended option first, each provisional where it is built:
+  *(2026-12-24: answered, decisions 686 to 694 in this order; question 10 and after
+  wait.)*
   1. *What a conversion logex lacks is* (643). A lamp panel's programmer mistypes
      `int_to_dnt`. (a) Any word `<from>_to_...` with `<from>` a type: told the
      conversions from `int`, `int_to_dint` among them; (b) only where both ends are

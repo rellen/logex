@@ -2992,8 +2992,8 @@ defmodule Logex.Compiler do
 
   # Decision 643 (RV-35): a word shaped as a conversion, `<from>_to_<to>` or
   # `<from>_trunc_<to>` with `<from>` a type, read in any case, is told the conversions from
-  # that type, and no other instruction: none where the type has none, a bool's. What is
-  # shaped so, and the bool's, are provisional (PLAN.md's RV-35, questions 1 and 2).
+  # that type, and no other instruction: none where the type has none, a bool's (decision
+  # 687).
   defp unknown_word(_reserved, word) do
     lowered = String.downcase(word)
     converting_from(String.split(lowered, ["_to_", "_trunc_"], parts: 2), word, lowered)
@@ -3027,7 +3027,7 @@ defmodule Logex.Compiler do
   # letter changed, left out or added, the coils first and then the others in alphabetical
   # order, so `otx` is told `ote` and `sqr` still `sqrt`; looked for, as the search is, only
   # among decision 520's hundred. Two letters swapped count as two edits, and another
-  # system's word is offered as any other, provisional (PLAN.md's RV-35, question 3).
+  # system's word is offered as any other (decision 688 counts a swap as one).
   defp nearest_word(word, lowered),
     do:
       Declarations.offer(
