@@ -340,9 +340,10 @@ defmodule Logex.Runtime do
   counter it adds is the exception: since decisions 654 and 690 a state that lacks one, or
   lacks a member of one, a counter's map left under what is now a timer among them, is
   refused by `call/4`, `put_inputs/3`, the scans and `Logex.Edit`'s steps, and
-  `restart/3` takes it and starts a new one. A map that holds every member of its type is
-  taken: a `ton`'s under a `tof` or a `tp`, whose members are its own, and an `rto`'s
-  under any of the three. A tag whose type the recompile changes keeps its old value, refused at
+  `restart/3` takes it and starts a new one. So is an `rto`'s map under a `ton`, a `tof`
+  or a `tp`, long ones too, told by its `r` (decision 699). Any other map that holds every
+  member of its type is taken, a `ton`'s under a `tof` or a `tp`, whose members are its
+  own. A tag whose type the recompile changes keeps its old value, refused at
   the next call where it is an integer outside its new type (decision 171), or a value
   that is no map under what is now an instance (decision 184), a timer's map
   reaching the outputs and the contacts, and a timer whose `ton` it gives back catches up
@@ -414,6 +415,7 @@ defmodule Logex.Runtime do
   alias Logex.FbType.Member
   alias Logex.Image
   import Logex.Declarations, only: [is_elementary: 1, is_fitting: 2]
+  import Logex.FbType, only: [is_resetless: 1]
 
   @comparisons [:eq, :ne, :lt, :gt, :le, :ge]
 
@@ -747,7 +749,7 @@ defmodule Logex.Runtime do
   the program's retained paths', besides the state's check. A retained path the state
   lacks, which a plain swap gives, is not in it, so `instance/2` starts it at its initial
   value, as a warm restart does; nor, since decision 690, is a timer or a counter that
-  lacks a member.
+  lacks a member, nor, since decision 699, another timer that holds an `rto`'s `r`.
   """
   @spec retained(Program.t(), Instance.t()) :: lone_image
   def retained(program, state) do
@@ -805,7 +807,7 @@ defmodule Logex.Runtime do
   kept, since time never goes backwards. A state that lacks a timer or a counter, or a
   member of one, which `call/4`, `put_inputs/3`, the scans and `Logex.Edit`'s steps refuse
   (decisions 654 and 690), is taken (decision 689), and the timer or counter is a new one,
-  a retained one's too. A state whose `var_input` does not fit its type is
+  a retained one's too, as is a timer that holds an `rto`'s `r` (decision 699). A state whose `var_input` does not fit its type is
   refused first, as at every entry point that takes a state (decision 171), so each one
   kept fits; a `var_input` the state lacks, which a plain swap leaves, starts at its
   initial value (the review after Milestone 6 found the doc's "whose values fit" a rule no
@@ -835,8 +837,8 @@ defmodule Logex.Runtime do
   first, warm or cold, so no edge fires on it, a retained counter's among them (decision
   274), and no one-shot is blocked; there is no prescan (decision 279).
 
-  A retained path the state lacks, or a timer or a counter that lacks a member (decision
-  690), where a plain swap hands a state to a program that
+  A retained path the state lacks, a timer or a counter that lacks a member (decision
+  690), or a timer that holds an `rto`'s `r` (decision 699), where a plain swap hands a state to a program that
   declares a tag, a timer that has not run, or a block's member the state never held, at
   any depth, in every element of an array of instances among it, keeps nothing: it starts
   at its initial value, as a cold restart starts it and as `instance/2` starts a path its
@@ -2311,8 +2313,16 @@ defmodule Logex.Runtime do
   defp built_in_held([%Member{name: name} | rest], map, at, blocks, lacked, acc),
     do: built_in_held(rest, map, at, blocks, [name | lacked], acc)
 
-  defp built_in_held([], %{"r" => _} = map, {type, path}, {_blocks, _now, :needed}, [], acc),
-    do: reset(FbType.rtos?(type, map), type, path, acc)
+  defp built_in_held(
+         [],
+         %{"r" => _},
+         {%FbType{name: name} = type, path},
+         {_blocks, _now, :needed},
+         [],
+         acc
+       )
+       when is_resetless(name),
+       do: rtos_reset(type, path, acc)
 
   defp built_in_held([], _map, _at, _blocks, [], acc), do: acc
 
@@ -2338,9 +2348,7 @@ defmodule Logex.Runtime do
 
   # Decision 699 (RV-37): an rto's map under another timer, which was taken and finished
   # early.
-  defp reset(false, _type, _path, acc), do: acc
-
-  defp reset(true, type, path, acc),
+  defp rtos_reset(type, path, acc),
     do: [
       "state.env holds #{quoted(pathed(path))} with `r`, a retentive timer's reset: it is " <>
         "#{built_in(type, :timer)}, which has none, so what it holds is another timer's"

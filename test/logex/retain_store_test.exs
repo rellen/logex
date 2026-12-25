@@ -1569,7 +1569,8 @@ defmodule Logex.RetainStoreTest do
                  "\n" <>
                  second.(digest) <>
                  ", while this line is the digest of the store's value lines: to keep them " <>
-                 "remove line #{count - 1} and make the end line count what is left"
+                 "remove each `digest` line of a scheme this logex does not read, line " <>
+                 "#{count - 1} the first, and make the end line count what is left"
 
       assert both.(zeros) == first <> "\n" <> second.(zeros)
     end
@@ -1577,9 +1578,9 @@ defmodule Logex.RetainStoreTest do
     # Decision 684 (RV-36): the value lines are digested once a read, not once for each
     # `digest` line whose scheme's word logex does not read.
     test "a store of many unknown digest lines costs in step with its size" do
-      cost = fn n ->
+      cost = fn line, n ->
         globals = for i <- 1..n, do: "global g#{i} dint 1\n"
-        digests = for i <- 1..n, do: "digest sha#{i} #{String.duplicate("0", 32)}\n"
+        digests = for i <- 1..n, do: line.(i) <> " #{String.duplicate("0", 32)}\n"
 
         text =
           IO.iodata_to_binary([
@@ -1595,8 +1596,17 @@ defmodule Logex.RetainStoreTest do
         now - before
       end
 
-      small = cost.(500)
-      assert cost.(2_000) < 8 * small
+      # Many of unknown schemes; and one, then many this logex reads (decision 701).
+      for line <- [
+            &"digest sha#{&1}",
+            fn
+              1 -> "digest sha256"
+              _ -> "digest md5"
+            end
+          ] do
+        small = cost.(line, 500)
+        assert cost.(line, 2_000) < 8 * small
+      end
     end
 
     test "the store a runner writes holds the digest of its value lines, and reads back" do
@@ -2362,7 +2372,8 @@ defmodule Logex.RetainStoreTest do
           "\ns: line #{count}: `digest md5 #{digest}` is a second `digest` line, and a " <>
           "store holds one: line #{count - 1} names a scheme this logex does not read, " <>
           "while this line is the digest of the store's value lines: to keep them remove " <>
-          "line #{count - 1} and make the end line count what is left",
+          "each `digest` line of a scheme this logex does not read, line #{count - 1} the " <>
+          "first, and make the end line count what is left",
         fn -> Retain.decoded!(unread_then_read, {"s", "plant"}) end
       )
 

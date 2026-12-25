@@ -162,7 +162,7 @@ API".
   once. A host meets it with a state it built or cut itself, or with a plain swap of a
   program that adds a timer or a counter, or declares a timer where a counter stood. A map
   that holds every member of its type is taken, a `ton`'s under a `tof` among them, but not an
-  `rto`'s under another timer, which holds an `r` that timer has no member for (decision
+  `rto`'s under a `ton`, a `tof` or a `tp`, which holds an `r` they have no member for (decision
   699): ``state.env holds `t` with `r`, a retentive timer's reset: it is a ton, ...``, where
   the `ton` finished early. Write
   instead: the state `instance/1` or a scan gave, or `restart/3`, which takes such a state

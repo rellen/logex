@@ -1672,10 +1672,14 @@ defmodule Logex.Retain do
   # to do: where its digest is the value lines', the first is told to be removed.
   defp sealed_entered({:ok, row, digest}, {text, n}, %{unschemed: first} = acc)
        when first != nil,
-       do: problem(acc, n, second(text, first, lines_digest(row, acc.values) == digest))
+       do: judged_second(summed(acc), {row, digest}, {text, n}, first)
 
   defp sealed_entered({:ok, row, digest}, at, acc),
     do: once(acc, :digest, at, &%{&1 | digest: {:read, {row, digest}, at}})
+
+  # The value lines' digest made once a read, as at a mistyped scheme's word (summed/1).
+  defp judged_second(%{sums: sums} = acc, {row, digest}, {text, n}, first),
+    do: problem(acc, n, second(text, first, Map.get(sums, digest) == row))
 
   defp second(text, first, matches),
     do:
@@ -1685,7 +1689,8 @@ defmodule Logex.Retain do
   defp kept_by(true, first),
     do:
       ", while this line is the digest of the store's value lines: to keep them remove " <>
-        "line #{first} and make the end line count what is left"
+        "each `digest` line of a scheme this logex does not read, line #{first} the first, " <>
+        "and make the end line count what is left"
 
   defp kept_by(false, _first), do: ""
 
