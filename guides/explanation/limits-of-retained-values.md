@@ -78,7 +78,8 @@ sequence.
 - The runner syncs each write and then renames the new file over the store. It does not
   make the rename durable. On some file systems, a loss of power immediately after a
   write can bring back the write before it.
-- A write at a start, a trip, a stop or a cold restart has the write limit. The limit
+- A write at a start, a trip, a stop or a cold restart has the write limit. So does the
+  write of a step of an online edit during a trip. The limit
   is 5000 ms of real time, unless the host sets the option `write_limit:`. A write of a
   [force](../reference/glossary.md#force) has the same limit.
 - If a disk is slower than the write limit, each write that has the limit fails. The

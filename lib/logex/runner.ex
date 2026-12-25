@@ -478,8 +478,8 @@ defmodule Logex.Runner do
     down is reported, `{:down, reason}`, and a new one writes the next (decision 275), one
     gone down while idle forgotten. Every
     write at an event waits first for the write in progress and drops the one pending,
-    so that the event's is the last on disk: the trip's, the stop's, a shutdown's and a
-    cold restart's, a writer that has not answered by the write limit, in real time,
+    so that the event's is the last on disk: the trip's, the stop's, a shutdown's, a
+    cold restart's and an edit step's while tripped (decision 705), a writer that has not answered by the write limit, in real time,
     killed, its write reported `:timeout`, and one already gone down taken
     as gone at once, `{:down, reason}` (decisions 275, 353 and 400). So a crash or a
     kill loses what changed since the last write made: at most a period and the write in
@@ -534,7 +534,8 @@ defmodule Logex.Runner do
     names (RV-6's review, decision 487). A copy's
     failure is reported as a failed write's, `failed` in `status/1`, and the start goes
     on, the copy then owed (decision 416): since RV-5's review every write over the
-    store, the period's, a trip's, a stop's, a shutdown's and a cold restart's, makes it
+    store, the period's, a trip's, a stop's, a shutdown's, a cold restart's and an edit
+    step's while tripped, makes it
     first, under the next number then, and writes the store only once it is made, each
     while it cannot be made a write that fails, so that no write replaces the store
     before its copy is made; a start that drops

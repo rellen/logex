@@ -1108,8 +1108,8 @@ Each write has the write limit, 5000 ms if not set. This limit is separate from 
   runner wrote it each 3.5 to 4.4 s.
 - If the writer process stops, each subscriber gets `{:retain, {:error, {:down,
   reason}}}`. A new writer process does the next write.
-- While the runner is tripped, it does no periodic write. Only the write of the trip
-  stays.
+- While the runner is tripped, it does no periodic write. The write of the trip stays
+  until a step of an online edit writes the store again.
 - A write at an event waits for the periodic write that runs, and drops the write that
   waits. Thus the write of the event is the last on the disk.
 - `written_at` changes when the write ends, not when the clock advances.
@@ -1160,18 +1160,25 @@ stop: {:error, {:retain, :enoent}}
 start: {:error, {:retain, :enoent}}
 ```
 
+### What a step of an online edit removes
+
+A candidate program can remove `retain` from a value. The next write of the store does
+not hold that value. This is true for a periodic write and for the write of a step during
+a trip. If the runner crashes before `untest`, the value is lost. Before you test such a
+candidate, copy the store.
+
 ### What a crash loses
 
 A crash writes nothing. The next fresh start reads the last write that the runner made.
 That write is a periodic write, or the write of a start, a trip, a stop, a shutdown or a
-cold restart.
+cold restart. It can also be the write of a step of an online edit during a trip.
 
 | While | A crash loses |
 |---|---|
 | The writes succeed and the writer keeps its period | At most 1 period and the write in progress |
 | The disk is slower than the period | More than 1 period |
 | The writes fail, for example on a full disk | Each change since the last good write |
-| The runner is tripped | Each change that a step of an online edit made while tripped |
+| The runner is tripped | Nothing, if the writes succeed. Each step of an online edit writes the store |
 | A power failure occurs immediately after a write | Possibly that write too |
 
 The child spec of the runner has `restart: :temporary`. A supervisor starts a crashed
@@ -1219,7 +1226,8 @@ start is a fresh start. It is warm unless the options give `start: :cold`.
 >
 > Stop the runner before you edit the store. A runner that runs, also a tripped runner,
 > holds each retained value in memory. A warm restart starts from the values in memory,
-> not from the store. A trip or a stop then writes the values in memory over your edit.
+> not from the store. A trip, a stop, or a step of an online edit during a trip then
+> writes the values in memory over your edit.
 
 - An edit that changes a line in place keeps the count of lines.
 - An edit that adds or removes a line must change the end line also.
