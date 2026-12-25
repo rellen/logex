@@ -1,34 +1,75 @@
 defmodule Logex.Diagnostic do
+  # Published text: decisions 34 (a block's file), 514 (the host contract), fix F15 (file).
+
   @moduledoc """
-  One problem found in a program or a configuration: what it is, where it is, and which
-  stage found it.
+  One problem in a program or a configuration: what it is, where it is and which stage
+  found it.
 
-  `Logex.compile/2`, `Logex.compile_file/1`, `Logex.compile_files/1`,
-  `Logex.Configuration.check/1`, `Logex.Configuration.compile/3` and
-  `Logex.Configuration.compile_file/1` return a list of these rather than raising, and a
-  compiled `%Logex.Program{}` and a `%Logex.Configuration{}` carry their warnings as these
-  too. A rung never spans lines, so the line alone names the rung.
+  ## Who returns diagnostics
 
-  - `stage` is `:file` (reading the file, or its name), `:lex`, `:parse`, `:validate`
-    (the declarations, instructions and tags, `Logex.Compiler.instructionize/2`),
-    `:edit` (a candidate refused beside the running program, `Logex.Edit.accept/3`, OE-1)
-    or `:configure` (a configuration's tasks, globals, instances and connections,
-    `Logex.Configuration.check/1`, M2-1, and a configuration file's line that cannot be
-    read, `Logex.Configuration.Text.read/1`, M2-2, both of which
-    `Logex.Configuration.compile/3` gives, and a program type that
-    `Logex.Configuration.compile_file/1` cannot load, at its `program` line).
-  - `line` is nil only for a `:file` problem that no line holds, such as an unreadable
-    file, for an `:edit` problem with a tag declared from Elixir, which has no line, and
-    for a `:configure` problem with an element built from Elixir, or with the
-    configuration as a whole.
-  - `column` is set by the front end, which alone still knows it; `file` by
-    `Logex.compile_file/1`, the file each problem was found in, a function block's file it
-    loaded beside the one it was given among them (M2-5, decision 34); on a `:configure`
-    problem by `Logex.Configuration.check/1` from the configuration's own `file`, nil for
-    one built from Elixir, which `Logex.Configuration.compile_file/1` sets to the file it
-    reads, a program type's file on that type's own problems (M2-2); and on an `:edit` problem from the candidate's `file`, nil for a
-    candidate compiled from text (fix F15).
-  - `severity` is `:error` or `:warning`.
+  These functions return a list of diagnostics, and do not raise for an error in the
+  source:
+
+  - `Logex.compile/2`, `Logex.compile_file/1` and `Logex.compile_files/1`
+  - `Logex.Configuration.check/1`, `Logex.Configuration.compile/3` and
+    `Logex.Configuration.compile_file/1`
+  - `Logex.Edit.accept/3` and `Logex.Configuration.Edit.accept/3`
+
+  A compiled `%Logex.Program{}` and a `%Logex.Configuration{}` also hold their warnings as
+  diagnostics. A rung is never on 2 lines, so the line alone names the rung.
+
+  ## Fields
+
+  | Field | Value |
+  |---|---|
+  | `stage` | The stage that found the problem |
+  | `line` | The line, or `nil` |
+  | `message` | The text of the problem |
+  | `column` | The column, or `nil` |
+  | `file` | The file, or `nil` |
+  | `severity` | `:error` or `:warning` |
+
+  ## Stages
+
+  | `stage` | The stage checks |
+  |---|---|
+  | `:file` | The file or its name |
+  | `:lex` | The characters and words of a text |
+  | `:parse` | The rungs of a program |
+  | `:validate` | The declarations, instructions and tags (`Logex.Compiler.instructionize/3`) |
+  | `:configure` | The tasks, globals, instances and connections of a configuration |
+  | `:edit` | The candidate of an online edit, beside the running program or configuration |
+
+  Stage `:configure` also covers these problems:
+
+  - A line of a configuration file that logex cannot read
+    (`Logex.Configuration.Text.read/1`). `Logex.Configuration.compile/3` returns it.
+  - A program type that `Logex.Configuration.compile_file/1` cannot load, at its `program`
+    line.
+
+  ## The line, the column and the file
+
+  `line` is `nil` only in these cases:
+
+  - A `:file` problem that no line holds, such as a file that cannot be read.
+  - An `:edit` problem with a tag from Elixir, which has no line, or with a part that only
+    the running configuration has.
+  - A `:configure` problem with an element from Elixir, or with the whole configuration.
+
+  `column` is set only for a lex error, a parse error and a line of a configuration file
+  that logex cannot read.
+
+  | `file` is set by | To |
+  |---|---|
+  | `Logex.compile_file/1` | The file with the problem, also a block's file that it loaded |
+  | `Logex.Configuration.check/1`, for a `:configure` problem | The `file` of the configuration, `nil` for one from Elixir |
+  | `Logex.Configuration.compile_file/1` | The file that it reads, and a program type's file for that type's problems |
+  | An `:edit` problem | The `file` of the candidate, `nil` for one compiled from text |
+
+  ## See also
+
+  - [Diagnostics](diagnostics.md): each message and its form.
+  - [Warnings](warnings.md)
 
   Outside the host contract, this module takes logex's own data unguarded, and anything
   else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
@@ -39,7 +80,9 @@ defmodule Logex.Diagnostic do
   @enforce_keys [:stage, :line, :message]
   defstruct [:stage, :line, :message, file: nil, column: nil, severity: :error]
 
+  @typedoc "The stage of a compile or an edit that found a problem."
   @type stage :: :file | :lex | :parse | :validate | :edit | :configure
+  @typedoc "A diagnostic, with the fields that the documentation of the module gives."
   @type t :: %__MODULE__{
           stage: stage,
           line: pos_integer | nil,
@@ -50,7 +93,13 @@ defmodule Logex.Diagnostic do
         }
 
   @doc ~S'''
-  The form a person reads: where, then what. Each part that is not known is left out.
+  Returns a diagnostic as text for a person: where, then what.
+
+  The parts are the file, the line, the column, `warning:` for a warning and the message.
+  Each part that is not known is left out. An empty `file` counts as none. A `column` with
+  no `line` is left out.
+
+  A `severity` other than `:error` or `:warning` raises `ArgumentError`.
 
       iex> Logex.Diagnostic.format(%Logex.Diagnostic{stage: :validate, line: 3, message: "unknown instruction `zzz`"})
       "line 3: unknown instruction `zzz`"
