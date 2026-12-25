@@ -979,7 +979,7 @@ defmodule Logex.ApiContractTest.NumberWalk do
   end
 
   # A real literal is a value of the real its instruction computes in, its destination's
-  # (M5-10's review, provisional): a `real`'s 0.1 the single nearest it, and an integer
+  # (M5-10's review, decision 219): a `real`'s 0.1 the single nearest it, and an integer
   # literal the integer it spells; one a write would flush to 0.0 is refused (decision
   # 216), so none is drawn, and 1.2e-38, just above a single's smallest normal, is drawn.
   defp re_value({:lit, n}, _env, into) when is_float(n), do: re_literal(into, n)

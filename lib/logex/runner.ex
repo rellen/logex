@@ -444,8 +444,8 @@ defmodule Logex.Runner do
     rounds, as its own work: with untimed programs first in the share's slot at or after
     the due time, out of its S ms and before the requests that waited, and with none at a
     wake of its own, or just after the round due with it or running then, so that the
-    period never runs inside a round nor moves a round's due time (decisions 108 and 122,
-    provisional). A writer process of the runner's own, linked to it, takes the retained
+    period never runs inside a round nor moves a round's due time (decisions 108, 122
+    and 352). A writer process of the runner's own, linked to it, takes the retained
     image out of it, makes the store's text and writes it by the same rule as every
     write, so that a slow write delays no round: while one is in progress the next waits,
     the newest replacing the one before, latest wins, so that a period shorter than a
@@ -469,16 +469,16 @@ defmodule Logex.Runner do
     `{:error, :timeout}` so, once, and left to finish, its answer taken when it comes
     (decision 401), since decision 391 named `unknown` meanwhile, neither failed nor
     written, its answer making it written or failed; a writer gone
-    down is reported, `{:down, reason}`, and a new one writes the next (provisional), one
+    down is reported, `{:down, reason}`, and a new one writes the next (decision 275), one
     gone down while idle forgotten. Every
     write at an event waits first for the write in progress and drops the one pending,
     so that the event's is the last on disk: the trip's, the stop's, a shutdown's and a
     cold restart's, a writer that has not answered by the write limit, in real time,
     killed, its write reported `:timeout`, and one already gone down taken
-    as gone at once, `{:down, reason}` (provisional). So a crash or a kill loses what
-    changed since the last write made: at most a period and the write in progress while
-    writes succeed and the writer keeps up, but everything since the last good write
-    while they fail, a full disk's among them, and, while tripped, what an edit stepped
+    as gone at once, `{:down, reason}` (decisions 275, 353 and 400). So a crash or a
+    kill loses what changed since the last write made: at most a period and the write in
+    progress while writes succeed and the writer keeps up, but everything since the last
+    good write while they fail, a full disk's among them, and, while tripped, what an edit stepped
     then changed, which no write takes until a restart.
   - *A fresh start* reads the store in the caller, after the forces file, warm unless
     `start: :cold`, since RV-5 raw and limited to the write limit of real time, as the
@@ -546,7 +546,7 @@ defmodule Logex.Runner do
     beside it and then writes a new store over it", and since decision 545 (RV-29) a
     store of another configuration's, where it ended "start it with start: :cold to start
     over it"; the way out told once a refusal, at the end of the first line that tells it,
-    the lines after it ending at what they say is missing (provisional), so that a naming
+    the lines after it ending at what they say is missing (decision 573), so that a naming
     refusal beside a renamed configuration's ends without it; and a refusal for what a
     hand can mend, a junk line, a digest mistyped or a miscount, telling none. Since
     decision 517 (c) (RV-21) a warm fresh start lays the program the

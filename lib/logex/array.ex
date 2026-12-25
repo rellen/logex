@@ -23,7 +23,7 @@ defmodule Logex.Array do
   # one `elem/2` a dimension whatever the size, and a write copies the tuple of each
   # dimension it passes through, about 1 ns an element on the machine measured, so a write
   # into an `int[65536]` costs some 0.2 ms and into an `int[256,256]` some 3 µs
-  # (provisional).
+  # (decision 220).
   @max_elements 65_536
   @max_dimensions 3
 
@@ -239,7 +239,7 @@ defmodule Logex.Array do
   # M5-13 (decision 156): the points a located array occupies, one an element at
   # consecutive addresses in the elements' order from the address it is at, its last field
   # counting up, `temps real[8] at card.i.0` occupying `card.i.0` to `card.i.7` and one at
-  # `rack.i.2.4` `rack.i.2.4` onwards (provisional): `{index, name, fields}` each.
+  # `rack.i.2.4` `rack.i.2.4` onwards (decision 242): `{index, name, fields}` each.
   def points(array, dims, fields) do
     {first, [last]} = Enum.split(fields, -1)
 
@@ -251,8 +251,8 @@ defmodule Logex.Array do
 
   @doc false
   # The lines a message gives for an array's elements, at most the first 10, then one line
-  # that counts the rest, `more.(count)` (provisional): an array of 65,536 elements every one
-  # outside its type would otherwise give a message of megabytes.
+  # that counts the rest, `more.(count)` (decision 225): an array of 65,536 elements every
+  # one outside its type would otherwise give a message of megabytes.
   def capped(lines, more), do: capped_at(Enum.split(lines, @shown_lines), more)
 
   defp capped_at({shown, []}, _more), do: shown

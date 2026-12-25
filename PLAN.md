@@ -20177,7 +20177,8 @@ by side; then RV-22 and RV-23; then RV-24; and RV-25 last, alone.
   too, beside RV-24 *(so since the answers of 2026-11-13, where it was to run beside
   RV-22)*, and after RV-27 too, tracing its marks *(so since the answers of 2026-11-14)*,
   and RV-28's *(so since RV-27's answers, the same day)*, and after RV-29, tracing its
-  marks too *(so since the answers of 2026-11-15)*.
+  marks too *(so since the answers of 2026-11-15)*. *(Built 2026-12-25, "RV-23 as built"
+  below.)*
 - **RV-24 — typespecs and Dialyzer** (decision 515, (c)). Typespecs on the host
   contract's functions, decision 514's modules, and Dialyzer, OTP's own `dialyzer` over
   the compiled modules with a table of the toolchain's applications, no dependency added,
@@ -27107,6 +27108,51 @@ runs it, no gate; `docs/implementation/testing-laws.md` says how to run and repa
   integer and 2 real rungs took 2,051,957 reductions before and after.
 - Locally, 4 cores: the cold build of Lynx's Lean library 353 s, the laws 22 s. The
   workflow has not run on GitHub.
+
+**RV-23 as built** (2026-12-25, branch `rv40` over `ac61ae8`). Decision 519's pass: each
+"provisional" mark in `lib/`, the tests, `docs/naming.md` and `docs/organisation.md`'s
+design (§4) traced against §7; README, `CONTRIBUTING.md`, `guides/`, `laws/` and the other
+documents under `docs/` hold none that is live. A mark a decision settles is that
+decision's number, a mark in the design with "RV-23" and the date where it changes what
+the text says. Only comments, documentation and two `describe` names and one test name
+change; no rule, behaviour or assertion.
+
+- *Found:* 106 live marks (occurrences of the word), `lib/` 52, the tests 20,
+  `docs/naming.md` 7, the design 27. Words that record a mark since answered ("superseding
+  ... provisional reading", a note that already names its decision) are left.
+- *Settled:* 82. *Left:* 24, each either one of the questions below or a reading with one
+  sensible answer.
+- *Stale text mended with its mark:* a comment of `Logex.Lexer` and one of
+  `real_test.exs` said a forces file still refuses `1.0e-400`, where decision 237 holds it
+  as 0.0; §4.12 said `entries!/1` refuses a real global's `0.1` from Elixir, which it
+  takes since decision 601.
+- *M6-6's readings,* left by decision 346 until a later item met them: 3, the take-out's
+  place, is the runner's own work in the share (decisions 108, 122 and 352); 5, the wait
+  for a period's write, is bounded by the write limit (353, 391 and 400); 6, a writer gone
+  down, is a failed write reported with the plant running on (275). Readings 1, 2, 4 and 7
+  are asked below.
+- *Questions for the maintainer,* the recommended option first, seven: (1) an edit stepped
+  while tripped is not written to the store, so a count it newly retains is lost at a
+  power cut: (a) the step writes the store; (b) as built. (2) A function block takes no
+  array as var_input or var_output: (a) as built, until whole-array copy; (b) both,
+  copied; (c) inputs only. (3) The period's writes: (a) a grid from the start, as built;
+  (b) counted from the last write. (4) `status/1`'s `retain`: (a) as built; (b) the
+  period and the time of the last take-out too. (5) `retain_period:`: (a) 100 to
+  3,600,000, refused with no store, as built; (b) from 10; (c) passed over with no store.
+  (6) `Logex.IO.Sim`'s writes: (a) the newest 100,000, as built; (b) every one. (7) A
+  folder reached through a link: (a) another path, as built; (b) followed.
+- *Kept as built, not asked:* brackets written apart or followed by text; the unsigned
+  conversion a bit string is told; a shift of a literal in its destination's type; the
+  warning of an all-literal shift; `Text.read/1`'s refusal of `1.0e-400`; `sqrt`'s fault
+  `read` as held; a coil on `w.[n]` as a write of `w` for a storage bit; the switch at 16
+  elements and a program's `reals`; a located overlap's refusal and the sim's `inputs:`
+  and `outputs:`.
+- *Waiting on a release* (decision 541), not asked: RV-22's questions 1, 2, 4 and 5.
+- *Found by the trace, not fixed:* the storage-bit warning says "`ote` writes `w.0`" of
+  `ote w.[n]`, and "writes `w[0]`" of `ote w[n]`, which write it only where `n` names it;
+  and RV-35's finding still stands, an `:added` report giving a block's array of an
+  elementary type as a tuple, `{:added, "s1.limits", {3, 4}}`, where a report gives a
+  list.
 
 **RV-25 as built** (2026-12-23, branch `rv25` over `afa9694`). A move: no rule, message
 or public function changes, and no test is added, removed or renamed.

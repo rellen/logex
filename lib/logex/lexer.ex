@@ -733,8 +733,9 @@ defmodule Logex.Lexer do
   # `1.0e-400`, its digits not all 0, is read as 0.0 with its spelling kept, the token
   # `{:real_lit, loc, 0.0, "1.0e-400"}`, which `Logex.Parser.underflowed?/1` tells from a
   # zero, `0.0e-400`, and its slot refuses in the same words, where until then the lexer
-  # refused it as `{:real_small, run}`, which a configuration file's reader and a forces
-  # file's still give it (provisional).
+  # refused it as `{:real_small, run}`, which `Logex.Configuration.Text.read/1` alone
+  # still gives it (provisional): since decision 237 a configuration's compile tells it
+  # in its global's words, and a forces file holds it as 0.0.
   defp held(value) when value == 0.0, do: {:ok, 0.0}
   defp held(value), do: {:ok, value}
 

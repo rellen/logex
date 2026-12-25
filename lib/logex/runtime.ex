@@ -2637,7 +2637,7 @@ defmodule Logex.Runtime do
           "got: #{Logex.Lexer.inspected(inputs)}"
       )
 
-  # Decision 222 (provisional): one call sets an array whole or by its elements, never both,
+  # Decisions 222 and 229: one call sets an array whole or by its elements, never both,
   # and each element once, `"steps[3]"` and `"steps[03]"` naming one; a line an array, in
   # name order. A program of no array has none.
   defp clashes(%Program{tags: tags} = program, inputs) do
@@ -4765,7 +4765,7 @@ defmodule Logex.Runtime do
   # rightmost bits of the destination, 0 filling on the left where it is wider and the
   # rightmost bits kept where it is narrower, a signed destination reading its top bit as
   # the sign: `int_to_dword` of -1 is 16#0000ffff and `word_to_int` of 16#ffff -1. A binary
-  # transfer is defined for every value, so its power out is its power in (provisional).
+  # transfer is defined for every value, so its power out is its power in (decision 204).
   # De-energised, nothing is written and no power passes, as `move`.
   defp evaluate({op, _, [source, destination]}, {true, env}, _scan)
        when is_map_key(@transfers, op) do
@@ -5537,7 +5537,7 @@ defmodule Logex.Runtime do
   # first handed in has held to an integer type since decision 182, refusing a program
   # edited by hand whose destination has none. Since decision 190 a program edited by hand
   # after that check is trusted, not walked again; a scan that reaches such a destination
-  # raises a pinned `ArgumentError` at it, so that nothing else escapes (provisional).
+  # raises a pinned `ArgumentError` at it, so that nothing else escapes (decision 194).
   # The lookup is the one rule's own reading, made here with no tuple, so that a scan costs
   # what it did before decision 182: a destination it does not take is handed to the rule,
   # which says what it is, or, were the two ever to differ, the type the rule finds.

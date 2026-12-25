@@ -3496,7 +3496,8 @@ two's complement.
 with its kind, `:signed` or `:unsigned`, and since then its `widens`, Figure 11's "i"
 cells, read by `Logex.Declarations.widens?/2`. A message says a signed width's misfit as
 the dint's, "does not fit in 16 bits", and an unsigned one's by its range, "is outside 0
-to 65535", the record's provisional wording; and logex's type words are listed in the
+to 65535", the record's wording until decision 177 gave every width its range (RV-23,
+2026-12-25); and logex's type words are listed in the
 table's order, `bool`, the signed widths, then the unsigned.)*
 
 **Overflow wraps** (decision 146, superseding decision 77). An integer instruction's result
@@ -3588,8 +3589,8 @@ source of another width that Figure 11 does not widen is refused naming its conv
 `dint_to_int`, and a bool with an integer told that logex has no conversion between them.
 Arithmetic and comparison keep their dint slots until M5-4, an operand of another width
 refused there with the conversion that bridges it, `int_to_dint` before a read and
-`dint_to_int` after a write, the record's provisional reading of M5-3's "`move` and every
-literal": M5-4 widens their sources.)*
+`dint_to_int` after a write, decision 175's order of work (RV-23, 2026-12-25): M5-4
+widens their sources.)*
 *(Landed for the arithmetic and the comparisons with M5-4, 2026-10-22. The slots of `add
 sub mul div neg abs` and the six comparisons take IEC's ANY_NUM, and `mod`'s ANY_INT,
 as data in `Logex.Declarations` (`in_class?/2`, a generic type's kinds of rows), so a
@@ -3632,8 +3633,9 @@ type, which M5-4's review computed in the dint, refused where it is handed in, d
 `Logex.Runtime`, one family stanza in `docs/naming.md` naming each: a source of exactly
 the `from` type, a tag of another integer type told the conversion that does the whole
 job, `sint_to_int` for an `sint` given to `dint_to_int`, and the destination of exactly
-the `to` type, the record's provisional reading, since IEC's rule 2 would let a typed
-function's input widen; a value that does not fit keeps its low bits with no power, as
+the `to` type, the record's reading then (since decision 176 the source widens by Figure
+11, as IEC's rule 2 lets a typed function's input, and the destination stays exact;
+RV-23, 2026-12-25); a value that does not fit keeps its low bits with no power, as
 an arithmetic result does.)*
 
 That is 182 mnemonics, each reserved and each owing its survey. A real into an integer
@@ -3693,10 +3695,11 @@ spelling}` wherever its text is not `Float.to_string/1` of its value, `1.5e3` or
 `-0.0` lexing as 0.0 spelled; `1.`, `.5`, `1e5`, `1.5e+3` and a dangling `1.5e` each a
 located lex error naming the number, Logix's `1.5L` B2's mistyped lexeme, told "after a
 real"; one past an lreal, `1.0e400`, named with the lreal's largest; a `_` between two
-digits of a real's runs too, `1_000.5` (provisional); and `16#ff.3` named whole as a
+digits of a real's runs too, `1_000.5` (decision 149); and `16#ff.3` named whole as a
 digit outside base 16. Its four shapes in `printer_test.exs`'s generator and
 `@required_shapes`, and 15 of the curated golden sources changing, the diff read.)*
-*(Since M5-10's review, 2026-10-23, provisional: a real literal is a value of the real its
+*(Since M5-10's review, 2026-10-23, and by decision 219 (decision 216 since refuses a
+literal below the normal range; RV-23, 2026-12-25): a real literal is a value of the real its
 slot computes in, as Logix stores an unsuffixed floating-point immediate as a REAL (RM018A
 p.870), IEC's rule for an untyped literal's type **unverified** in the extracts, where
 Ed 3 gives a typed literal, `REAL#0.1`, to name one (p.27, Table 5 feature 9, deferred by
@@ -3746,7 +3749,7 @@ an integer into a `real` is rounded once from the integer itself, since through 
 2^60 + 2^36 + 1 would round twice; a zero divisor writes 0.0 only into a real, so that a
 routine of no real writes the integer 0 it did; `sqrt` of a negative source reads the
 source as it was, an integer's an integer, into the fault's `read` (provisional); and a
-flushed subnormal passes power, as a rounding does (provisional).)*
+flushed subnormal passes power, as a rounding does (decision 217).)*
 
 **Bit strings, the bitwise instructions and bit access** (decisions 155 and 160). `byte
 word dword lword` are types of their own, IEC's, with no arithmetic: `add` of a `word` is
@@ -3815,7 +3818,7 @@ number or a bit string" (205); a `bool` is a bitwise operand, as IEC's ANY_BIT h
 BOOL, `:any_bitwise` now "a bool, a bit string or an integer", three bools computing in a
 bool, `not` writing a bool's inverse, a bool widening into a bit string by Figure 11 and
 refused beside an integer, and a bool's shifts and rotates a one-bit pattern's under
-decision 165 (206, the last provisional); a coil on a bit beside a whole write of its
+decision 165 (206; the last decision 214's, RV-23, 2026-12-25); a coil on a bit beside a whole write of its
 word or member warned in either order (207); decision 187's warning for a bit string
 (208); and a bit quoted as typed, `conveyor.03` (209).)*
 *(Landed with M5-9, 2026-10-23: `status.[n]`, one name token whose last part is a tag's
@@ -3833,7 +3836,7 @@ naming its run whole through its `]`, where they were a bare illegal `.` (provis
 a coil on it is a write of its word whole, for the second-`ote` warning and a storage bit
 in the word (provisional), and since M5-9's review a coil on it beside any write of its
 word whole, `move panel lamps` beside `ote lamps.[sel]`, is the second-`ote` warning in
-either order, as decision 207 has it for a coil on `lamps.3` (provisional). A number outside the width when its
+either order, as decision 207 has it for a coil on `lamps.3` (decision 212). A number outside the width when its
 instruction reads or writes the bit is the major fault below.)*
 *(The maintainer's answers to M5-9's questions, 2026-10-23, decisions 210 to 214: a
 `cal` whose bit number is out of range runs no body (210); a step that faults and
@@ -3876,8 +3879,8 @@ all); Logix's is 2 MB (RM094N p.85). *(Landed with M5-11, 2026-10-23, for arrays
 elementary types by literal subscripts: the spike measured a read of a tuple element at 9
 reductions against a tag's 8 and a write at 11 against 7, a map's 11 and 11, and a write
 copying about 1 ns an element, 0.2 ms into an `int[65536]` and 3 µs into an
-`int[256,256]`, so the value is a tuple of tuples and the limit 65,536 elements, both
-provisional; a connection names an element `m1.temps[3]`, an array var_input connected
+`int[256,256]`, so the value is a tuple of tuples, the routine choice below, and the limit 65,536
+elements, decision 220's; a connection names an element `m1.temps[3]`, an array var_input connected
 whole or at every element; `get/2` gives a whole array as a list; tag subscripts, arrays
 of instances and located arrays are M5-12's, M5-14's and M5-13's.)* *(M5-12, 2026-10-24:
 tag subscripts landed, `weights[slot]` and `grid[1,c]`, each read where the element is read
@@ -3888,7 +3891,8 @@ second-`ote` warning, which a coil on `lamps[slot]` beside one on `lamps[2]` dra
 either order, for a storage bit kept in the array, for an edit's block list, and in a
 configuration, where an instance that so writes a global array through its
 `var_external` writes it whole, every other writer of the array then counted whole
-(provisional). A one-dimensional element of one tag subscript reads in 21 reductions a rung
+(withdrawn by decision 236, which counts each writer by the element it writes; RV-23,
+2026-12-25). A one-dimensional element of one tag subscript reads in 21 reductions a rung
 against a literal subscript's 16; a program of none scans as it did.)* *(M5-14, 2026-10-24: arrays
 of instances landed, of every timer and counter, the long and typed ones among them, and
 of a user block's, `var gates gate[4]`, loaded from `gate.ld` beside the program, each a
@@ -3956,14 +3960,14 @@ clamps or wraps an index.
 *(Landed with M5-9, 2026-10-23, for its bit kind, `:bit_out_of_range`; the index kind
 waits for M5-12, and landed with it on 2026-10-24, `:index_out_of_range`, `read` the
 subscripts, since decision 233 a tuple, `{8}`. `%Logex.Fault{}` holds `severity` and `read`, the number read, nil for a
-zero divisor (provisional, the field's name); the instruction that reads or writes the
+zero divisor (the field's name as decision 233 gives it); the instruction that reads or writes the
 bit does nothing, a contact, a coil, `move`, a bitwise instruction or a shift, passing no
 power, and a `cal` whose operand is out of range runs nothing, its body's run dropped
 whether its copy-in or its copy-out met the number, the minor faults of a body that ran
 before its copy-out met it dropped with its run (M5-9's review), as Logix's JSR whose
 parameter is out of bounds aborts and runs no subroutine (1756-PM014O p.9: *"the JSR
 instruction aborts (the subroutine does not run)"*) and as a faulted instruction, an
-Add-On Instruction among them, *"does not run"* (p.9; provisional). A `cal` is closer to
+Add-On Instruction among them, *"does not run"* (p.9; decision 210). A `cal` is closer to
 an Add-On Instruction, an instance with its own state, than to a JSR, and there Logix
 differs from logex inside the body: *"When a fault occurs inside an Add-On Instruction,
 the remainder of the Add-On Instruction aborts"* (pp.9–10), where a major fault in a
@@ -3972,7 +3976,7 @@ do (the first question put to the maintainer after M5-9); an instruction that re
 bit, a de-energised contact or latch, checks nothing, and a de-energised `ote`, which
 writes its 0, does. `Logex.Runner` trips `{:fault, task, instance, fault}` at the end of
 the step whose run met the round's first, and a step that met one and outlasted its
-watchdog trips for the fault (provisional). Logix's manuals ask that a bit number be kept
+watchdog trips for the fault (decision 211). Logix's manuals ask that a bit number be kept
 within the integer's bits (1756-PM004L p.44) and do not say what fault one past it raises;
 4/20 is the subscript's (1756-RM018A p.884, 1756-PM014O p.20), so that logex's bit kind is
 Logix's 4/20 by analogy, **unverified** for a bit. Logix runs on past a fault its handler
@@ -4011,10 +4015,12 @@ the runner, a force held to the word and spelled in the forces file as the integ
 within its range, stored as its nearest real, the sim taking a float since; a force held
 at that value, `16777217` forced as 16777216.0; the forces file's line read only as the
 runner writes it, so that `fan_hz 0.10000000149011612` and `big 3` are refused, each told
-the line the runner would write, `fan_hz 0.1` and `big 3.0` (provisional words); and
+the line the runner would write, `fan_hz 0.1` and `big 3.0` (words decision 218 has
+since retired); and
 `print/1` spelling a real global's initial value as the forces file does, a real global's
 initial value that is no value of its type, `0.1` given from Elixir to a `real`, refused
-by `entries!/1`, a line's read as its nearest (provisional).)*
+by `entries!/1`, a line's read as its nearest (RV-23, 2026-12-25: decision 601 since has
+`print/1` write every configuration `new!/1` accepts; a line's read is decision 219's).)*
 *(Changed by decision 218, 2026-10-23: a real point's line in the forces file is any number
 the lexer reads as one literal, `fan_hz 37.50`, `3.75e1` or `37`, held at its nearest
 value, the next force or unforce writing the file in the runner's spelling; an integer or
@@ -4025,8 +4031,9 @@ of the element type, read, written and forced by its name, a cycle's input keyed
 `temps[3]` and placed in its array, each output element given by its own name, the forces
 file's line `temps[3] 37.5`; a range that overlaps another point refused naming both,
 once a pair, at the first address they share; and an online edit's located-I/O refusal
-naming the range, `card.i.0` to `card.i.7`. The record's readings where it is silent,
-each provisional: an address's last field counts up, `rack.i.2.4` the first of
+naming the range, `card.i.0` to `card.i.7`. The record's readings where it is silent
+(settled by decisions 151, 241 to 245 and 576, the overlap's words and the sim's options
+apart; RV-23, 2026-12-25): an address's last field counts up, `rack.i.2.4` the first of
 `rack.i.2.4` onwards, the elements' order the rightmost subscript fastest; the array named
 whole is no point, refused as an input, a force and a forces file's line, told its
 elements, where Logix's module data is one tag; a located array takes no initial list,
@@ -4035,7 +4042,8 @@ drives only by element, is warned of the elements left at 0; one grown or moved 
 refused for its range beside its type; and `Logex.IO.Sim`'s `inputs:` and `outputs:`
 are what makes "a range past an adapter's points" a refusal at bind, an adapter's own
 `check/3` being where a real card's size would be said.)*
-*(Changed by M5-13's review, 2026-10-24, each provisional: a program's write through its
+*(Changed by M5-13's review, 2026-10-24 (what a write drives is decision 245's, the
+switch at 16 still provisional): a program's write through its
 `var_external` drives what it writes of an array of output points, `ote lamps[2]` that
 element alone and a write through a tag subscript the array whole, as decision 236
 counts a writer, where any such write drove the array whole; and a cycle's elements
@@ -4193,13 +4201,14 @@ long timers with M5-6, the same day, alike.)*
   on `lamps[2]` in either order the second-`ote` warning; since M5-12's review a write
   through a tag subscript, `move 0 faults[slot]`, beside a coil on a bit of an element of
   the array, `ote faults[2].1`, in either order, the second-`ote` warning too, by decisions
-  207 and 221, a bool array's element beside a coil still warned of nothing, provisional.)*
+  207 and 221, a bool array's element beside a coil still warned of nothing until decision 235,
+  which warns it; RV-23, 2026-12-25.)*
 - *A bitwise instruction's power out is its power in*, since it cannot fail; over no
   power where a shift drops a 1, which IEC does not call an error. *(Amended by decision
   165: a shift or rotate whose count is a tag negative at run time passes no power.)*
   *(Landed with M5-8, 2026-10-23, and so, the record's reading, for the 76 bit-string
   conversions, each a binary transfer defined for every value, whose power out is its
-  power in where an integer conversion that does not fit passes none (provisional).)*
+  power in where an integer conversion that does not fit passes none (decision 204).)*
 - *A counter's or timer's instruction runs every typed variant of its kind*, `ton` a
   `ton_ltime`, `ctu` a `ctu_int`, its preset judged in its instance's type and unit; over
   an instruction for each variant, `ton_ltime lt 30000000000`, twelve more mnemonics in
@@ -4795,8 +4804,8 @@ retain r bool` is refused by a clause of its own, and `retain` is not reserved.
   do, a store miscounted or cut short told its end line alone and 531's refusal at the
   next try, the way out once, where it was told beside the count (544); and the renamed
   configuration's refusal ends with the full way out, which copies the store first, the
-  way out told once a refusal, at the first line that tells it (provisional, `PLAN.md`'s
-  RV-29), a refusal for what a hand can mend telling none (545). The marks above are these
+  way out told once a refusal, at the first line that tells it (decision 573, RV-23,
+  2026-12-25), a refusal for what a hand can mend telling none (545). The marks above are these
   decisions' numbers, the line decision 539 refuses at, the `resource` line, decision
   543's, as built.)* *(Decision 604, RV-34, 2026-11-27: the header is `logex retain 4`,
   and a line `digest <md5>` stands before the end line, counted by it: the MD5 of every
@@ -4830,8 +4839,8 @@ retain r bool` is refused by a clause of its own, and `retain` is not reserved.
   that gives the digest of the value lines gives the scheme's word with it, what to write
   whole; and a store whose naming lines name a scheme other than the writer's is laid
   beside the start's program digested by that scheme, so that it warns of what differs
-  alone. The table, the any-case word and the refusals' forms are the builder's readings,
-  provisional, `PLAN.md`'s RV-34.)*
+  alone. The table, the any-case word and the refusals' forms are decisions 677 to 681's
+  (RV-23, 2026-12-25).)*
 - *An old store against a changed program* (decision 277): a stored value is kept only
   where the configuration has an instance of its name running the same program type,
   whose program declares the path retained, of exactly the stored type (an array of the
@@ -15107,6 +15116,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      against decisions 144–346, as RV-1 did for 343–345, makes the settled ones the
      decision's number, and puts the rest to the maintainer, grouped by what an operator
      sees. IEC and Logix have no bearing on the record's own marks. RV-23 is the pass.
+     *(Built by RV-23, 2026-12-25: each mark a decision settles made its number; the rest
+     put to the maintainer, `PLAN.md`'s "RV-23 as built".)*
 
 520. **A long program's refusals (the review after Milestone 6),** RV-8's question 8
      (RV-8's review): a box counter's program of some 280 KB in which a renamed tag leaves

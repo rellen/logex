@@ -457,7 +457,7 @@ defmodule Logex.Walk do
   # M5-14 (decision 154): a member of an element of an array of instances by the element's
   # path, `lane_c[1].pv`, and one a tag subscripts, which may write that member of any
   # element, as that member of each element, `lane_c[0].pv` to `lane_c[3].pv`
-  # (provisional); a bit of one is a write of its member.
+  # (decisions 251 and 253); a bit of one is a write of its member.
   defp member_paths({:member, _, {:element, _, array, index, _name}, members}),
     do: [Enum.join([Logex.Array.name(array, index) | members], ".")]
 

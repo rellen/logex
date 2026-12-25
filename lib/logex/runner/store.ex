@@ -148,8 +148,8 @@ defmodule Logex.Runner.Store do
     do: %{retain | period: %{periodic | next: next_due(periodic, at)}}
 
   # The period's take-out is the runner's own work, between rounds, never inside one, and
-  # it moves no round's due time (decisions 108 and 122, restated for the period,
-  # provisional): with untimed programs, first in the share's slot that comes at or after
+  # it moves no round's due time (decisions 108 and 122, restated for the period by
+  # decision 352): with untimed programs, first in the share's slot that comes at or after
   # its due time, out of the slot's S ms, before the requests that waited; with none, at
   # the wake of its due time, or just after the round that runs at it or is running then,
   # its outputs written, so that a round owed at that time runs first. While tripped the
@@ -291,11 +291,11 @@ defmodule Logex.Runner.Store do
   # writer's write in progress waited for and any pending one dropped, so that the
   # event's write is the last on disk (decision 275). The wait is bounded as a device's
   # close was, by the write limit in real time (decision 400); a writer that has not
-  # answered by then is killed, its write reported failed, `:timeout`, the store the old
-  # or the new, and a new writer started at the next period (provisional). A writer gone
-  # down before it answered, whose exit the runner has not yet handled, is taken as gone at
-  # once, its write reported `{:down, reason}` as writer_down/2 reports it, never waited on
-  # to its deadline (M6-6's review).
+  # answered by then is killed, its write reported `:timeout` and the store named
+  # `unknown`, the old or the new (decisions 353, 391 and 400), and a new writer started at
+  # the next period. A writer gone down before it answered, whose exit the runner has not
+  # yet handled, is taken as gone at once, its write reported `{:down, reason}` as
+  # writer_down/2 reports it, never waited on to its deadline (M6-6's review).
   defp drained_writer(%{retain: %{period: %{busy: true, writer: pid}}} = state) do
     receive do
       {Writer, ^pid, at, result} ->
@@ -344,7 +344,8 @@ defmodule Logex.Runner.Store do
   end
 
   # A writer gone down, which the runner traps: the write it held reported failed,
-  # `{:down, reason}`, and the image that waited handed to a new one (provisional).
+  # `{:down, reason}`, and the image that waited handed to a new one (decision 275: a
+  # failed write reported, the plant running on).
   def writer_down(%{retain: %{period: %{busy: true}}} = state, reason) do
     {_failed, state} = noted({:error, {:down, reason}}, nil, state)
     next_write(put_period(state, %{timer_off(state.retain.period) | writer: nil, busy: false}))

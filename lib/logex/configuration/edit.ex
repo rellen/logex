@@ -2151,7 +2151,8 @@ defmodule Logex.Configuration.Edit do
   # global whose qualifier the edit changes from no `retain` to `retain`, or back, is
   # reported by its name with the value it holds, which the next warm restart keeps or no
   # longer keeps, and nothing is written. `non_retain` and none are one, neither retained,
-  # so a change between them reports nothing (provisional).
+  # so a change between them reports nothing (decision 299: `non_retain` states the
+  # default).
   defp requalified(acc, nil, _global), do: acc
 
   defp requalified(acc, %Configuration.Global{retain: :retain}, %Configuration.Global{

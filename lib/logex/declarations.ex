@@ -904,7 +904,7 @@ defmodule Logex.Declarations do
   nothing; since M5-13's review a scalar's line refused for its initial value alone,
   `var r int 40000` or `var r real 1.0e-40`, declares its tag with none, so that its uses
   are checked and not each told it is undeclared, as an array refused for its initial list
-  is (provisional).
+  is (decision 247).
 
   `kind` is the routine's, `:program` or `{:block, name}` (`Logex.Compiler`): since M6-1 a
   program's `var_input` takes no qualifier, a block's does (decision 268), refused at its
@@ -1119,7 +1119,7 @@ defmodule Logex.Declarations do
   # one, once.
   defp again({nil, nil, rest}, _word, rest, {kw, types}), do: shape(rest, kw, types)
 
-  # M6-2's review (provisional reading 2): a line refused for its qualifiers alone still
+  # Decision 294 (M6-2's review): a line refused for its qualifiers alone still
   # declares its tag, with none, since neither of two can be taken, so that its uses are
   # checked (`:refused`, declared/5).
   defp again({_retain, second, rest}, word, _words, {kw, types}),
@@ -1152,7 +1152,7 @@ defmodule Logex.Declarations do
 
   # M6-1: a qualifier anywhere but straight after the section word is told where it goes.
   # Since M6-2's review the line is read without it and declares its tag, with the
-  # qualifier in its place where it has one and none otherwise (provisional reading 2).
+  # qualifier in its place where it has one and none otherwise (decision 294).
   # Since RV-2's review a section that takes no qualifier, a program's var_input or a
   # var_external, is told so instead, as where the qualifier stands in its place: moved
   # there it would still be refused (refusal/3).
@@ -1275,14 +1275,14 @@ defmodule Logex.Declarations do
       {checked_recovered(tag),
        Enum.reverse(Enum.map(messages, &diagnostic(line, &1)), diagnostics)}
 
-  # M5-13's review (provisional): a scalar whose line is refused for its initial value
+  # Decision 247 (M5-13's review): a scalar whose line is refused for its initial value
   # alone is declared with none, its type plainly known, as an array refused for its list
   # is (`recovered/1`); refused for anything else, it declares nothing, as before.
   defp checked_recovered(%Tag{type: type, initial: initial} = tag)
        when is_atom(type) and initial != nil,
        do: recover(check(%{tag | initial: nil}), %{tag | initial: nil})
 
-  # M6-1 (provisional): so is one refused for its qualifier alone, `var_external retain e
+  # Decision 294 (M6-1): so is one refused for its qualifier alone, `var_external retain e
   # bool`, declared with none, its uses checked.
   defp checked_recovered(%Tag{retain: retain} = tag) when retain != nil,
     do: recover(check(%{tag | retain: nil}), %{tag | retain: nil})
@@ -1756,7 +1756,7 @@ defmodule Logex.Declarations do
 
   # M5-11 (decision 151): an array of an elementary type, of one to three dimensions, each
   # of 1 element or more, and of 65,536 elements in all at most (§4.12's proposal, which
-  # M5-11's spike measured; provisional), each refusal naming the tag.
+  # M5-11's spike measured; decision 220), each refusal naming the tag.
   defp array_type(name, {:array, type, dims}) when type in @type_atoms,
     do: dimensions(counts?(dims), name, dims)
 

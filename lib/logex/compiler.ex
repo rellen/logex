@@ -2731,7 +2731,7 @@ defmodule Logex.Compiler do
 
   defp slot_operands(_slots, _operands, _scope, _whole), do: []
 
-  # M5-10's review (provisional): a real literal is a value of the real its slot computes
+  # Decision 219 (M5-10's review): a real literal is a value of the real its slot computes
   # in, as Logix stores an unsuffixed floating-point immediate as a REAL (1756-RM018A
   # p.870), IEC's rule for an untyped literal's type unverified: a conversion's source its
   # `from` type, `real_to_int 0.1 i` a `real`'s 0.1; `move`, the arithmetic and `sqrt`
@@ -2932,7 +2932,7 @@ defmodule Logex.Compiler do
   defp container_type(_nothing), do: nil
 
   # A bit carries its name as written, `status.03`, which a message quotes (decision 202's
-  # rule for a literal, provisional for a bit's number); its number is its value.
+  # rule for a literal, decisions 209 and 213 for a bit's number); its number is its value.
   defp bit_ir_of(nil, _n, path, {{line, _name}, _scope}), do: {:member, line, path}
   # A number outside the bits, `status.[-1]` or `status.16`, which is refused, lowers as
   # nothing a scan runs, and since RV-2 (M13) one past them is judged before its mask is
@@ -3005,8 +3005,8 @@ defmodule Logex.Compiler do
   # (@type_names), is a conversion mistyped, and is told the nearest conversion from that
   # type too, `int_to_dnt` told `int_to_dint`; one between two types that logex lacks,
   # `int_to_bool` or `int_to_string`, keeps the list alone. The nearest is the whole
-  # word's, as any other did-you-mean finds it (Logex.Declarations.suggest/4),
-  # provisional (PLAN.md's RV-36, question 1).
+  # word's, as any other did-you-mean finds it (Logex.Declarations.suggest/4;
+  # decision 696).
   defp unknown_word(_reserved, word) do
     lowered = String.downcase(word)
     converting_from(String.split(lowered, ["_to_", "_trunc_"], parts: 2), word, lowered)
@@ -3066,8 +3066,8 @@ defmodule Logex.Compiler do
   # neither gives a mnemonic is offered the one with two letters next to each other
   # swapped, in the same order, `oet` told `ote`, so that every suggestion given before it
   # stands; a longer word is the search's alone, which a swap moves little. That the swap
-  # is of neighbours, comes after a letter's edit and is of three letters only is
-  # provisional (PLAN.md's RV-36, question 3). Another system's word is offered as any
+  # is of neighbours, comes after a letter's edit and is of three letters only is decision
+  # 698. Another system's word is offered as any
   # other, but `out`, the energize coil in other vendors' ladder, which the swap would
   # tell `otu`, the unlatch: it is told `ote` (decision 695).
   defp nearest_word(word, lowered),
@@ -5009,7 +5009,7 @@ defmodule Logex.Compiler do
 
   # Decision 189: a literal source names the narrowest signed type its negation fits, the
   # value `neg` writes, `neg -128 count` an int; and, since the literal is judged in the
-  # destination's type, one the literal fits too (provisional), `neg 128 count` an int.
+  # destination's type, one the literal fits too (decision 195), `neg 128 count` an int.
   defp signed_suggested([{:value, _class, {:literal, value, literal}}], destination),
     do: literal_into(Enum.find(@signed, &both_fit?(&1, value)), {value, literal}, destination)
 

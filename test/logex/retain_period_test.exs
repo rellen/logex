@@ -593,7 +593,8 @@ defmodule Logex.RetainPeriodTest do
     end
 
     # A writer that does not answer by the write limit, in real time, is killed, its write
-    # reported failed, `:timeout`, and the stop's write made all the same (provisional).
+    # reported failed, `:timeout`, and the stop's write made all the same (decisions 353
+    # and 400).
     # Since decision 353 the stop's own write has that time too, so the limit is 410 here,
     # where at 70 a loaded machine's sync missed it; the idle watchdog of 400 and a poll
     # period stood for it before decision 400 (RV-11) gave it `write_limit:`.
@@ -615,7 +616,7 @@ defmodule Logex.RetainPeriodTest do
     end
 
     # A writer gone down is reported, `{:down, reason}`, where it held a write, and the
-    # next period's write is made by a new one (provisional).
+    # next period's write is made by a new one (decision 275).
     test "a writer gone down is reported and a new one writes the next period",
          %{tmp_dir: dir} do
       rig = rig(dir)

@@ -134,7 +134,7 @@ defmodule Logex.LocatedArrayTest do
                  )
 
       # Two dimensions, the rightmost subscript fastest; a hierarchical address counting up
-      # in its last field (provisional).
+      # in its last field (decisions 151 and 242).
       {:ok, c} =
         compiled(
           with_points(

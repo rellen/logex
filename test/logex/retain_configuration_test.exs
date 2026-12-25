@@ -582,7 +582,7 @@ defmodule Logex.RetainConfigurationTest do
 
   describe "M6-3: decision 272, located globals and outputs" do
     test "a located global takes no `retain`, an input, an output and an array of them, from " <>
-           "text and from Elixir; `non_retain` is taken (provisional)" do
+           "text and from Elixir; `non_retain` is taken (decision 299)" do
       source = """
       var_global retain eye_1 bool at panel.i.0
       var_global retain lamp_q bool at panel.q.0

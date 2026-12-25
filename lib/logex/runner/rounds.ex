@@ -159,7 +159,7 @@ defmodule Logex.Runner.Rounds do
   # major fault trips at its end, before the round's write and before any later step of
   # the round, naming the first, `{:fault, task, instance, fault}` (decisions 153 and 160),
   # the step's own run having scanned every instance it holds; a step that met one and
-  # outlasted its watchdog too is tripped for the fault, which came first (provisional).
+  # outlasted its watchdog too is tripped for the fault, which came first (decision 211).
   defp stepped({:ok, {runtime, ran}}, kind, task, begun, {state, timed, events, times}) do
     events = Enum.reverse(ran, events)
     state = %{state | runtime: runtime, in_round: events}

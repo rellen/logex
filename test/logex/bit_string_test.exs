@@ -1747,7 +1747,7 @@ defmodule Logex.BitStringTest do
     end
 
     # Decision 187 for a bit string, which compares as unsigned: a comparison at its limits
-    # whose result never changes is warned of as on a uint (provisional).
+    # whose result never changes is warned of as on a uint (decision 208).
     test "a comparison of a bit string with a literal at its limit is warned of" do
       for type <- @strings do
         {_low, high} = limits(type)
@@ -1810,7 +1810,7 @@ defmodule Logex.BitStringTest do
     end
 
     # A bit's number is quoted as written, `w.03`, wherever a warning or a refusal names
-    # the bit, as decision 202 quotes a literal (provisional).
+    # the bit, as decision 202 quotes a literal (decision 209).
     test "a bit is quoted as written in every warning and refusal that names it" do
       {:ok, p} =
         Logex.compile(

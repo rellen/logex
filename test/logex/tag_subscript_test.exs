@@ -688,7 +688,7 @@ defmodule Logex.TagSubscriptTest do
     end
   end
 
-  describe "the warnings (provisional)" do
+  describe "the warnings (decisions 235 and 246)" do
     @later "the last one in the scan decides it"
 
     test "a coil on an element a tag subscripts is a coil in its array whole" do
@@ -859,7 +859,7 @@ defmodule Logex.TagSubscriptTest do
       end
 
       # Two coils through the very tag are two coils, as `ote l[2]` twice is, and since
-      # M5-14's review (provisional) told so in its words, as `ote w.[n]` twice is: the
+      # M5-14's review (decision 256) told so in its words, as `ote w.[n]` twice is: the
       # element already has an `ote`, never that its array "may" be written.
       for {rungs, warning} <- [
             {"xic a ote l[i]\nxic a ote l[i]",
@@ -2238,7 +2238,7 @@ defmodule Logex.TagSubscriptTest do
              ]
     end
 
-    # Decision 239 (provisional for this case, which the question did not ask): two
+    # Decisions 239 and 249: two
     # instances that write the same elements, neither through a tag subscript, are told
     # once too, the later naming them together.
     test "an instance writing the elements another writes is told once, naming them" do

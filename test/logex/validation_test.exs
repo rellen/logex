@@ -871,7 +871,7 @@ defmodule Logex.ValidationTest do
                "line 7: `q` is not declared",
                # Since M6-2's review the line refused for its qualifier alone declares `r`,
                # its uses checked, as `c`'s refused for its initial value alone does
-               # (provisional reading 2), where until then line 8 was told `r` is not
+               # (decision 294), where until then line 8 was told `r` is not
                # declared.
                # M6-1: `retain` is a keyword, reserved, where until then it was a name.
                "line 9: `xic` expects a tag, found the keyword `retain`",
@@ -879,7 +879,7 @@ defmodule Logex.ValidationTest do
              ]
     end
 
-    # M5-13's review (provisional): a scalar's line refused for its initial value alone
+    # Decision 247 (M5-13's review): a scalar's line refused for its initial value alone
     # declares its tag with none, as an array refused for its initial list is, so its uses
     # are checked as any tag's, and told nothing of being undeclared.
     test "a scalar refused for its initial value alone is declared with none, its uses checked" do

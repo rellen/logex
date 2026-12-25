@@ -1215,7 +1215,7 @@ defmodule Logex.ApiContractTest.RunnerWalk do
   # first given the store renamed, its configuration's line naming another configuration,
   # and is told that a renamed configuration starts only cold, with the full way out; and
   # then the renamed store with its `resource` line taken away and its count mended, told
-  # both, the way out once, at line 2 (provisional, `PLAN.md`'s RV-29). RV-29's review:
+  # both, the way out once, at line 2 (decision 573). RV-29's review:
   # decision 544's cut half and 545's way out once beside a cut restated too, the store
   # with its `resource` line taken away cut short after its last line of values, its end
   # line lost, told the cut alone, with the way out, where the first half is drawn, and,

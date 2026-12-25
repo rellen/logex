@@ -439,7 +439,7 @@ defmodule Logex.RealTest do
     end
   end
 
-  # M5-10's review (provisional): a real literal is a value of the real its slot computes
+  # Decision 219 (M5-10's review): a real literal is a value of the real its slot computes
   # in, as Logix stores an unsuffixed floating-point immediate as a REAL (1756-RM018A
   # p.870), IEC's rule for an untyped literal's type unverified, so a setpoint moved into a
   # `real` and compared with the very literal is reached. Each is restated through the
@@ -2362,8 +2362,9 @@ defmodule Logex.RealTest do
   # Decision 231: a literal no double holds but 0.0, `1.0e-400`, is the spelled leaf of 0.0,
   # `{:real_lit, line, 0.0, "1.0e-400"}`, which every slot that judges a literal refuses,
   # naming the instruction and the tag, in decision 228's words; a zero written any way is
-  # 0.0; and a configuration file and a forces file, which have no instruction, refuse it
-  # as the lexer did until then (provisional).
+  # 0.0; and `Logex.Configuration.Text.read/1`, which has no instruction to name, refuses
+  # it as the lexer did until then (provisional), where since decision 237 a
+  # configuration tells it in its global's words and a forces file holds it as 0.0.
   describe "a literal no double holds but 0.0 (decision 231)" do
     @too_near "is too near 0.0 for an lreal, whose smallest above 0.0 is " <>
                 "2.2250738585072014e-308: it would be written as 0.0"

@@ -5773,7 +5773,7 @@ defmodule Logex.RetainStoreTest do
     # the copy, so that every refusal that tells a way out tells the same words; and a store
     # refused for what a hand can mend, a junk line, a digest mistyped or a miscount, tells
     # none, so that an operator mends it and keeps the count. The way out is told once a
-    # refusal, at the first line that tells it (provisional, `PLAN.md`'s RV-29): a store
+    # refusal, at the first line that tells it (decision 573): a store
     # told the renamed configuration beside a naming refusal, decision 531's, 535's or
     # 539's, or beside a cut, is told it at line 2, or at line 1 where 535's comes first,
     # the other line ending at what is missing. Through the runner, a warm start is refused
@@ -5870,7 +5870,7 @@ defmodule Logex.RetainStoreTest do
     # have, put unbounded, cut the line inside the way out, and since the way out is told
     # once a refusal, at that line, a naming refusal beside it, 531's at line 3, the
     # refusal told it nowhere. Alone, beside 531's refusal and beside a cut, the way out
-    # whole, once (provisional, the name cut at 60 bytes, `PLAN.md`'s RV-29, question 2).
+    # whole, once (decision 574, the name cut at 60 bytes).
     test "a long configuration name is quoted bounded, the way out kept whole" do
       config = configured()
       at = ~U[2026-10-30 14:00:00Z]

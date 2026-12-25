@@ -3141,7 +3141,7 @@ defmodule Logex.Configuration do
         "nothing in one is named so"
 
   # M5-11: a name with a subscript, `ws[0]`, where a global is wanted whole, a task's
-  # single, names no global (provisional reading 8), and no line declares one so; a
+  # single, names no global (decision 223), and no line declares one so; a
   # connection's far end takes an element since decision 223 (element_global/4).
   defp unnamed(false, :global, name, world, type),
     do: subscripted(String.split(name, "[", parts: 2), name, world, type)
@@ -4701,11 +4701,12 @@ defmodule Logex.Configuration do
     do: [warning(global.line, "#{quoted(global.name)} is declared but nothing uses it")]
 
   # M5-13: an array of output points driven element by element is told the elements
-  # nothing drives, each at 0; one a connection drives whole is driven (provisional). Since
+  # nothing drives, each at 0; one a connection drives whole is driven (decision 223).
+  # Since
   # M5-13's review a program's write through its var_external drives what it writes, as
   # decision 236 counts a writer: each element it writes, `ote lq[1]` driving `lq[1]` alone,
   # and the array whole where it writes through a tag subscript, `ote lq[slot]`
-  # (`written_of/2`, provisional), where until then any such write drove the array whole.
+  # (`written_of/2`, decision 245), where until then any such write drove the array whole.
   #
   # An array whose sizes are refused takes no address, as `occupied/3` has it, so it is
   # warned of nothing: its elements are never listed one by one (the review after

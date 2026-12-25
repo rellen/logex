@@ -1375,7 +1375,7 @@ defmodule Logex.TripTest do
     end
 
     # A step that met a major fault and outlasted its watchdog is tripped for the fault,
-    # which came first (provisional).
+    # which came first (decision 211).
     test "a fault and a watchdog on one step trip for the fault" do
       text =
         "task fast interval 10 priority 1 watchdog 50\nvar_global faults word at panel.i.0\n" <>

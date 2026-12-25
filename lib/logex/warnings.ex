@@ -525,7 +525,7 @@ defmodule Logex.Warnings do
   # bool decides it, and so does any instruction that writes its word whole, `move x
   # status`: either after the other is the second-`ote` warning, at its own line, citing
   # the first in its words. Since M5-8's review so for a bit of a member and a write of the
-  # member whole, `ote c.pv.3` and `move x c.pv` (provisional reading 9). A bit is keyed by
+  # member whole, `ote c.pv.3` and `move x c.pv` (decision 207). A bit is keyed by
   # its number's value and quoted as written, `status.03`. A program with no coil on a bit
   # has no whole write to compare, and none is looked for.
   defp second_otes(instructions, tags, owners) do
@@ -1898,7 +1898,7 @@ defmodule Logex.Warnings do
   # of the array whole through one, is told the array the first may write; after a coil
   # on a literal element or a bit of one, or a write of an element whole, it is told that
   # element too, `w[1].3`, which it may not name, both being in the array.
-  # M5-14's review (provisional): after a coil through the very tags, `ote lamps[slot]`
+  # Decision 256 (M5-14's review): after a coil through the very tags, `ote lamps[slot]`
   # twice, it is told the element already has one, as `ote lamps[2]` twice and `ote w.[n]`
   # twice are, two coils through the very tag being two coils (decision 246).
   defp array_coil({:very, first}, _bitted, _written, _some, {_array, {line, _}, shown}),
@@ -2232,7 +2232,7 @@ defmodule Logex.Warnings do
   defp whole({:member, _, {:element, _, array, index, _element}, members}),
     do: [{Enum.join([Logex.Array.name(array, index) | members], "."), array}]
 
-  # M5-9 (decision 160, provisional): a write of a bit whose number a tag holds may reach
+  # M5-9 (decisions 160, 235 and 246): a write of a bit whose number a tag holds may reach
   # any bit of its word, so it is a write of the word whole, as a write through a tag
   # subscript is of its array (§4.12's routine choice).
   defp whole({:bit_at, _, [container | _] = path, _index, _width, _name}),
@@ -2318,7 +2318,7 @@ defmodule Logex.Warnings do
   defp target({:element, _, array, index, shown} = element, line, symbol),
     do: [{:coil, Walk.bit_name(element), nil, array, {line, symbol}, shown, placed(index)}]
 
-  # M5-9 (provisional): a coil on a bit whose number a tag holds decides whichever bit the
+  # M5-9 (decision 212): a coil on a bit whose number a tag holds decides whichever bit the
   # number names, so it is a coil on its word whole, keyed by the word: a second one on the
   # word, `ote s.[n]` beside `ote s.[m]`, is the second-`ote` warning, and so is a coil on
   # a bit of the word, `ote s.3`, and, since M5-9's review, any write of the word whole,
@@ -2824,7 +2824,7 @@ defmodule Logex.Warnings do
   # An operand's integer type, a tag's or a member's of the built-in instance that holds
   # it; anything else, a bool or a member of a user block's instance, which no comparison
   # takes, is passed over. Since M5-8's review a bit string too, which compares as unsigned
-  # (decision 155), so `ge status 0` on a `word` is warned as on a `uint` (provisional).
+  # (decision 155), so `ge status 0` on a `word` is warned as on a `uint` (decision 208).
   @integers Declarations.integers() ++ Declarations.bit_strings()
 
   defp integer_type({:name, _, name}, tags), do: of_integer(Map.get(tags, name))

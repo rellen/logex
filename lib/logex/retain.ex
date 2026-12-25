@@ -893,7 +893,7 @@ defmodule Logex.Retain do
   # start sets it back to its initial value (decision 545).
   defp way_out(text), do: {:way_out, text}
 
-  # The way out told once a refusal (provisional, `PLAN.md`'s RV-29): at the first line, in
+  # The way out told once a refusal (decision 573): at the first line, in
   # line order, of the refusal's lines that tell it, so that a store told the renamed
   # configuration and a naming refusal, or a cut, is told it once, at line 2 or, where
   # decision 535's refusal comes first, at line 1, the lines after it ending at what they
@@ -1127,7 +1127,7 @@ defmodule Logex.Retain do
   # among them since RV-29's review, so that the line keeps the way out within the 1,000
   # bytes `Logex.Refusal` shows of a line, where a name of some 650 bytes or more, which a
   # configuration may have, pushed it past them and the refusal told it nowhere
-  # (provisional, the name cut at 60 bytes, `PLAN.md`'s RV-29, question 2).
+  # (decision 574, the name cut at 60 bytes).
   defp configuration(["configuration", stored, "written", time], _text, name),
     do:
       [

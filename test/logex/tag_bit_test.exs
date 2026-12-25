@@ -357,7 +357,7 @@ defmodule Logex.TagBitTest do
                {%{"runs" => 1, "runs2" => 1, "passed" => 1, "q" => 1, "out" => 0x8000}, []}
     end
 
-    # M5-9's review (provisional reading 2): a copy-out that meets a number out of range
+    # Decision 210 (M5-9's review): a copy-out that meets a number out of range
     # drops the body's run whole, its minor faults among it, so the scan gives the `cal`'s
     # major fault alone.
     test "a `cal` whose copy-out is out of range drops its body's minor faults with its run" do
@@ -540,7 +540,7 @@ defmodule Logex.TagBitTest do
     end
   end
 
-  describe "the warnings (provisional)" do
+  describe "the warnings (decisions 207 and 212)" do
     test "a coil on a bit a tag numbers is a coil on its word whole" do
       head = "var w word\nvar_input n int\nvar_input m int\nvar_input a bool\n"
 
