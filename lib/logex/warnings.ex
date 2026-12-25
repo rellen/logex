@@ -2679,7 +2679,7 @@ defmodule Logex.Warnings do
 
   # M3-3: an arithmetic instruction whose every source is a literal compiles, as IEC's
   # ADD(2, 3) does, but its result never changes. Since M5-8 so does a bitwise one, a
-  # shift's count among its sources, `shl 1 3 mask` (provisional, decisions 98 and 178).
+  # shift's count among its sources, `shl 1 3 mask` (decisions 98, 178 and 713).
   @arithmetic [:add, :sub, :mul, :div, :mod, :and, :or, :xor, :shl, :shr, :rol, :ror]
 
   defp constant({symbol, line, [a, b, _destination]})

@@ -1726,7 +1726,7 @@ to `dint`, are the words of `PLAN.md` M1-3's declaration lines, surveyed before 
 
 *(Amended 2026-10-23, `docs/organisation.md` decision 206: IEC's IN is ANY_BIT, which holds BOOL, so the source and destination may be bools, a one-bit pattern under decision 165's rules (since RV-23, 2026-12-25, settled: decision 214 computes a shift in its source's type): a shift by 0 writes the source, by 1 or more 0, a rotate by any count of 0 or more the source, and a negative tag count the source with no power. The count stays an integer, a bool count refused.)*
 
-*(Amended 2026-10-23, `docs/organisation.md` decision 214: the shift is within the source's width, IEC's OUT of IN's type (Table 30), and the result is widened into `dst` by value, so `shl` of a `byte` 16#81 by 4 into a `word` writes 16#0010, the high bits shifted out of the byte, and a count of 8 or more writes 0; a literal source computes in `dst`'s type, as its slot judges it (provisional).)*
+*(Amended 2026-10-23, `docs/organisation.md` decision 214: the shift is within the source's width, IEC's OUT of IN's type (Table 30), and the result is widened into `dst` by value, so `shl` of a `byte` 16#81 by 4 into a `word` writes 16#0010, the high bits shifted out of the byte, and a count of 8 or more writes 0; a literal source computes in `dst`'s type, as its slot judges it (decision 713).)*
 
 ### `shr` — shift a value right by a count, into a tag
 

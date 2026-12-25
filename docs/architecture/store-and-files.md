@@ -37,7 +37,7 @@ These are the 3 starts of a runner, by what they do with the store:
 
 ```mermaid
 flowchart TB
-  subgraph W["Write: a stop, the period, a cold start or a cold restart"]
+  subgraph W["Write: a stop, the period, a cold start, a cold restart or an edit of a tripped runner"]
     direction LR
     res["Resource"] -->|"retained/1"| img["Retained image"]
     img -->|"encode/3"| tmp[("box.retain.tmp")]

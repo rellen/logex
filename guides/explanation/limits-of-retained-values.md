@@ -35,6 +35,8 @@ The runner writes the store at these events:
 - a start with no store file, or with `start: :cold`
 - each period of the option `retain_period:`, while the runner is not tripped
 - a [trip](../reference/glossary.md#trip) and a stop
+- a step of an [online edit](../reference/glossary.md#online-edit) while the runner is
+  tripped
 - a [cold restart](../reference/glossary.md#cold-restart)
 
 It does not write the store at a warm start, at a warm restart, or at a crash or a kill.
@@ -48,8 +50,9 @@ each change after that write:
   write in progress.
 - If the writes fail, for example on a full disk, the loss is each change after the last
   good write.
-- While the runner is tripped, the loss includes each change that a step of an
-  [online edit](../reference/glossary.md#online-edit) makes.
+
+While the runner is tripped, it has no periodic write. Thus a step of an online edit that
+changes values or retention writes the store itself, before the call returns.
 
 ```mermaid
 sequenceDiagram

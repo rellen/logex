@@ -734,7 +734,7 @@ defmodule Logex.Lexer do
   # `{:real_lit, loc, 0.0, "1.0e-400"}`, which `Logex.Parser.underflowed?/1` tells from a
   # zero, `0.0e-400`, and its slot refuses in the same words, where until then the lexer
   # refused it as `{:real_small, run}`, which `Logex.Configuration.Text.read/1` alone
-  # still gives it (provisional): since decision 237 a configuration's compile tells it
+  # still gives it (decision 713): since decision 237 a configuration's compile tells it
   # in its global's words, and a forces file holds it as 0.0.
   defp held(value) when value == 0.0, do: {:ok, 0.0}
   defp held(value), do: {:ok, value}
@@ -989,7 +989,7 @@ defmodule Logex.Lexer do
   # Since M5-9's review, brackets that no one name fills and closes, `s.[]`, `s.[n`,
   # `s.[n.m]` or `s.[ n ]`, are named whole through their `]`, and so is a bracket held
   # apart from its name's `.`, `s. [n]`, where until then each ended the name before its
-  # `.`, an illegal character (provisional).
+  # `.`, an illegal character (decision 713).
   defp dot(<<?., ?[, _::binary>> = rest, n), do: {:bracket, closing(rest, n)}
 
   defp dot(<<?., ws, _::binary>> = rest, n) when ws in [?\s, ?\t], do: spaced(rest, n)

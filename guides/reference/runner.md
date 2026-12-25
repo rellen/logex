@@ -871,6 +871,8 @@ A trip has 1 sequence of actions, for each cause.
 
 - If `retain:` names a store, the trip writes the store after the write of 0. The store
   holds the values of the resource at the trip.
+- A step of an online edit can change these values while the runner is tripped. It then
+  writes the store again, as [Online edit](online-edit.md) gives.
 - If the runner is tripped, a later failure does not change the reason.
 - A device tells the runner of each failure in a message. The runner takes these messages
   in the order of their times, and in name order for the same time. Thus a run on the
@@ -1190,6 +1192,7 @@ the panel's outputs: %{"panel.q.0" => 0, "panel.q.4" => 0}
 - If the cause of the trip is still there, the first round can trip again. `restart/2`
   still gives `:ok`.
 - A step of an online edit can run while tripped. A restart keeps the stage of the edit.
+  A step that changes the resource writes the [store](glossary.md#store).
 - The runner judges a restart when the restart comes to it. The runner refuses a restart
   that comes while it runs. It also refuses it if a trip occurs before it serves the
   restart.

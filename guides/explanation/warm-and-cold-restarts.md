@@ -236,7 +236,7 @@ stateDiagram-v2
 Figure: the life of a runner with a store.
 
 The runner writes the store at a cold start, at each period, at a trip, at a stop and at
-a cold restart. It does not write the store at a warm start, at a warm restart or at a
+a cold restart. While it is tripped, a step of an online edit also writes it. It does not write the store at a warm start, at a warm restart or at a
 crash.
 [When the runner writes the store](../reference/store.md#when-the-runner-writes-the-store)
 gives each event.

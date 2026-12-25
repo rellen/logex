@@ -826,7 +826,7 @@ defmodule Logex.Compiler do
   # var_outputs and vars (Logex.FbType.of/1). A tag declared from Elixir, which no line can
   # cite, is refused as a host mistake, as header_tags/2's is.
   #
-  # M5-11 (provisional): nor does it take an array var_input or var_output, which is one
+  # M5-11 (decision 706): nor does it take an array var_input or var_output, which is one
   # value its `cal` fills with one operand, so an array is a block's own `var`: a `cal`
   # operand that is an array whole, and its copy, wait with whole-array copy (§4.12,
   # "Deferred"). Read in the same pass over the block's tags, its filter a comparison.
@@ -4425,7 +4425,7 @@ defmodule Logex.Compiler do
   # M5-8 (decision 155): a bit string where a class that holds none is wanted, `add`'s
   # number, is told the conversion through its own width's unsigned integer, the integer
   # IEC compares it as, `word_to_uint` before a read and `uint_to_word` after a write
-  # (provisional); any other type outside the class, a bool, has none to name.
+  # (decision 713); any other type outside the class, a bool, has none to name.
   defp converted(_word, access, found, class, _name)
        when is_class(class) and is_elementary(found),
        do: classless(Declarations.kind(found), access, found, class)
@@ -5322,7 +5322,7 @@ defmodule Logex.Compiler do
   # RV-2 (the review after Milestone 6, a6-compile-scale-14): the memo is keyed by each
   # path expanded, so a block reached as `./seal.ld` and as `sub/../seal.ld` is one file,
   # compiled once and its warnings held once in each program; a file is still cited as its first
-  # path spells it. A directory reached through a link is another path (provisional).
+  # path spells it. A directory reached through a link is another path (decision 711).
   defp load(path, held, {memo, _cyclic} = state),
     do: loading(Map.fetch(memo, SourceFile.expanded(path)), path, held, state)
 

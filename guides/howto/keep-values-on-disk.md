@@ -398,7 +398,6 @@ the last write.
 | The writes succeed | The changes of at most 1 `retain_period:`, and the write that the crash stops |
 | The disk is slower than the period | More than 1 period |
 | The writes fail, for example on a full disk | Each change since the last good write |
-| The runner has a [trip](../reference/glossary.md#trip) and you do steps of an [online edit](../reference/glossary.md#online-edit) | The changes of those steps, until the [restart](../reference/glossary.md#restart) |
 | The power fails immediately after a write | Possibly that write also |
 
 A shorter `retain_period:` loses less. But it writes to the disk more frequently, because
@@ -410,6 +409,8 @@ These events also write the store:
 - a stop: `Logex.Runner.stop/1`, the shutdown of a supervisor, `GenServer.stop/1`, or a
   `:normal` exit of the parent process.
 - a cold restart and a cold start.
+- a step of an [online edit](../reference/glossary.md#online-edit) while the runner is
+  tripped.
 - a fresh start when no store exists.
 
 A warm start from a store that exists does not write it. A

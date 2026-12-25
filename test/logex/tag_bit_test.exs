@@ -540,7 +540,7 @@ defmodule Logex.TagBitTest do
     end
   end
 
-  describe "the warnings (decisions 207 and 212)" do
+  describe "the warnings (decisions 207, 212 and 713)" do
     test "a coil on a bit a tag numbers is a coil on its word whole" do
       head = "var w word\nvar_input n int\nvar_input m int\nvar_input a bool\n"
 

@@ -171,8 +171,8 @@ from the store also keeps it. Thus the plant trips again immediately.
 > #### Caution {: .error}
 >
 > Stop the runner before you edit the store. A runner holds the values in memory, also
-> while its status is `:tripped`. A warm restart uses those values, and a stop writes them
-> over your edit.
+> while its status is `:tripped`. A warm restart uses those values. A stop, or a step of
+> an online edit, writes them over your edit.
 
 Do 1 of these actions:
 

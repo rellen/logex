@@ -30,7 +30,7 @@ Under it, what a host who upgrades must know first, each item naming its decisio
 
 ## Unreleased
 
-Decisions: 1–704.
+Decisions: 1–713.
 
 The first release, carrying every decision §7 records, taken from 2026-09-28 to 2026-11-15
 (waiting under decision 541, no release planned: its number, and whether its tag is
@@ -118,6 +118,15 @@ API".
   every output 0, `{:io, "panel", :timeout}`; a device unheard for four idle watchdogs
   and a poll period trips the line whatever the runner's lateness. Look for: plants on a
   loaded or virtual machine.
+- **An online edit's step while tripped writes the store** (decision 705), where nothing
+  wrote it until a restart or a stop, so that a power cut lost what the edit changed: a box
+  counter counting 5 boxes, made `retain` by an edit tested while the line stood tripped,
+  came back at 0. A test, an untest, an assemble and a cancel after an untest write it, the
+  step answering `{:ok, report}` as before, a write that fails or is cut reported as any
+  other, and a step of a running plant writes none. A store a person edits by hand while
+  the runner is tripped is written over at the step, as at a trip. Look for: a host that
+  counts the store's writes, or takes a step's answer as quick on a stalled disk, where it
+  now waits up to `write_limit:`.
 
 ### What no longer compiles, loads or starts
 
@@ -633,6 +642,12 @@ API".
   defect and keeps its 154 lines (594, 617 and 625); and a record is edited in place while
   its choice holds (595). The site no longer links a Hex package that logex does not
   publish.
+- **The answers to RV-23's questions** (decisions 705–713): each takes what was built,
+  its mark made its number, but for one built with them, the store written by an edit's
+  step while tripped (705), above; the others are a block's array input or output
+  (706), the period's grid and its take-out's place (707, 712), `status/1`'s store (708),
+  `retain_period:`'s limits (709), the simulated device's writes (710), a folder reached
+  through a link (711) and nine readings (713).
 - **The answers to RV-34's questions** (decisions 642–676): each takes what RV-34 built,
   so that nothing a program or a host's call did is changed by their record, but for seven
   that RV-35 built: a did-you-mean for a conversion logex lacks (643) and for a mnemonic

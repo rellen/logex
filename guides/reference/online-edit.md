@@ -274,6 +274,9 @@ connection. The outputs of each cycle give each held point the value that it hol
   `Logex.Runner.subscribe/1` subscribes. For the accept, the report is the forecast.
 - You can do a step after a [trip](glossary.md#trip), before the restart. A restart
   keeps the stage of the edit.
+- A test, an untest, an assemble and a cancel after an untest, done while the runner is
+  tripped, write the [store](glossary.md#store) before they return. [The
+  store](store.md#when-the-runner-writes-the-store) gives the rules.
 
 [The runner](runner.md) gives the rules of the rounds, the trip and the subscribers.
 

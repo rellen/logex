@@ -19,11 +19,11 @@ defmodule Logex.Array do
 
   alias Logex.Declarations
 
-  # §4.12: "a proposal: 1 to 65,536 elements in all", measured by M5-11's spike: a read is
-  # one `elem/2` a dimension whatever the size, and a write copies the tuple of each
-  # dimension it passes through, about 1 ns an element on the machine measured, so a write
-  # into an `int[65536]` costs some 0.2 ms and into an `int[256,256]` some 3 µs
-  # (decision 220).
+  # §4.12: "a proposal: 1 to 65,536 elements in all" (decision 220), measured by M5-11's
+  # spike: a read is one `elem/2` a dimension whatever the size, and a write copies the
+  # tuple of each dimension it passes through, about 1 ns an element on the machine
+  # measured, so a write into an `int[65536]` costs some 0.2 ms and into an `int[256,256]`
+  # some 3 µs.
   @max_elements 65_536
   @max_dimensions 3
 

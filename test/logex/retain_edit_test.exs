@@ -794,6 +794,187 @@ defmodule Logex.RetainEditTest do
     end
   end
 
+  # ---- a step while tripped (decision 705) -----------------------------------------------
+
+  # The panel's read failed: the trip writes the store, and no period runs from then on.
+  # The clock moved a second, so that a write made later is at another time.
+  defp trip(rig, runner) do
+    Sim.fail(rig.panel, :read, {:error, :eio})
+    Manual.advance(rig.clock, 10)
+    assert %{status: :tripped} = Runner.status(runner)
+    Manual.advance(rig.clock, 1000)
+  end
+
+  # Killed, as a power cut would, and started again with `configuration`.
+  defp restarted_after_kill(rig, runner, configuration) do
+    killed(runner)
+    opener_down(rig.panel)
+
+    {:ok, runner} =
+      Runner.start_link(Keyword.put(rig.opts, :configuration, configuration))
+
+    runner
+  end
+
+  # The store gone, so that the next write of it is seen.
+  defp removed(rig), do: File.rm!(rig.store)
+  defp written?(rig), do: File.exists?(rig.store)
+
+  # A box counter counts two boxes, and the runner trips.
+  defp counted_and_tripped(dir, extra \\ []) do
+    rig = rig(dir)
+    rig = %{rig | opts: Keyword.merge(rig.opts, extra)}
+    {:ok, runner} = Runner.start_link(rig.opts)
+    pressed(rig, [1, 0, 1])
+    trip(rig, runner)
+    {rig, runner}
+  end
+
+  describe "an edit's step while tripped writes the store (decision 705)" do
+    test "a test step writes it, so that a count newly retained survives a kill; accept " <>
+           "writes none",
+         %{tmp_dir: dir} do
+      {rig, runner} = counted_and_tripped(dir)
+      tripped_store = File.read!(rig.store)
+      refute tripped_store =~ "t1.boxes"
+
+      assert {:ok, _forecast} = Runner.accept(runner, candidate())
+      assert File.read!(rig.store) == tripped_store
+
+      :ok = Runner.subscribe(runner, [:edit, :retain])
+      assert {:ok, report} = Runner.test(runner)
+      assert_received {Runner, ^runner, {:edit, :test, ^report}}
+      refute_received {Runner, ^runner, {:retain, _}}
+      assert File.read!(rig.store) =~ "t1.boxes.cv dint 2"
+
+      assert %{status: :tripped, retain: %{failed: nil, unknown: nil, written_at: at}} =
+               Runner.status(runner)
+
+      assert at == ~U[2026-10-30 14:00:01Z]
+
+      runner = restarted_after_kill(rig, runner, candidate())
+      assert Runner.get!(runner, "t1.boxes.cv") == 2
+      # The store names the program the step left running.
+      assert %{warning: nil, dropped: []} = Runner.status(runner).retain
+      assert Runner.stop(runner) == :ok
+    end
+
+    test "a global newly retained by the configuration alone is written too",
+         %{tmp_dir: dir} do
+      unmarked = configured("", "retain ", "")
+      marked = configured("", "retain ", "retain ")
+      {rig, runner} = counted_and_tripped(dir, configuration: unmarked)
+      refute File.read!(rig.store) =~ "total_boxes"
+
+      assert {:ok, _forecast} = Runner.accept(runner, marked)
+      assert {:ok, _report} = Runner.test(runner)
+
+      runner = restarted_after_kill(rig, runner, marked)
+      assert Runner.get!(runner, "total_boxes") == 2
+      assert Runner.stop(runner) == :ok
+    end
+
+    test "an untest writes it: the store is the original's again", %{tmp_dir: dir} do
+      {rig, runner} = counted_and_tripped(dir)
+      assert {:ok, _forecast} = Runner.accept(runner, candidate())
+      assert {:ok, _report} = Runner.test(runner)
+      removed(rig)
+      assert {:ok, _report} = Runner.untest(runner)
+      assert written?(rig)
+
+      runner = restarted_after_kill(rig, runner, original())
+      assert Runner.get!(runner, "t1.lamp") == 1
+      assert %{warning: nil, dropped: []} = Runner.status(runner).retain
+      assert Runner.stop(runner) == :ok
+    end
+
+    test "an assemble and a cancel from an untest write it, a cancel from the accept none",
+         %{tmp_dir: dir} do
+      {rig, runner} = counted_and_tripped(dir)
+
+      assert {:ok, _forecast} = Runner.accept(runner, candidate())
+      removed(rig)
+      assert {:ok, []} = Runner.cancel(runner)
+      refute written?(rig)
+
+      assert {:ok, _forecast} = Runner.accept(runner, candidate())
+      assert {:ok, _report} = Runner.test(runner)
+      assert {:ok, _report} = Runner.untest(runner)
+      removed(rig)
+      assert {:ok, []} = Runner.cancel(runner)
+      assert written?(rig)
+
+      assert {:ok, _forecast} = Runner.accept(runner, candidate())
+      assert {:ok, _report} = Runner.test(runner)
+      removed(rig)
+      assert {:ok, []} = Runner.assemble(runner)
+      assert written?(rig)
+
+      runner = restarted_after_kill(rig, runner, candidate())
+      assert Runner.get!(runner, "t1.boxes.cv") == 2
+      assert Runner.stop(runner) == :ok
+    end
+
+    test "a step taken while running writes none, nor after a restart", %{tmp_dir: dir} do
+      rig = rig(dir)
+      {:ok, runner} = Runner.start_link(Keyword.put(rig.opts, :retain_period, 3_600_000))
+      pressed(rig, [1, 0, 1])
+      removed(rig)
+
+      assert {:ok, _forecast} = Runner.accept(runner, candidate())
+      assert {:ok, _report} = Runner.test(runner)
+      assert {:ok, _report} = Runner.untest(runner)
+      assert {:ok, []} = Runner.cancel(runner)
+      assert {:ok, _forecast} = Runner.accept(runner, candidate())
+      assert {:ok, _report} = Runner.test(runner)
+      assert {:ok, []} = Runner.assemble(runner)
+      refute written?(rig)
+
+      trip(rig, runner)
+      assert Runner.restart(runner, :warm) == :ok
+      removed(rig)
+      assert {:ok, _forecast} = Runner.accept(runner, original())
+      assert {:ok, _report} = Runner.test(runner)
+      refute written?(rig)
+      assert Runner.stop(runner) == :ok
+    end
+
+    test "a write that fails is reported as any failed write; the step is taken and " <>
+           "answered all the same, the runner still tripped",
+         %{tmp_dir: dir} do
+      {rig, runner} = counted_and_tripped(dir)
+      assert {:ok, _forecast} = Runner.accept(runner, candidate())
+      removed(rig)
+      File.mkdir!(rig.store)
+      :ok = Runner.subscribe(runner, [:retain])
+
+      assert {:ok, [_ | _]} = Runner.test(runner)
+      assert_received {Runner, ^runner, {:retain, {:error, reason}}}
+
+      assert %{status: :tripped, edit: :testing, retain: %{failed: ^reason}} =
+               Runner.status(runner)
+
+      assert Runner.get!(runner, "t1.boxes.cv") == 2
+
+      # Mended, the next step's write lands and clears it.
+      File.rmdir!(rig.store)
+      assert {:ok, []} = Runner.assemble(runner)
+      assert %{retain: %{failed: nil}} = Runner.status(runner)
+      assert File.regular?(rig.store)
+      assert Runner.stop(runner) == :ok
+    end
+
+    test "with no store a step while tripped writes nothing", %{tmp_dir: dir} do
+      {rig, runner} = counted_and_tripped(dir, retain: nil, retain_period: nil)
+      assert {:ok, _forecast} = Runner.accept(runner, candidate())
+      assert {:ok, _report} = Runner.test(runner)
+      assert {:ok, []} = Runner.assemble(runner)
+      assert %{status: :tripped, retain: nil} = Runner.status(runner)
+      refute written?(rig)
+      assert Runner.stop(runner) == :ok
+    end
+  end
+
   defp swapped(:retain_added), do: :retain_removed
   defp swapped(:retain_removed), do: :retain_added
 

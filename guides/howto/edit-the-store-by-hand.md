@@ -24,8 +24,10 @@ store.
 > Stop the runner before you edit the store. A runner holds each retained value in
 > memory. This is also true when its status is `:tripped`. The runner writes the values
 > in memory to the store at each trip and each stop. While it runs, it also writes them
-> at each period of `retain_period:`, 1000 ms unless you set it. Each of these writes
-> goes over your edit.
+> at each period of `retain_period:`, 1000 ms unless you set it.
+>
+> A step of an online edit during a trip writes them too. Each of these writes goes over
+> your edit.
 
 This table gives what occurs when the runner holds 8 in memory and you edit the store to
 0, as in [the example](#an-example-a-subscript-past-the-end-of-an-array).
@@ -33,7 +35,7 @@ This table gives what occurs when the runner holds 8 in memory and you edit the 
 | You edit the store | Then the runner | The next start reads |
 |---|---|---|
 | While the runner runs | Writes 8 over the edit in 1 period at most | 8 |
-| While the status is `:tripped` | Starts from 8 in memory at a warm restart, and trips again. The trip or the stop writes 8 over the edit. | 8 |
+| While the status is `:tripped` | Starts from 8 in memory at a warm restart, and trips again. The trip, the stop or a step of an online edit writes 8 over the edit. | 8 |
 | After the stop | Does not run | 0 |
 
 ## Before you start

@@ -821,7 +821,7 @@ the first round after each of these starts:
 >
 > A stop of a runner writes the store. A runner holds the values in memory, also while
 > its status is `:tripped`. If you edit the store while the runner runs, the stop writes
-> the old values over your edit.
+> the old values over your edit. A step of an online edit during a trip does the same.
 
 ### Example: a trip on the manual clock
 
@@ -961,7 +961,7 @@ $ mix run faults-runner.exs
 | 1 | The runner runs 1 round when it starts, before the script sets the inputs. In that round, `run` is 0, thus `div` does not run. After 10 ms, the second round runs with `minutes` at 0: a minor fault. The runner sends the event and does not trip. It writes the outputs, with `rate` at 0. `rounds` is 2. |
 | 2 | `rate` is 60. |
 | 3 | `zone` is 4: a major fault. The runner trips. It writes 0 to each output. `rounds` stays 3, and `runs` stays 3: the task `fans` did not run in the round that tripped. `get/2` gives `zone` at 4. |
-| 4 | While the status is `:tripped`, the runner runs no round and writes nothing. |
+| 4 | While the status is `:tripped`, the runner runs no round and writes nothing to the devices. |
 | 5 | The script sets `set` to 0 first. Thus only the retained value of `zone` can cause the fault. The restart sends `{:restart, :warm}`. A warm restart keeps the retained `zone` at 4. The first round trips again. `runs` is 0, because a restart gives `runs` its initial value and the task `fans` did not run. |
 | 6 | The restart sends `{:restart, :cold}`. A cold restart gives `zone` its initial value, 0. The plant runs. |
 

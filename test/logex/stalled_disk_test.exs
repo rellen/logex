@@ -585,6 +585,34 @@ defmodule Logex.StalledDiskTest do
       assert Runner.stop(runner) == :ok
     end
 
+    test "an edit's test step while tripped whose write does not end within its limit is " <>
+           "taken and answered, its write reported :timeout, the store unknown",
+         %{tmp_dir: dir} do
+      rig = rig(dir, forces: nil)
+      {:ok, runner} = Runner.start_link(rig.opts)
+      :ok = Runner.subscribe(runner, [:retain])
+      eye(rig, 1)
+      Sim.fail(rig.panel, :read, {:error, :eio})
+      Manual.advance(rig.clock, 10)
+      assert %{status: :tripped} = Runner.status(runner)
+      faster = configured(String.replace(@plant, "interval 10", "interval 5"))
+      assert {:ok, _forecast} = Runner.accept(runner, faster)
+      server = held()
+
+      {took, answer} = timed(fn -> Runner.test(runner) end)
+      assert {:ok, _report} = answer
+      assert took >= @limit and took < @answers
+      assert_received {Runner, ^runner, {:retain, {:error, :timeout}}}
+
+      assert %{status: :tripped, edit: :testing, retain: %{failed: nil, unknown: store}} =
+               Runner.status(runner)
+
+      assert store == rig.store
+
+      :sys.resume(server)
+      assert Runner.stop(runner) == :ok
+    end
+
     test "a period's write that does not end within its limit is reported :timeout, and " <>
            "its answer, the disk back, taken",
          %{tmp_dir: dir} do

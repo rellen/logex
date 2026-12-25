@@ -323,7 +323,7 @@ defmodule Logex.Configuration.Text do
   # Decision 231: a real literal no double holds but 0.0, `1.0e-400`, lexes as 0.0 with its
   # spelling, which a program's slot refuses naming the instruction and the tag; `read/1`
   # gives entries, which hold values, and refuses it as the lexer did until then, a lex
-  # error at its column, the only diagnostic (provisional), where `compile/3` refuses it
+  # error at its column, the only diagnostic (decision 713), where `compile/3` refuses it
   # in its global's or member's words since decision 237.
   defp underflowed({:ok, tokens, end_line} = lexed),
     do: underflow(Enum.find(tokens, &Parser.underflowed?/1), lexed, end_line)

@@ -380,7 +380,13 @@ defmodule Logex.Runner do
     parent's shutdown or `:normal`, after every output is 0 and every device closed; at every cold restart, of the
     resource as it restarts it, before any device is released or read (decision 291),
     and where a device then refuses it, of the resource as the runner still holds it,
-    after the refusal's zeros (decision 317); and at a fresh start with `start: :cold`, or with no store file,
+    after the refusal's zeros (decision 317); since decision 705 at each step of an edit
+    taken while tripped that changes the resource, `test/1`, `untest/1`, `assemble/1` and a
+    `cancel/1` after an untest, of the resource as the step leaves it, before the step is
+    answered, so that what it changed, a count it newly retains among it, survives a power
+    cut, the step taken and answered `{:ok, report}` whether the write lands or not
+    (provisional), and a `cancel/1` from the accept, which changes nothing, writing none
+    (provisional); and at a fresh start with `start: :cold`, or with no store file,
     in the runner's own process once its name is registered and its files claimed, before
     any device is opened, so that a start refused, `{:already_started, pid}` or a file
     another runner holds, writes nothing (M11). Each is synchronous, written whole to
@@ -440,12 +446,12 @@ defmodule Logex.Runner do
     grid from the runner's start on its clock, as a periodic task's due times are, a due
     time passed while the runner was busy skipped, never made up, and none while tripped,
     the trip's own write standing, a restart taking up the grid at its next due time
-    (provisional). The runner hands the resource as it stands to its writer between
+    (decision 707). The runner hands the resource as it stands to its writer between
     rounds, as its own work: with untimed programs first in the share's slot at or after
     the due time, out of its S ms and before the requests that waited, and with none at a
     wake of its own, or just after the round due with it or running then, so that the
-    period never runs inside a round nor moves a round's due time (decisions 108, 122
-    and 352). A writer process of the runner's own, linked to it, takes the retained
+    period never runs inside a round nor moves a round's due time (decisions 108, 122,
+    352 and 712). A writer process of the runner's own, linked to it, takes the retained
     image out of it, makes the store's text and writes it by the same rule as every
     write, so that a slow write delays no round: while one is in progress the next waits,
     the newest replacing the one before, latest wins, so that a period shorter than a
@@ -478,8 +484,9 @@ defmodule Logex.Runner do
     as gone at once, `{:down, reason}` (decisions 275, 353 and 400). So a crash or a
     kill loses what changed since the last write made: at most a period and the write in
     progress while writes succeed and the writer keeps up, but everything since the last
-    good write while they fail, a full disk's among them, and, while tripped, what an edit stepped
-    then changed, which no write takes until a restart.
+    good write while they fail, a full disk's among them; while tripped, when no period
+    runs, each step of an edit that changes the resource writes the store itself (decision
+    705), where nothing took it until a restart.
   - *A fresh start* reads the store in the caller, after the forces file, warm unless
     `start: :cold`, since RV-5 raw and limited to the write limit of real time, as the
     forces file's read is, so that a FIFO or a stalled disk in its place refuses the start
@@ -766,7 +773,9 @@ defmodule Logex.Runner do
   the last round, 0 while tripped, so that with no untimed program a cut served long
   after the last round misses no period and adds no round (decision 139). Each step
   sends `{:edit, step, report}`, accept's its forecast, and `status/1` gives the stage. A step may be taken while tripped, so that a program can be fixed and
-  then restarted, and a restart keeps the stage (decision 65). A step with no edit held,
+  then restarted, and a restart keeps the stage (decision 65). Since decision 705 a step
+  taken while tripped that changes the resource writes the store, where one is named
+  ("Its store", above). A step with no edit held,
   and one its stage refuses, are the host's mistakes, the latter in
   `Logex.Configuration.Edit`'s words, and so is each of accept's, raised in the caller.
 

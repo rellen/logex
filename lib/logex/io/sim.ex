@@ -65,7 +65,7 @@ defmodule Logex.IO.Sim do
   - `outputs/1` gives the last value written to each output, by address (above),
     `writes/1` every write in order, so that "zeroed once" can be asserted, since RV-4 its newest 100,000, or as
     many as `writes:` says, so that a sim written again every poll period for hours holds a
-    bounded record (c6-pmi-7, provisional), `reads/1` the number of reads made,
+    bounded record (c6-pmi-7, decision 710), `reads/1` the number of reads made,
     failed ones among them, and `closed?/1` whether the device was closed since it was
     last opened.
   - `fail/3` acts out one failure on the next call of the callback it names, `:init`,
@@ -700,7 +700,7 @@ defmodule Logex.IO.Sim do
   end
 
   # c6-pmi-7 (RV-4): the writes a sim keeps, its newest, 100,000 unless set, so that one
-  # written again every poll period for hours holds a bounded record (provisional).
+  # written again every poll period for hours holds a bounded record (decision 710).
   defp kept!(n) when is_integer(n) and n >= 1, do: n
 
   defp kept!(other),

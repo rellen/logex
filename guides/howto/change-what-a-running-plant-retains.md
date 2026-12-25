@@ -33,6 +33,7 @@ You must know what [retain](../reference/glossary.md#retain) does.
 | The [test](../reference/glossary.md#test) | logex writes nothing. Each value stays. |
 | A warm restart after the test | The restart keeps the values that the new plant retains. |
 | A write of the store after the test | The runner writes the values that the new plant retains. |
+| A test of a [tripped](../reference/glossary.md#trip) runner that has a store | The runner writes the store before the call returns. |
 | The [untest](../reference/glossary.md#untest) | The report has the reverse entries. The old plant decides again what a warm restart keeps. |
 
 The words `non_retain` and no qualifier have the same effect. A change from one to the

@@ -5,11 +5,12 @@ defmodule Logex.Runner.Requests do
   # Each is served at once where no round is owed and queued for the share's slot otherwise
   # (decisions 122 and 442); a host's mistake is given back to be raised in the caller; one
   # slower than the idle watchdog trips the runner (decision 128); an edit's steps are taken
-  # here.
+  # here, and while the runner is tripped each that changes the resource writes the store
+  # (decision 705).
 
   alias Logex.Runtime
   alias Logex.Configuration.Edit
-  alias Logex.Runner.{Events, Forces, Forcing, Rounds, Schedule, Times, Trip}
+  alias Logex.Runner.{Events, Forces, Forcing, Rounds, Schedule, Store, Times, Trip}
 
   # A request served at once is refreshed at the time owed/1 read, where it read one, so
   # that the look for a due round costs no reading more (RV-11's review).
@@ -209,12 +210,15 @@ defmodule Logex.Runner.Requests do
 
   defp serve({:edit, step}, %{edit: edit} = state) when step in [:test, :untest] do
     {edit, runtime, report} = apply(Edit, step, [edit, state.runtime, step_time(state)])
-    {{:ok, report}, edited(state, step, edit, Edit.running(edit), runtime, report)}
+    state = edited(state, step, edit, Edit.running(edit), runtime, report)
+    {{:ok, report}, stored(step, nil, state)}
   end
 
   defp serve({:edit, step}, %{edit: edit} = state) when step in [:assemble, :cancel] do
+    from = Edit.stage(edit)
     {configuration, runtime, report} = apply(Edit, step, [edit, state.runtime])
-    {{:ok, report}, edited(state, step, nil, configuration, runtime, report)}
+    state = edited(state, step, nil, configuration, runtime, report)
+    {{:ok, report}, stored(step, from, state)}
   end
 
   # A restart reads the forces file again, as every start does (decision 127): a force it
@@ -240,6 +244,23 @@ defmodule Logex.Runner.Requests do
           "unforce_all/1, accept/2, test/1, untest/1, assemble/1, cancel/1, restart/2 and " <>
           "stop/2"
       )
+
+  # Decision 705: a tripped runner runs no period, so a step taken then writes the store,
+  # of the resource as the step leaves it, synchronously and as a trip's write is made and
+  # reported (Store.kept_store/2), so that what it changed, a count it newly retains among
+  # it, survives a power cut; a write that fails or is cut changes neither the step, which
+  # is taken, nor its answer (provisional). A step that changes the resource writes: test,
+  # untest, assemble, and a cancel from an untest, which prunes; a cancel from the accept
+  # changes nothing and writes none (provisional). While running the period writes, and a
+  # step writes none; with no store there is none to write (Store.kept_store/2).
+  defp stored(:cancel, :accepted, state), do: state
+
+  defp stored(_step, _from, %{status: :tripped} = state) do
+    {_written, state} = Store.kept_store(state, state.runtime)
+    state
+  end
+
+  defp stored(_step, _from, state), do: state
 
   # A step taken: the edit held, or none once it ends, the resource the step returned,
   # which the next round runs, and, of the configuration it runs, each task's watchdog and

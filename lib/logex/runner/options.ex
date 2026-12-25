@@ -37,7 +37,7 @@ defmodule Logex.Runner.Options do
   @interval 1..2_147_483_647
   @share 10..90
 
-  # A store's period, the record's range (decision 275, M6-6, provisional).
+  # A store's period, the record's range (decisions 275 and 709, M6-6).
   @period 100..3_600_000
 
   # Decision 398 (RV-11): a device's opening, its own limit's default (opens!/2).
@@ -394,7 +394,7 @@ defmodule Logex.Runner.Options do
 
   # M6-6 (decision 275): how often a runner given a store writes it, 1000 ms unless set or
   # nil, as `forces:` and `retain:` take nil for none, a whole number of milliseconds from
-  # 100 to 3,600,000, the record's range (provisional); given to a runner that keeps no
+  # 100 to 3,600,000, the record's range (decision 709); given to a runner that keeps no
   # store, the host's mistake, as `start:` is (decision 323).
   defp period!(nil, nil), do: nil
   defp period!(nil, _store), do: 1000

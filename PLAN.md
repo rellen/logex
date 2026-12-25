@@ -27127,10 +27127,11 @@ change; no rule, behaviour or assertion.
   as 0.0; §4.12 said `entries!/1` refuses a real global's `0.1` from Elixir, which it
   takes since decision 601.
 - *M6-6's readings,* left by decision 346 until a later item met them: 3, the take-out's
-  place, is the runner's own work in the share (decisions 108, 122 and 352); 5, the wait
+  place, is the runner's own work in the share (decision 712, where the trace first cited
+  108, 122 and 352, which do not choose it); 5, the wait
   for a period's write, is bounded by the write limit (353, 391 and 400); 6, a writer gone
   down, is a failed write reported with the plant running on (275). Readings 1, 2, 4 and 7
-  are asked below.
+  are asked below. *(2026-12-25: 3 asked too after the review, decision 712.)*
 - *Questions for the maintainer,* the recommended option first, seven: (1) an edit stepped
   while tripped is not written to the store, so a count it newly retains is lost at a
   power cut: (a) the step writes the store; (b) as built. (2) A function block takes no
@@ -27141,7 +27142,9 @@ change; no rule, behaviour or assertion.
   3,600,000, refused with no store, as built; (b) from 10; (c) passed over with no store.
   (6) `Logex.IO.Sim`'s writes: (a) the newest 100,000, as built; (b) every one. (7) A
   folder reached through a link: (a) another path, as built; (b) followed.
-- *Kept as built, not asked:* brackets written apart or followed by text; the unsigned
+  *(2026-12-25: answered, each (a), decisions 705 to 711 in this order.)*
+- *Kept as built, not asked* *(2026-12-25: asked after all, and all kept, decision 713;
+  their marks made the number)*: brackets written apart or followed by text; the unsigned
   conversion a bit string is told; a shift of a literal in its destination's type; the
   warning of an all-literal shift; `Text.read/1`'s refusal of `1.0e-400`; `sqrt`'s fault
   `read` as held; a coil on `w.[n]` as a write of `w` for a storage bit; the switch at 16
@@ -27153,6 +27156,22 @@ change; no rule, behaviour or assertion.
   and RV-35's finding still stands, an `:added` report giving a block's array of an
   elementary type as a tuple, `{:added, "s1.limits", {3, 4}}`, where a report gives a
   list.
+- *The answers built* (2026-12-25, decisions 705 to 713): the marks they settle made
+  their numbers, and decision 705 built. A step of an edit taken while the runner is
+  tripped that changes the resource, a test, an untest, an assemble or a cancel after an
+  untest, writes the store (`Logex.Runner.Requests`, through `Store.kept_store/2`), before
+  the step is answered and within the write limit. Each rule has a test that fails without
+  it. A step while running and a runner with no store write nothing. The runner holds a
+  configuration's edit alone, so that "both kinds of edit" is a change of a program's
+  qualifiers and of a global's; `Logex.Edit` has no runner and no store. The runner walk's
+  model restates the write (`:step_stored`); no pinned value of an earlier test changed.
+  The readings where 705 is silent, each provisional, the first as built:
+  1. *A write that fails or is cut at its limit.* (a) The step is taken and answered
+     `{:ok, report}`, the failure in `status/1` and to the subscribers; (b) the step is
+     refused and the resource left as it was, `{:error, {:retain, reason}}`, as a cold
+     restart is.
+  2. *A cancel from the accept,* which changes nothing. (a) Writes none; (b) writes, so
+     that a trip's write that failed is tried again.
 
 **RV-25 as built** (2026-12-23, branch `rv25` over `afa9694`). A move: no rule, message
 or public function changes, and no test is added, removed or renamed.

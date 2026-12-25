@@ -3086,7 +3086,8 @@ fit, is the host's mistake. Output forcing waits for §5's forcing in `cycle/3`,
 **Edits.** Each step of a `Logex.Configuration.Edit` is a call to the runner, served
 between two rounds in its share; the runner holds the edit, one at a time, a second accept
 superseding the first as decision 66 allows, and its next round runs the resource the step
-returns. A step may be taken while tripped, so a program can be fixed and then restarted.
+returns. A step may be taken while tripped, so a program can be fixed and then restarted,
+and since decision 705 (RV-23, 2026-12-25) a step taken then writes the store.
 Accept's work, which grows with the programs, is done in the caller's process, against the
 resource the runner hands it, so that no step costs a round more than a switch.
 *(Landed with M4-5, 2026-10-19, forcing and the edits as these paragraphs say, with the
@@ -3748,7 +3749,7 @@ is made, read and spelled: every write rounds to its type's nearest value and sa
 an integer into a `real` is rounded once from the integer itself, since through a double
 2^60 + 2^36 + 1 would round twice; a zero divisor writes 0.0 only into a real, so that a
 routine of no real writes the integer 0 it did; `sqrt` of a negative source reads the
-source as it was, an integer's an integer, into the fault's `read` (provisional); and a
+source as it was, an integer's an integer, into the fault's `read` (decision 713); and a
 flushed subnormal passes power, as a rounding does (decision 217).)*
 
 **Bit strings, the bitwise instructions and bit access** (decisions 155 and 160). `byte
@@ -3802,7 +3803,7 @@ comparison's slots take IEC's ANY_ELEMENTARY less its BOOL, `:any_elementary`, "
 or a bit string", a bit string with an integer tag refused naming both conversions; an
 arithmetic slot given a bit string is told the conversion through its own width's
 unsigned integer, `word_to_uint` before a read and `uint_to_word` after a write
-(provisional). A bit `status.3` is lowered to `{:bit, line, ["status"], 3, mask}`, the
+(decision 713). A bit `status.3` is lowered to `{:bit, line, ["status"], 3, mask}`, the
 mask 2^n or, for a signed type's top bit, −(2^n), so that a scan reads and writes it in
 two's complement with no type looked up; a bit of a member, `t1.acc.3`, is read and, where
 its member may be, written; a one-shot's storage bit may be a bit of a tag, never of a
@@ -3829,12 +3830,12 @@ integer; lowered to `{:bit_at, line, path, tag, {width, top}, name}`, its mask c
 from the number the scan reads; refused as a one-shot's storage bit and as a pulse coil's
 pulse bit (decision 154); a literal written in brackets, Logix's `variable3.[4]` (RM018A
 p.885), a lex error told to write `status.3`, and anything glued after the `]` one too
-(provisional), and since M5-9's review brackets no one name fills and closes, `s.[ n ]`,
+(decision 713), and since M5-9's review brackets no one name fills and closes, `s.[ n ]`,
 and a bracket held apart from its name's `.`, `s. [n]` or `s .[n]`, each a lex error
-naming its run whole through its `]`, where they were a bare illegal `.` (provisional).
+naming its run whole through its `]`, where they were a bare illegal `.` (decision 713).
 `Logex.Walk` gives it as two uses, its word's with its slot's access and its tag's read;
 a coil on it is a write of its word whole, for the second-`ote` warning and a storage bit
-in the word (provisional), and since M5-9's review a coil on it beside any write of its
+in the word (decision 713), and since M5-9's review a coil on it beside any write of its
 word whole, `move panel lamps` beside `ote lamps.[sel]`, is the second-`ote` warning in
 either order, as decision 207 has it for a coil on `lamps.3` (decision 212). A number outside the width when its
 instruction reads or writes the bit is the major fault below.)*
@@ -4032,8 +4033,9 @@ of the element type, read, written and forced by its name, a cycle's input keyed
 file's line `temps[3] 37.5`; a range that overlaps another point refused naming both,
 once a pair, at the first address they share; and an online edit's located-I/O refusal
 naming the range, `card.i.0` to `card.i.7`. The record's readings where it is silent
-(settled by decisions 151, 241 to 245 and 576, the overlap's words and the sim's options
-apart; RV-23, 2026-12-25): an address's last field counts up, `rack.i.2.4` the first of
+(settled by decisions 151, 241 to 245, 576 and 713, though 241 reversed the reading on an
+array named whole, which takes a list now, and 244 the one on a grown array, refused for
+its range alone; RV-23, 2026-12-25): an address's last field counts up, `rack.i.2.4` the first of
 `rack.i.2.4` onwards, the elements' order the rightmost subscript fastest; the array named
 whole is no point, refused as an input, a force and a forces file's line, told its
 elements, where Logix's module data is one tag; a located array takes no initial list,
@@ -4043,7 +4045,7 @@ refused for its range beside its type; and `Logex.IO.Sim`'s `inputs:` and `outpu
 are what makes "a range past an adapter's points" a refusal at bind, an adapter's own
 `check/3` being where a real card's size would be said.)*
 *(Changed by M5-13's review, 2026-10-24 (what a write drives is decision 245's, the
-switch at 16 still provisional): a program's write through its
+switch at 16 decision 713's): a program's write through its
 `var_external` drives what it writes of an array of output points, `ote lamps[2]` that
 element alone and a write through a tag subscript the array whole, as decision 236
 counts a writer, where any such write drove the array whole; and a cycle's elements
@@ -4181,7 +4183,7 @@ long timers with M5-6, the same day, alike.)*
   run time*, which `cal` already reads, so the IR, `lowered?/1`, `Logex.Walk` and the
   edit's rung comparison keep their shape; over a typed IR symbol, the fallback should
   the spike find the lookup dear.
-  *(Landed otherwise with M5-10, 2026-10-23, provisional: M5-10's spike found the lookup
+  *(Landed otherwise with M5-10, 2026-10-23, decision 713: M5-10's spike found the lookup
   dear, two reductions on every `move`, 17 to 19 a rung, 12%, against none for a match in
   a clause's head, so a compiled program carries `reals`, each real tag by name to its
   type, nil where the routine holds none, settled from the tag table as decision 197's
@@ -4519,7 +4521,8 @@ write at an event first waits for the period's in progress and drops the one pen
 a crash loses at most a period and the write in progress, as decision 292 has it.)*
 *(Since M6-6's review, 2026-10-30: that bound holds while the writes succeed and the
 writer keeps up with its period; while they fail a crash loses everything since the last
-good write, and while tripped an edit's values reach no store until a restart. A
+good write, and while tripped an edit's values reach no store until a restart (since
+decision 705, 2026-12-25, the step writes the store). A
 runner's child spec gives its shutdown `(devices + 2) * (idle + poll)` ms, never less
 than 5000, so that a supervisor waits for decision 316's write (decision 326), since
 decision 400, RV-11, `devices * (idle + poll) + 2 * write_limit`, and since decision 414,
@@ -17805,6 +17808,92 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
 
      **Taken: once, by the array's path, as built (a)** (the maintainer, 2026-12-25):
      `{:added, "s1.ta", [...]}`, as an array tag is. Not taken: element by element.
+
+705. **An online edit while tripped (RV-23),** RV-23's question 1: a box counter counts 5
+     boxes, `var boxes ctu`, a bad input trips the runner, an edit that makes it `var
+     retain boxes ctu` is accepted and tested, and the power is cut: the count was 0 at
+     the next start, since nothing wrote the store after the trip.
+
+     **Taken: the step writes the store (a)** (the maintainer, 2026-12-25), as a cold
+     restart does, so that the 5 boxes survive. Not taken: nothing written until a restart
+     or a stop, as built; the same, `status/1` saying that the store is behind. IEC 61131-3
+     has no online edit; that Logix, which keeps its tags in the controller's memory, has
+     no store to fall behind is unverified for an edit of a faulted controller. Built with
+     this record: a test, an untest, an assemble and a cancel after an untest, taken while
+     tripped, write the store. A cancel from the accept, which changes nothing, writes
+     none, and a write that fails leaves the step taken and answered, reported as any
+     failed write, both provisional (`PLAN.md`'s RV-23).
+
+706. **An array as a block's input or output (RV-23),** RV-23's question 2: an oven passes
+     its zone temperatures to a block that lights a fan, `var_input temps int[2]`.
+
+     **Taken: refused, as built (a)** (the maintainer, 2026-12-25), until copying a whole
+     array exists (§4.12, "Deferred"). Not taken: copied in and out; inputs alone. IEC
+     61131-3 allows it, unverified against the text; Logix passes an array to an Add-On
+     Instruction by reference alone (1756-RM094N p.59). Its mark made the number with this
+     record.
+
+707. **When a period's write is made (RV-23),** RV-23's question 3: a period of 10 s, a
+     trip and a cold restart at 17 s, the next periodic write 3 s later.
+
+     **Taken: a grid from the runner's start, as built (a)** (the maintainer, 2026-12-25),
+     a due time passed while busy or tripped skipped. Not taken: each period counted from
+     the last write. IEC 61131-3 does not say when retained values are saved, unverified.
+     Its marks made the number with this record.
+
+708. **What `status/1` says of the store's age (RV-23),** RV-23's question 4: the time of
+     the last write that landed, `written_at`, and no more.
+
+     **Taken: as built (a)** (the maintainer, 2026-12-25): the host knows the period it
+     set, and a failed or overdue write shows in `failed` or `unknown`. Not taken: the
+     period and the time of the last take-out too. No IEC equivalent.
+
+709. **The limits of `retain_period:` (RV-23),** RV-23's question 5: `retain_period: 10`
+     is refused, as is `retain_period: 500` without `retain:`.
+
+     **Taken: 100 ms to 1 hour, and refused without a store, as built (a)** (the
+     maintainer, 2026-12-25), as `start:` is (decision 323). Not taken: from 10 ms; passed
+     over without a store. IEC 61131-3 gives no such setting, unverified. Its marks made
+     the number with this record.
+
+710. **How many writes the simulated device remembers (RV-23),** RV-23's question 6: a
+     lamp test that counts its switch-offs.
+
+     **Taken: the newest 100,000 unless `writes:` says otherwise, as built (a)** (the
+     maintainer, 2026-12-25): Not taken: every write. No IEC or Logix matter. Its marks
+     made the number with this record.
+
+711. **A plant folder reached through a link (RV-23),** RV-23's question 7:
+     `plant/belt_1.ld` and `current/belt_2.ld`, `current` a link to `plant`, both using
+     `plant/seal.ld`.
+
+     **Taken: another folder, as built (a)** (the maintainer, 2026-12-25): the block is
+     compiled twice and each warning cites the path the host wrote. Not taken: links
+     followed. No IEC or Logix matter. Its mark made the number with this record.
+
+712. **Where the period's take-out goes (RV-23),** M6-6's reading 3, put to the maintainer
+     after RV-23's review found decisions 108, 122 and 352 not to choose its place.
+
+     **Taken: first in the share's slot, ahead of the requests that waited, as built**
+     (the maintainer, 2026-12-25); with no untimed program, at its own wake or just after
+     the round due with it. Not taken: the requests first. Its mark made the number with
+     this record.
+
+713. **Nine readings kept (RV-23),** those RV-23 listed as taken as built, one answer
+     making sense, put to the maintainer together: (1) a bit number's brackets written
+     apart or followed by text are refused as the program is read; (2) a bit string where
+     a number is wanted is told the conversion through its width's unsigned integer; (3) a
+     shift of a written number computes in the destination's type; (4) a shift or bitwise
+     instruction of written numbers alone compiles with the warning that its result never
+     changes; (5) `Logex.Configuration.Text.read/1` refuses a real literal no number
+     holds; (6) `sqrt`'s fault gives the number as held; (7) a coil on `w.[n]` is a write
+     of the whole word for a storage bit kept in `w`; (8) an array write places up to 16
+     elements one by one, and a compiled program carries its real tags; (9) a located
+     array that overlaps another point is refused once, at the first shared address, and
+     the sim's `inputs:` and `outputs:` refuse a range past them as the device is bound.
+
+     **Taken: all kept** (the maintainer, 2026-12-25). Their marks made the number with
+     this record.
 
 ---
 

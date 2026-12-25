@@ -41,7 +41,7 @@ before a write.
 | File work | Function | Does the runner wait? | At the write limit |
 |---|---|---|---|
 | The store, each `retain_period:` | `write/4` of the writer, a cast | No | The write is reported as `:timeout` 1 time, and finishes later, unless a write at an event kills it first |
-| The store at an event: a trip, a stop, a shutdown, a cold restart, a fresh start | `written/3`, through `within/2` | Yes, up to the limit | The runner kills the write: `{:error, :timeout}` |
+| The store at an event: a trip, a stop, a shutdown, a cold restart, a fresh start, a step of an edit while tripped | `written/3`, through `within/2` | Yes, up to the limit | The runner kills the write: `{:error, :timeout}` |
 | A read at a start or a restart, and the look for a link | `read/2` or `within/2` | Yes, up to the limit | The file cannot be read |
 | The forces file, at a force or an unforce | `begun/2` | No. The rounds run on | `cut/1` kills the write: `{:error, {:forces, :timeout}}` |
 

@@ -3,9 +3,10 @@ defmodule Logex.Runner.Store do
 
   # Decision 515 (d), RV-25: the store's writes while a runner runs and as it ends.
   # Internal.
-  # A write of the whole store at a trip, a stop and a cold restart, and the period's, on a
-  # grid from the start, handed to `Logex.Runner.Writer`; each write's failure reported in
-  # `status/1` and to the subscribers (decisions 275, 276 and 391).
+  # A write of the whole store at a trip, a stop, a cold restart and an edit's step while
+  # tripped (decision 705), and the period's, on a grid from the start, handed to
+  # `Logex.Runner.Writer`; each write's failure reported in `status/1` and to the
+  # subscribers (decisions 275, 276 and 391).
 
   alias Logex.Runtime
   alias Logex.Runner.{Events, Paths, Requests, Schedule, Times, Writer}
@@ -106,7 +107,7 @@ defmodule Logex.Runner.Store do
 
   # A runner given a store writes it every `retain_period:` ms, on a grid from its start on
   # its clock, as a periodic task's due times are, a due time passed while it was busy or
-  # tripped skipped, never made up (provisional); with no store, nothing. Its writer, a
+  # tripped skipped, never made up (decision 707); with no store, nothing. Its writer, a
   # process of its own, is started at the first write it is given.
   def periodic(nil, nil, _taker, _at), do: nil
 
@@ -149,11 +150,12 @@ defmodule Logex.Runner.Store do
 
   # The period's take-out is the runner's own work, between rounds, never inside one, and
   # it moves no round's due time (decisions 108 and 122, restated for the period by
-  # decision 352): with untimed programs, first in the share's slot that comes at or after
+  # decision 352, its place decision 712's): with untimed programs, first in the share's slot that comes at or after
   # its due time, out of the slot's S ms, before the requests that waited; with none, at
   # the wake of its due time, or just after the round that runs at it or is running then,
   # its outputs written, so that a round owed at that time runs first. While tripped the
-  # runner takes none: the trip wrote the resource as it left it. (The trip cancels the
+  # runner takes none: the trip wrote the resource as it left it, and an edit's step made
+  # since writes what it changes itself (decision 705). (The trip cancels the
   # runner's wake, so no wake and no round reaches period/2 while tripped, and its
   # `status: :running` is a statement of that rule more than a guard: M6-6's review found
   # its removal an equivalent mutant.)

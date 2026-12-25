@@ -525,6 +525,8 @@ defmodule Logex.ApiContractTest.RunnerWalk do
     :cancel_refused,
     :no_edit_held,
     :step_tripped,
+    # Decision 705: an edit's step while tripped that writes the store.
+    :step_stored,
     :untimed_added,
     :untimed_taken,
     :slow_injected,
@@ -2360,19 +2362,31 @@ defmodule Logex.ApiContractTest.RunnerWalk do
     running = stepped_to(step == :test, w.draws)
     w = %{w | edit: edit, rt: rt, expect: [{:edit, step, report}]}
 
-    crash_under_test(
-      checked(consumed(reconfigured(put_in(w.draws.running, running), config))),
-      step
-    )
+    w = step_stored(reconfigured(put_in(w.draws.running, running), config))
+    crash_under_test(checked(consumed(w)), step)
   end
 
   defp edited(w, step, {config, rt, report}, reply) do
     assert reply == {:ok, report}
     reach(step, true)
     running = stepped_to(step == :assemble, w.draws)
+    changes? = {step, stage_of(w.edit)} != {:cancel, :accepted}
     w = %{w | edit: nil, rt: rt, expect: [{:edit, step, report}]}
-    checked(consumed(reconfigured(put_in(w.draws.running, running), config)))
+    w = reconfigured(put_in(w.draws.running, running), config)
+    checked(consumed(stored_step(changes?, w)))
   end
+
+  # Decision 705, restated: a step that changes the resource, taken while tripped, writes
+  # the store of the resource as it leaves it; a cancel from the accept changes nothing.
+  defp stored_step(true, w), do: step_stored(w)
+  defp stored_step(false, w), do: w
+
+  defp step_stored(%{status: :tripped} = w) do
+    reach(:step_stored, w.store != nil)
+    stored_at(w, w.rt)
+  end
+
+  defp step_stored(w), do: w
 
   defp stage_of(nil), do: nil
   defp stage_of(edit), do: ConfigEdit.stage(edit)

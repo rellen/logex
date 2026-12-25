@@ -54,7 +54,7 @@ command in that directory.
 | A store that reads whole | A store that a warm start does not refuse |
 | A write | The runner writes the whole store to the disk. |
 | A periodic write | The write that the runner does each `retain_period:` ms |
-| A write at an event | The write of a [trip](glossary.md#trip), of a stop, of a shutdown, of a [cold restart](glossary.md#cold-restart) or of a fresh start |
+| A write at an event | The write of a [trip](glossary.md#trip), a stop, a shutdown, a [cold restart](glossary.md#cold-restart), a fresh start, or an [online edit](glossary.md#online-edit) step during a trip |
 | The write limit | The limit of real time for each read and each write of the store: the option `write_limit:`, 5000 ms if not set |
 | A refusal | An `ArgumentError` that a fresh start raises because of the store. Its message has 1 line for each problem. |
 | A copy | A file `<store>.dropped.<n>` that holds the store as a fresh start read it |
@@ -1020,6 +1020,9 @@ copy back.
 | A cold restart | Yes, before it releases or reads a device |
 | A cold restart that a device refuses | Yes, again after the write of 0, with the values that the runner holds |
 | A [warm restart](glossary.md#warm-restart) | No |
+| A test, an untest, an assemble, or a cancel after an untest, while the runner is tripped | Yes, the values after the step, before the call returns |
+| An accept, or a cancel from the accept, while the runner is tripped | No |
+| A step of an online edit while the runner runs | No. The next periodic write holds its changes. |
 | A crash, a kill, or a stop of the clock process | No |
 | A start whose devices cannot open | No, at its end |
 | A start under a name that a different process holds | No |
@@ -1028,6 +1031,8 @@ copy back.
   brings back none of the values that it discarded.
 - A cold restart that a device refuses writes the store again with the old values. Thus
   the refused restart changes nothing on the disk or in memory.
+- A step of an online edit that cannot write the store is not refused. It returns `{:ok,
+  report}`, and the runner reports the failure as for each failed write.
 - A start under a name that a different process holds gives `{:error, {:already_started,
   pid}}`.
 - A start whose devices cannot open writes nothing as it ends. After a warm start, the

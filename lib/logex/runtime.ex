@@ -3419,11 +3419,11 @@ defmodule Logex.Runtime do
   # about one reduction; one pass builds the array again, some 3n reductions. So up to 16
   # elements are written in place, copying up to 16 times the array's words, and more are
   # laid over it in one pass: a cycle setting k of n elements costs at most about 16n words
-  # copied in place, or one pass of n, and k more (M5-13's review, provisional, at 16).
+  # copied in place, or one pass of n, and k more (M5-13's review; at 16 by decision 713).
   # Measured on an `int[65536]` in a process that drops each cycle's runtime, as a runner
   # does: one element 0.4 ms a cycle, 16 in place 4.1 ms and 17 in one pass 6.1 ms, so
   # that in place stays the cheaper up to about 24 elements; on an `int[256,256]`, whose
-  # write copies 512 words, 16 in place 0.24 ms and 129 in one pass 9 ms (provisional).
+  # write copies 512 words, 16 in place 0.24 ms and 129 in one pass 9 ms (decision 713).
   defp placed(value, set, _array, _wiring) when length(set) <= 16,
     do:
       Enum.reduce(set, value, fn {index, _offset, v}, value ->
