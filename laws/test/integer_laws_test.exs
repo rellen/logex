@@ -1,7 +1,7 @@
 defmodule Logex.IntegerLawsTest do
   @moduledoc """
-  The wrap of integer arithmetic (decision 703): `Logex.Wrap.wrapped/2`, which every integer
-  result passes through, for all eight integer types and every integer.
+  The wrap of integer arithmetic (decision 703): `Logex.Wrap.wrapped/2`, which each result of
+  integer arithmetic and of a number conversion passes through, for all eight integer types and every integer.
   """
   use ExUnit.Case
   use Lynx.Case

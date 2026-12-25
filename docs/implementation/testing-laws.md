@@ -26,6 +26,8 @@ proof while the law stays true.
 | `put_keeps_others` | A put changes no other element | `lib/logex/array.ex` |
 
 The 2 laws of arrays are true for an array of each size, with 1 or more subscripts.
+They do not cover each read and write of the runtime. For 1 subscript, the runtime
+reads and writes an array itself. It does not call `Array.put/3` there.
 
 ## How it is built
 
@@ -73,7 +75,7 @@ A red run shows the goal that Lean cannot prove. It does not show a wrong input.
 
 1. Find out if the law is false. A law is also a function, which raises on a wrong input.
    Add a test to the file of the law that calls it with values at the limits. Run it with
-   `mix test --exclude laws`, which needs no Lean.
+   `mix test --exclude laws`. This needs no Lean after Lynx is built.
 2. If a call raises, the code is wrong. Correct the code, and add a test of the suite for
    the input.
 3. If each call passes, the compiled code changed. Do the command of the block after this
@@ -96,8 +98,9 @@ A change of the pinned toolchain or of Lynx needs these changes:
 
 ## Why it is built this way
 
-- Decision 703 tries Lynx with 2 laws of integer arithmetic and of arrays. Each integer
-  result of logex goes through 1 function, and a test can only sample 64-bit values.
+- Decision 703 tries Lynx with 2 laws of integer arithmetic and of arrays. Each result
+  of integer arithmetic and of a number conversion goes through 1 function, and a test can
+  only sample 64-bit values.
 - A law can call only public functions. Thus the function that wraps is in
   `lib/logex/wrap.ex`, apart from the runtime, whose public functions are the
   [host contract](../../guides/reference/glossary.md#host-contract).
