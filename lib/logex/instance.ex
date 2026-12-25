@@ -1,53 +1,90 @@
 defmodule Logex.Instance do
+  # Published text: decisions 32, 80, 87, 99, 106, 153, 160 and 514.
+
   @moduledoc """
-  The state of one instance of a program: the value a host holds between scans. It holds
-  no program, so one `%Logex.Program{}` can run as many instances as needed.
+  The state of one instance of a program: the value that a host holds between scans.
 
-  - `type` is the name of the program it is an instance of.
-  - `env` is every declared tag, keyed by name, at its current value: an integer, or for
-    an instance of a function block such as a `ton`, a map from each member's name to its
-    value (M1-6), and for a user block's instance, an instance it holds a map in that map
-    (M2-5). A scan keeps its own records in it under atoms, `:faults`, `:jump` and `:ran`,
-    and takes them out before it ends, so no state holds one, and the runtime refuses an
-    env that does (M3-5's review).
-  - `now` is the time of its last scan, in milliseconds (0 before the first).
-  - `first` says whether its next scan is the first since it started or restarted.
-  - `ons_blocked` lists the storage bits whose `ons` its next scan blocks: each passes no
-    power on that scan, as every `ons` passes none on a first scan, and still writes its
-    bit. That scan empties it, and so does `Logex.Runtime.restart/3`. It is `[]` except
-    between an online edit's switch, which sets it (`Logex.Edit`), and the scan that runs
-    each listed `ons` (OE-1, `docs/organisation.md` §4.9). A bit inside a user block's
-    instance is named by its path, `s1.edge`, and is blocked at the next scan that runs its
-    `ons` (decision 32): a scan in which no `cal` runs the instance's body, its `cal` false
-    or none, keeps it in the list, and a switch taken after such a scan keeps it listed
-    where the program it starts still has that `ons`. Since M3-1 it also lists counters'
-    edge memories, by path, `boxes.cu` or `s1.c.cu`: each is blocked as an `ons` bit is,
-    its `ctu` or `ctd` counting no edge at the next scan that runs it (decision 87). Since
-    M3-4 it lists a pulse coil's storage bit as it lists an `ons`'s, by name: its `osr` or
-    `osf` sets no pulse at the next scan that runs it, and still writes both its bits
-    (decision 80). The field keeps its name, the list naming every edge memory an edit
-    blocks. Since M3-5 a scan keeps too each listed memory on a rung a jump skipped, in
-    the program or in a body that ran, until a scan runs its instruction (decision 106);
-    one that no rung of a routine the scan ran holds, which only a plain swap can leave, is
-    used up.
-  - `switched` says whether an online edit has switched it to another program since its
-    last scan (`Logex.Edit`): a switch sets it, and a scan clears it. It is how an edit
-    knows whether the program it stops has scanned since the last switch, and so whether
-    the state holds what that program last gave the host. `restart/3` leaves it alone,
-    since a restart is not a scan.
-  - `faults` (M3-3, decision 99) are the faults of its last scan, each a
-    `%Logex.Fault{}`, in the order they happened: a `div` or a `mod` that met a zero
-    divisor, minor, and since M5-9 an instruction whose bit's number, held in a tag, was out
-    of its word's bits, major (decisions 153 and 160), and since M5-12 one whose element's
-    subscript, held in a tag, was outside its dimension, major (decision 153), each of
-    which did nothing. `[]` from `Logex.Runtime.instance/1`; each scan replaces them with its own,
-    `[]` for none, so a host reads them after the scan that gave them; `put_inputs/3`,
-    `restart/3` and an edit's switch keep them, since none is a scan. A resource reports
-    each as an event of its cycle and keeps none: between cycles an instance's state in it
-    holds `[]`.
+  It holds no program. So 1 `%Logex.Program{}` can run as many instances as necessary.
+  Make one with `Logex.Runtime.instance/1`. A state that you build or edit by hand is
+  outside the contract of `Logex.Runtime`.
 
-  Make one with `Logex.Runtime.instance/1`. One built or edited by hand is outside the
-  contract of `Logex.Runtime`.
+  | Field | Value |
+  |---|---|
+  | `type` | The name of the program |
+  | `env` | Every declared tag and its current value |
+  | `now` | The time of its last scan in ms, 0 before the first |
+  | `first` | `true` if the next scan is the first since a start or a restart |
+  | `ons_blocked` | The edge memories that the next scan blocks |
+  | `switched` | `true` if an online edit switched the program after the last scan |
+  | `faults` | The faults of the last scan |
+
+  ## `env`
+
+  `env` has 1 key for each declared tag, its name. The value depends on the type:
+
+  | Type of the tag | Value |
+  |---|---|
+  | Bool, integer or bit string | An integer |
+  | Real | A float |
+  | Array | A tuple, a tuple of tuples for 2 or 3 dimensions |
+  | Instance of a function block, such as a `ton` | A map from the name of each member to its value |
+  | Instance inside a user block | A map in the map of the block |
+
+  During a scan, logex keeps its own records in `env` under the atoms `:faults`, `:jump`,
+  `:ran` and `:open`. It removes them before the scan ends, so no state holds one. The
+  runtime refuses an `env` that holds one.
+
+  ## `ons_blocked`
+
+  `ons_blocked` lists the storage bits whose `ons` the next scan blocks. A blocked `ons`
+  passes no power, as each `ons` does on a first scan, and still writes its bit. It is
+  `[]` except after the switch of an online edit, which sets it (`Logex.Edit`), until a
+  scan runs each listed instruction.
+
+  The list names every edge memory that an edit blocks:
+
+  | Memory | Name in the list | At the next scan that runs it |
+  |---|---|---|
+  | The storage bit of an `ons` | The name, or a path such as `s1.edge` in a block | The `ons` passes no power |
+  | The edge memory of a counter | A path such as `boxes.cu` or `s1.c.cu` | The `ctu` or `ctd` counts no edge |
+  | The edge memory of a `tp` | A path such as `horn.en` | The `tp` starts no pulse |
+  | The storage bit of `osr` or `osf` | The name | No pulse, and both bits are still written |
+
+  - That scan empties the list. So does `Logex.Runtime.restart/3`.
+  - A scan in which no `cal` runs the body of an instance keeps the memory in the list.
+    This is also true if its `cal` is false.
+  - A switch after such a scan keeps the memory listed if the new program still has that
+    `ons`.
+  - A scan also keeps each listed memory on a rung that a jump skipped, until a scan runs
+    its instruction. This applies to the program and to each body that ran.
+  - A listed memory that no rung of a routine that ran holds is used up. Only a plain
+    swap of programs can cause this.
+
+  ## `switched`
+
+  An online edit's switch sets `switched`, and a scan clears it. The edit reads it to know
+  if the program that it stops ran a scan after the last switch. Then the state holds what
+  that program last gave the host. `Logex.Runtime.restart/3` does not change it, because a
+  restart is not a scan.
+
+  ## `faults`
+
+  `faults` holds the `%Logex.Fault{}` structs of the last scan, in the order that they
+  happened, or `[]`. `Logex.Fault` gives each kind.
+
+  - `Logex.Runtime.instance/1` gives `[]`.
+  - Each scan replaces the list with its own.
+  - `put_inputs/3`, `restart/3` and the switch of an edit keep it, because none of them is
+    a scan.
+  - So read the list after the scan that gave the state.
+
+  A resource reports each fault as an event of its cycle and keeps none. Between cycles,
+  the state of an instance in a resource has `[]`.
+
+  ## See also
+
+  - [Faults](faults.md)
+  - [The host contract](host-contract.md)
 
   Outside the host contract, this module takes logex's own data unguarded, and anything
   else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
@@ -60,6 +97,7 @@ defmodule Logex.Instance do
 
   # RV-24's review (F3): an instance of a program of no line holds no tag, so `env`'s key is
   # optional.
+  @typedoc "The state of an instance, with the fields that the documentation of the module gives."
   @type t :: %__MODULE__{
           type: String.t() | nil,
           env: %{optional(String.t()) => integer | float | tuple | map},
