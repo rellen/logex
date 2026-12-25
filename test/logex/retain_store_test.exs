@@ -1378,6 +1378,12 @@ defmodule Logex.RetainStoreTest do
     test "a line cut at a character's boundary" do
       line = String.duplicate("a", 999) <> "é" <> "tail"
       assert Logex.Refusal.told([line], "s") == "s: " <> String.duplicate("a", 999) <> "…"
+
+      # Decision 702: a line of exactly 1,000 bytes is cut of nothing, and said so by no
+      # `…`; one byte more is cut.
+      whole = String.duplicate("a", 1_000)
+      assert Logex.Refusal.told([whole], "s") == "s: " <> whole
+      assert Logex.Refusal.told([whole <> "b"], "s") == "s: " <> whole <> "…"
     end
 
     # An empty line after the end line, which an editor may leave, told as what it is, the

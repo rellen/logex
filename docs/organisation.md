@@ -17774,6 +17774,27 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      digest is the value lines', that to remove the first keeps the values. Not taken:
      the first alone, as built. RV-37 builds it.
 
+702. **A refusal's line of exactly 1,000 bytes (RV-37),** found by the Lynx pilot's
+     laws: the line was ended `…` with nothing cut.
+
+     **Taken: told whole** (the maintainer, 2026-12-25), a line cut only where a byte
+     stands past the 1,000. Not taken: left.
+
+703. **The Lynx pilot (RV-37),** laws about logex's functions proved for every input by
+     Lynx and Lean, where tests sample.
+
+     **Taken: run it, both laws** (the maintainer, 2026-12-25): the wrapping of integer
+     arithmetic and an array's put and fetch, in a project of its own, `laws/`, Lean a
+     third pinned tool there alone, the wrapping function moved into a small internal
+     module, and a CI job of its own that blocks no merge. Not taken: the array law
+     alone; no pilot.
+
+704. **How an array of instances a block gains is reported (RV-35),** the question 10 the
+     crash's fix put: `var ta ton[2]` added to `lane`.
+
+     **Taken: once, by the array's path, as built (a)** (the maintainer, 2026-12-25):
+     `{:added, "s1.ta", [...]}`, as an array tag is. Not taken: element by element.
+
 ---
 
 ## 8. Sources, and what is unverified

@@ -27021,10 +27021,11 @@ order, and RV-35's questions 1 to 9 below, decisions 686 to 694 in this order; R
     one, which raised too. Found with it and fixed: a member input no longer written in
     an element of a block's array was not reported `:unwritten` (decision 96). Question
     10, below.)*
-  - `lib/logex/refusal.ex`'s cut gives a line of exactly 1,000 bytes a "…" with nothing
+  - *(Fixed, decision 702.)* `lib/logex/refusal.ex`'s cut gives a line of exactly 1,000 bytes a "…" with nothing
     cut.
 
   The question the fix of the first puts, provisional where it is built:
+  *(2026-12-25: answered, decision 704.)*
   10. *How an added array inside a block is reported.* A conveyor's `lane` block is given
       `var ta ton[2]`. (a) Once for the array, `{:added, "s1.ta", [...]}`, as an array
       tag and a block's array of ints are; (b) element by element, `{:added,
@@ -27089,6 +27090,9 @@ order, and RV-35's questions 1 to 9 below, decisions 686 to 694 in this order; R
   now give the map a member more.
 - *701*: a `digest` line that reads after one of a scheme logex does not read is told,
   and, where its digest is the value lines', that the first is to be removed.
+
+*(2026-12-25: the maintainer asked for decision 702's fix, the Lynx pilot (decision 703)
+and both paused items, RV-23 and DOC-2, to be done, in that order.)*
 
 **RV-25 as built** (2026-12-23, branch `rv25` over `afa9694`). A move: no rule, message
 or public function changes, and no test is added, removed or renamed.

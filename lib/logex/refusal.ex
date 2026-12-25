@@ -63,7 +63,8 @@ defmodule Logex.Refusal do
   defp more(1, at), do: ["#{at}: and 1 more problem, not listed"]
   defp more(count, at), do: ["#{at}: and #{count} more problems, not listed"]
 
-  defp cut(<<line::binary-size(@longest_line), _::binary>>), do: whole(line) <> "…"
+  # A byte past the bound is cut; a line of the bound is told whole (decision 702).
+  defp cut(<<line::binary-size(@longest_line), _, _::binary>>), do: whole(line) <> "…"
   defp cut(line), do: line
 
   # A cut line ended at a character's boundary: the bytes of a character the cut split,
