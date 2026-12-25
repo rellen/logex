@@ -805,7 +805,8 @@ defmodule Logex.RuntimeTest do
         raises(told.(word), fn -> Runtime.put_inputs(other, state, %{}) end)
         assert Runtime.restart(other, state, :cold).env["t"] == fresh
         assert Runtime.restart(other, state, :warm).env["t"] == fresh
-        refute Map.has_key?(Runtime.retained(other, state).values, "t")
+        assert %{values: values, kinds: kinds} = Runtime.retained(other, state)
+        assert values == %{} and kinds == %{}
       end
     end
 
