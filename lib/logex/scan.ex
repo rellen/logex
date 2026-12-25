@@ -1,43 +1,71 @@
 defmodule Logex.Scan do
+  # Published text: decisions 53, 80, 87, 106, 150, 197 and 514.
+
   @moduledoc """
-  What one scan knows, read-only: `now`, the time of this scan in milliseconds, and
-  `first`, whether it is the instance's first scan since it started or restarted.
+  What 1 scan knows, read-only: the time of the scan and if it is the first scan.
 
-  `Logex.Runtime.call/4` checks it against the instance: time never goes backwards, and
-  `first` must agree. The evaluator threads it, unchanged, to every instruction of every
-  rung (`evaluate/3`); M1-6's timers read `now`, and `ons` reads `first` (PLAN.md M1-6)
-  and `ons_blocked`, as M3-1's counters and M3-4's pulse coils, `osr` and `osf`, do.
+  A host builds a scan for `Logex.Runtime.call/4` with `now` and `first` only:
 
-  `ons_blocked`, `tags`, `blocks`, `units` and `reals` are the runtime's, not the host's: a host builds a
-  scan with `now` and `first` only, leaving them out, and one that fills any in is refused.
+  | Field | Value | Set by |
+  |---|---|---|
+  | `now` | The time of this scan in ms | The host |
+  | `first` | `true` for the first scan of the instance since a start or a restart | The host |
+  | `ons_blocked` | The edge memories that this scan blocks | The runtime |
+  | `tags` | The tag table of the routine that runs | The runtime |
+  | `blocks` | The block types of the program, by name | The runtime |
+  | `units` | The unit of each timer whose unit is not 1 ms | The runtime |
+  | `reals` | The type of each tag that is a real | The runtime |
 
-  - `ons_blocked` (OE-1) holds the storage bits whose `ons` this scan blocks, as a first
-    scan blocks every `ons`. `call/4` takes them from the instance's `ons_blocked`, a list
-    of names, a bit inside a function block instance named by its path, `s1.edge` (M2-5),
-    and gives the evaluator a tree of them: each bit of the routine running to `true`, and
-    each instance holding a blocked bit to a tree of its own, so each `ons` looks its bit
-    up rather than walking the list. After the scan the instance keeps the bits of the
-    instances whose bodies did not run, and since M3-5 those on rungs a jump skipped
-    (`Logex.Instance`, decision 106). A counter's edge memory, since
-    M3-1, is under the counter's name, `boxes` to `%{"cu" => true}`, which its `ctu` or
-    `ctd` looks up (decision 87). A pulse coil's storage bit, since M3-4, is under its own
-    name, as an `ons`'s is (decision 80).
-  - `tags` (M2-5) is the tag table of the routine running, so that `cal` finds the type of
-    the instance it runs, and the body of that type.
-  - `blocks` (M2-5) is the program's one table of block types, by name, where a `cal`
-    finds the type an instance names, `{:block, name}`, at any depth (`Logex.Program`'s
-    `blocks`, decision 53).
+  ## The checks of `call/4`
 
-  - `units` (decision 197) is the routine's own `units` (`Logex.Program`), each timer's
-    unit where it is not the millisecond, so that a timer's run reads its unit with the
-    routine and a plain timer's, in no table, costs no look-up.
-  - `reals` (M5-10) is the routine's own `reals` (`Logex.Program`), the type of each tag
-    that is a real, so that a `move` or a `cal`'s copy-out into one writes its nearest
-    value, and a routine of no real, `reals` nil, pays no look-up.
+  - Time never goes backwards for an instance.
+  - `first` must agree with the instance.
+  - A host must leave out the 5 fields of the runtime. `call/4` refuses a scan that fills
+    one in.
 
-  A `cal` runs its block's body with this scan narrowed to its instance: `tags` and
-  `units` and `reals` the body's own and `ons_blocked` the instance's own tree, `now`, `first` and `blocks` unchanged. So
-  every instruction of one routine, a program's rungs or one run of a body, sees one scan.
+  The evaluator passes the scan, unchanged, to every instruction of every rung. A timer
+  reads `now`. An `ons`, a counter, `osr` and `osf` read `first` and `ons_blocked`.
+
+  ## The fields of the runtime
+
+  ### `ons_blocked`
+
+  `ons_blocked` holds the storage bits whose `ons` this scan blocks, as a first scan blocks
+  each `ons`. `call/4` takes the names from the `ons_blocked` of the instance. It gives the
+  evaluator a tree of them, so each `ons` finds its bit without a search of a list:
+
+  - A bit of the routine that runs maps to `true`.
+  - An instance that holds a blocked memory maps to a separate tree. A counter's `cu` or
+    `cd` and a `tp`'s `en` are in the tree of their instance: `%{"boxes" => %{"cu" => true}}`.
+  - The storage bit of a pulse coil is under its own name, as that of an `ons` is.
+
+  After the scan, the instance keeps the bits of each instance whose body did not run. It
+  also keeps the bits on rungs that a jump skipped (`Logex.Instance`).
+
+  ### `tags`, `blocks`, `units` and `reals`
+
+  | Field | Use |
+  |---|---|
+  | `tags` | `cal` finds the type of the instance that it runs, and the body of that type |
+  | `blocks` | A `cal` finds the type that an instance names, `{:block, name}`, at any depth (`Logex.Program`) |
+  | `units` | The `units` of the routine: each timer with a unit other than 1 ms. A plain timer has none |
+  | `reals` | The `reals` of the routine: a `move` or a `cal`'s copy out writes the nearest value of the real. `nil` for no real |
+
+  ## A `cal` narrows the scan
+
+  A `cal` runs the body of its block with this scan narrowed to its instance:
+
+  - `tags`, `units` and `reals` are the body's own.
+  - `ons_blocked` is the tree of the instance.
+  - `now`, `first` and `blocks` stay the same.
+
+  So every instruction of 1 routine sees 1 scan. A routine is the rungs of a program, or 1
+  run of a body.
+
+  ## See also
+
+  - [The execution model](execution-model.md)
+  - [The host contract](host-contract.md)
 
   Outside the host contract, this module takes logex's own data unguarded, and anything
   else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
@@ -48,8 +76,10 @@ defmodule Logex.Scan do
   @enforce_keys [:now, :first]
   defstruct [:now, :first, ons_blocked: [], tags: nil, blocks: nil, units: nil, reals: nil]
 
+  @typedoc "The tree of blocked edge memories, by name, that the runtime gives the evaluator."
   @type blocked :: %{optional(String.t()) => true | blocked}
 
+  @typedoc "A scan, with the fields that the documentation of the module gives."
   @type t :: %__MODULE__{
           now: non_neg_integer,
           first: boolean,
