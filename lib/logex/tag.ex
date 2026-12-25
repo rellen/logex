@@ -1,47 +1,84 @@
 defmodule Logex.Tag do
+  # Published text: decisions 53 (block names), 151 and 154 (arrays), 267 to 270 (retain),
+  # and OE-1 (no initial value on an instance from Elixir).
+
   @moduledoc """
-  One declared tag. `type` is an elementary type, a row of
-  `Logex.Declarations.table/0`: `:bool`, since M5-3 IEC's eight integer widths, `:sint`
-  to `:ulint`, since M5-8 the four bit strings, `:byte` to `:lword`, and since M5-10 the
-  two reals, `:real` and `:lreal`; or for an instance of a function block a
-  `%Logex.FbType{}`, the schema itself, as `Logex.FbType.ton()` (M1-6) or a user block's
-  type as `Logex.compile/2` gives it for the block's file (M2-5); or an array of either
-  (below). `initial` is the initial value as declared, or nil when none was, and the tag
-  then starts at its type's zero, 0 or, for a real, 0.0 (`Logex.Program.initial_env/1`).
-  An instance is declared with none, and its members start where its type says; but a
-  compiled timer carries its preset, the number on the `ton` that runs it, as
-  `%{"pre" => 5000}`. Only the compiler gives that map: since OE-1 a tag from Elixir
-  carries none (`new!/4`). `line` is its declaration's line in the
-  source, or nil for a tag declared from Elixir with `new!/4`.
+  One declared tag: a named value of a program.
 
-  In a compiled program, and in a user function block's compiled body (M2-5), an instance
-  of a user block names its type, `{:block, name}`, which the program's or the outermost
-  type's one table holds, once, in its `blocks` (decision 53;
-  `Logex.Program.typed_tags/1` gives the tag table with each type itself); a tag from
-  Elixir holds the type itself, as `Logex.compile/2` gives it.
+  A compile makes these from the declaration lines. Use `new!/5` to make one in Elixir.
 
-  Since M5-11 (decision 151) a type may be an array, `{:array, type, dims}`, of an
-  elementary type and one to three sizes, `{:array, :int, [4, 8]}` for `int[4,8]`, its
-  `initial` nil or a list of one value for every element, in the elements' order, the
-  rightmost subscript fastest; and since M5-14 (decision 154) an array of instances,
-  `{:array, %Logex.FbType{}, dims}` for `ton[4]` or `gate[4]`, declared in `var` alone
-  with no initial list, an array of a user block's instances in a compiled program naming
-  its type, `{:array, {:block, name}, dims}`.
+  | Field | Value |
+  |---|---|
+  | `name` | The name of the tag, a string |
+  | `type` | An elementary type, a function block type or an array |
+  | `section` | `:var`, `:var_input`, `:var_output` or `:var_external` |
+  | `initial` | The initial value as declared, or `nil` |
+  | `line` | The line of the declaration in the source, or `nil` for a tag from Elixir |
+  | `retain` | `:retain`, `:non_retain` or `nil` |
 
-  Since M6-1 (`docs/organisation.md` §4.13, decisions 267 to 270) `retain` is the
-  declaration's qualifier: `:retain` for `var retain count dint`, `:non_retain` for `var
-  non_retain jog bool`, and nil, the default, for a line with none, which is not retained
-  unless an instance holding it is (`Logex.Program`'s `retained`, decision 270). A program's
-  `var_input` and a `var_external` take none.
+  ## Types
+
+  An elementary type is a row of `Logex.Declarations.table/0`:
+
+  - `:bool`
+  - the integers `:sint` to `:ulint`, 8 types
+  - the bit strings `:byte` to `:lword`
+  - the reals `:real` and `:lreal`
+
+  An instance of a function block has a `%Logex.FbType{}`, the schema itself, as its type.
+  It can be a built-in type such as `Logex.FbType.ton()`. It can also be a user block's
+  type that `Logex.compile/2` gives for the block's file.
+
+  In a compiled program, and in the compiled body of a user block, an instance of a user
+  block names its type, `{:block, name}`. The `blocks` table of the program or of the
+  outermost type holds that type 1 time. `Logex.Program.typed_tags/1` gives the tag table
+  with each type itself. A tag from Elixir holds the type itself.
+
+  A type can be an array, `{:array, type, dims}`, with 1 to 3 sizes:
+
+  | Array | Example | Rules |
+  |---|---|---|
+  | Of an elementary type | `{:array, :int, [4, 8]}` for `int[4,8]` | `initial` is `nil` or a list |
+  | Of instances | `{:array, %Logex.FbType{}, dims}` for `ton[4]` or `gate[4]` | Declared in `var` only, with no initial list |
+
+  An initial list has 1 value for each element, in the order of the elements. The
+  rightmost subscript changes fastest. In a compiled program, an array of a user block's
+  instances names its type, `{:array, {:block, name}, dims}`.
+
+  ## Initial values
+
+  A tag with no initial value (`nil`) starts at 0, or at 0.0 for a real
+  (`Logex.Program.initial_env/1`). You give an instance no initial value: its members
+  start where its type says.
+
+  A compiled timer is different. It has its preset, the number on the `ton` that runs it,
+  as `%{"pre" => 5000}`. Only the compiler makes that map. A tag from Elixir has none.
+
+  ## The qualifier `retain`
+
+  `:retain` is for `var retain count dint`. `:non_retain` is for `var non_retain jog bool`.
+  `nil`, the default, is a line with no qualifier. Such a tag is not retained, unless an
+  instance that holds it is retained (the `retained` field of `Logex.Program`).
+
+  The `var_input` of a program and a `var_external` take no qualifier.
+
+  ## See also
+
+  - [Declarations and types](declarations-and-types.md)
+  - [Keep values across a restart](keep-values-across-a-restart.md)
   """
-
   @enforce_keys [:name, :type, :section]
   defstruct [:name, :type, :section, initial: nil, line: nil, retain: nil]
 
   @typedoc """
-  A tag's type: an elementary type, a function block's type, or an array of either, of
-  one to three dimensions; a compiled program's tag names a block by `{:block, name}`,
-  which its `blocks` holds (decision 53).
+  The type of a tag.
+
+  - An elementary type.
+  - A function block type.
+  - An array of 1 of these, with 1 to 3 dimensions.
+
+  A tag in a compiled program names a user block by `{:block, name}`. The `blocks` table
+  of the program holds that block.
   """
   @type type ::
           Logex.Declarations.elementary()
@@ -50,14 +87,21 @@ defmodule Logex.Tag do
           | {:array, Logex.Declarations.elementary() | Logex.FbType.t() | {:block, String.t()},
              [pos_integer]}
 
-  @typedoc "The section a tag is declared in."
+  @typedoc "The section that declares a tag."
   @type section :: :var | :var_input | :var_output | :var_external
 
   @typedoc """
-  A tag's initial value: a number, an array's list of them, or nil for its type's zero;
-  a compiled program's timer or counter holds the preset its instruction gives as a map
-  of its preset member, `%{"pre" => 5000}`, an array of them by element (the compiler's,
-  never a host's: `new!/5` refuses an initial value on an instance).
+  The initial value of a tag.
+
+  | Value | Meaning |
+  |---|---|
+  | A number | The initial value of an elementary tag |
+  | A list of numbers | The initial values of an array |
+  | `nil` | 0, or 0.0 for a real |
+  | `%{"pre" => 5000}` | The preset of a compiled timer or counter, from its instruction |
+  | A map of such maps | The presets of an array of instances, by the subscripts of each element |
+
+  The compiler makes the 2 map forms. `new!/5` refuses an initial value on an instance.
   """
   @type initial ::
           integer
@@ -67,7 +111,7 @@ defmodule Logex.Tag do
           | %{optional(term) => %{optional(String.t()) => integer}}
           | nil
 
-  @typedoc "A declared tag, as the moduledoc gives it."
+  @typedoc "A declared tag, with the fields that the documentation of the module gives."
   @type t :: %__MODULE__{
           name: String.t(),
           type: type,
@@ -77,57 +121,96 @@ defmodule Logex.Tag do
           retain: :retain | :non_retain | nil
         }
 
+  # Published text: decisions 24 and 28 (OE-1), 54 (a type edited by hand), 296 (the
+  # options), 583 to 586, 610 and 613 (what a refusal quotes).
+
   @doc """
-  A tag declared from Elixir, checked by the same rules as a declaration line
-  (`Logex.Declarations.check/1`). Raises `ArgumentError` with the message a declaration
-  line would have got. With no initial value a tag starts at its type's zero, a bool, an
-  integer of any width or a bit string at 0 and a real at 0.0, an array each element so,
-  and an instance of a function block where its type says (`Logex.FbType.initial/2`), an
-  array of instances each element so.
+  Makes a tag in Elixir, with the same rules as a declaration line
+  (`Logex.Declarations.check/1`).
 
-  What no declaration line can say is refused here too, so every tag declared from Elixir
-  could have been written as text (OE-1; `docs/organisation.md` §4.9, decisions 24 and
-  28):
-  - any initial value on an instance, with the message `var t1 ton 5` gets. A timer's
-    preset is the number on the `ton` that runs it; the `%{"pre" => ms}` this took until
-    OE-1 is withdrawn, since a `ton` silently replaced it and, with none, no text could
-    give that `.pre`;
-  - a user block's type that is not the one its source text compiles to
-    (`Logex.FbType.user?/1`, decision 54), such as one whose body was edited by hand
-    (M2-5);
-  - a qualifier, `retain`, a declaration line could not give (M6-1): one on a
-    `var_external`, whose global carries it. One on a program's `var_input` is refused
-    where the program compiles (`Logex.Compiler`), which knows a program from a function
-    block's body;
-  - a real initial value of -0.0, an element's too, which no real holds and no line
-    gives, a line's `-0.0` being read as 0.0 (since the review after Milestone 6), as a
-    configuration's global's is (`Logex.Configuration.check/1`).
+  | Argument | Default | Value |
+  |---|---|---|
+  | `name` | None | The name of the tag |
+  | `type` | None | A type, as `t:type/0` |
+  | `section` | `:var` | A section, as `t:section/0` |
+  | `initial` | `nil` | An initial value, as `t:initial/0` |
+  | `options` | `[]` | `retain:` and `non_retain:` |
 
-  A number the message quotes is quoted whole up to 10,000 characters, and past that by
-  its first 24 and how many it has, `` `x` is a dint: `100000000000000000000000…` (100001
-  characters) is outside -2147483648 to 2147483647 ``, as a compile quotes a long literal
-  (decisions 583 and 584), where until then the whole number was, a hundred thousand
-  digits for `10 ** 100_000`, made in time that grows with the square of its digits; a
-  value that is no number, as `inspect/1` shows it, each long number in it cut (decision
-  585), as every refusal of the host contract quotes a host's value (decision 586). A
-  name that is text is quoted whole, in backquotes, up to 4,096 bytes and past them cut
-  and told how long it was (decision 613), one with `.` parts or a subscript among them,
-  a line to copy holding its cut start (RV-33's review), and one that is no UTF-8 text as
-  `inspect/1` shows it, `<<97, 98, 255, 99>>` (RV-32's review); a type's text, a value,
-  as `inspect/1` cuts it. A line of source that declares the same tag is told its name
-  whole, as a compile's diagnostic is. Its problems, the first hundred and how many more (decision
-  610).
+  It returns the `%Logex.Tag{}`.
 
-  Since decision 296 (2026-10-27) the qualifier is an option, the line's own word as its
-  key: `new!("c", :dint, :var, nil, retain: true)` for `var retain c dint` and
-  `non_retain: true` for `var non_retain c dint`, `false` or no option for a line with
-  none; `new!/4` is as it was. Refused, each a line of one `ArgumentError`, before the
-  declaration is checked: options that are no keyword list, the fifth argument of M6-1's
-  `new!/5`, `:retain`, among them; an option of another name; a value that is neither
-  `true` nor `false`; an option given twice; and both `true`, as a line takes `retain` or
-  `non_retain`, not both. The struct's `retain` keeps the atom, `:retain`, `:non_retain`
-  or nil, and a `%Logex.Tag{}` built by hand with any other is refused where it is
-  checked (`Logex.Declarations.check/1`).
+  A tag with no initial value starts at the value that its type gives:
+
+  - a bool, an integer or a bit string at 0, and a real at 0.0
+  - an array with each element so
+  - an instance of a function block where its type says (`Logex.FbType.initial/2`), and an
+    array of instances with each element so
+
+  ## The qualifier
+
+  Give the line's own word as the key of an option:
+
+  | Call | Declaration line |
+  |---|---|
+  | `new!("c", :dint, :var, nil, retain: true)` | `var retain c dint` |
+  | `new!("c", :dint, :var, nil, non_retain: true)` | `var non_retain c dint` |
+  | `false`, or no option | A line with no qualifier |
+
+  The `retain` field of the struct holds the atom, `:retain`, `:non_retain` or `nil`.
+  `Logex.Declarations.check/1` refuses a `%Logex.Tag{}` that you build by hand with a
+  different value.
+
+  ## Errors
+
+  It raises `ArgumentError` with the message that a declaration line gets for the same
+  problem.
+
+  ### The options
+
+  logex checks the options before it checks the declaration. It lists each of these
+  problems as a line of 1 `ArgumentError`:
+
+  - The options are not a keyword list, such as `:retain` alone.
+  - An option has a different name.
+  - A value is not `true` or `false`.
+  - An option appears 2 times.
+  - Both options are `true`: a line takes `retain` or `non_retain`, not both.
+
+  ### Rules that no line can express
+
+  logex also refuses these tags, so each tag from Elixir can also be written as text:
+
+  - An initial value on an instance. The message is that of `var t1 ton 5`. The preset of a
+    timer is the number on its `ton`, and a `ton` replaces any other value.
+  - A user block type that is not the type that its source text compiles to
+    (`Logex.FbType.user?/1`), for example one with an edited body.
+  - A `retain` or `non_retain` on a `var_external`. Its global carries the qualifier. A
+    program's compile refuses one on the program's `var_input`, also with an
+    `ArgumentError`.
+  - An initial value of -0.0 for a real, also in an array. No real holds -0.0, and a line
+    `-0.0` reads as 0.0 (`Logex.Configuration.check/1` has the same rule for a global).
+
+  ### What a message quotes
+
+  A message quotes a value as the section "What a refusal quotes" of `Logex` says:
+
+  - A number of more than 10,000 characters shows as its first 24 characters and its
+    length, as in this message:
+
+  <!-- unchecked: the message of an ArgumentError -->
+  ```text
+  `x` is a dint: `100000000000000000000000…` (100001 characters) is outside -2147483648 to 2147483647
+  ```
+
+  - A value that is not a number shows as `inspect/1` shows it, with long numbers cut.
+  - A name of more than 4,096 bytes shows as its first 4,096 bytes and its length. This
+    also applies to a name with `.` parts or a subscript. A line to copy in that message
+    has the cut start of the name.
+  - A name that is not UTF-8 text shows as `inspect/1` shows it. A type value shows as
+    `inspect/1` cuts it.
+  - A message that repeats a declaration line has the whole name of the tag, as a compile
+    diagnostic does.
+
+  The message lists at most 100 problems. Then it says how many more there are.
   """
   @spec new!(String.t(), type) :: t
   @spec new!(String.t(), type, section) :: t
