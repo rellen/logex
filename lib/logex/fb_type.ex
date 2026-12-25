@@ -245,6 +245,18 @@ defmodule Logex.FbType do
 
   defp nanoseconds(member), do: member
 
+  @doc false
+  # Decision 699 (RV-37): whether a timer's map holds an rto's reset, `r`, which its own
+  # type has no member for, as a plain swap of `var t rto` to `var t ton`, a `tof` or a
+  # `tp` leaves it, the new timer done early on the rto's time.
+  def rtos?(%__MODULE__{members: members} = type, %{"r" => _}),
+    do: resetless?(rules(type), members)
+
+  def rtos?(_type, _map), do: false
+
+  defp resetless?(%{kind: :timer}, members), do: not Enum.any?(members, &(&1.name == "r"))
+  defp resetless?(_rules, _members), do: false
+
   # M5-5 (decision 163): IEC's names for the dint counters, second words for `ctu`, `ctd`
   # and `ctud`, which are the same types: a declaration with either word gives the one
   # type, and keeps no spelling.

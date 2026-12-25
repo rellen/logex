@@ -529,7 +529,11 @@ These rules apply to the values in `env`:
   a counter under a name that a new program declares as a timer.
 - `restart/3` accepts such a state and starts a new timer or counter. `retained/2`
   accepts it too, and leaves that timer or counter out.
-- A map that holds each member of its type is accepted, also with a member more.
+- It also refuses the map of a retentive timer, `rto` or `rto_ltime`, under a timer of a
+  different kind. That map holds the member `r`, which the other timer does not have.
+  `restart/3` and `retained/2` accept it, as they accept a map that lacks a member.
+- A different map that holds each member of its type is accepted, also with a member
+  more.
 - 1 message gives each value outside its type, with 1 line for each value.
 
 ### Time

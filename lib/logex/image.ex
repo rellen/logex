@@ -209,8 +209,8 @@ defmodule Logex.Image do
   # Decision 690 (RV-36): a timer or a counter whose map lacks a member, which
   # `Logex.Runtime.retained/2` takes (decision 689), is left out of the image, kind and
   # values, so that `instance/2` starts it at its initial value, as a warm restart does.
-  defp held?(%FbType{body: nil, members: members}, value),
-    do: Enum.all?(members, &is_map_key(value, &1.name))
+  defp held?(%FbType{body: nil, members: members} = type, value),
+    do: Enum.all?(members, &is_map_key(value, &1.name)) and not FbType.rtos?(type, value)
 
   defp held?(_block, _value), do: true
 

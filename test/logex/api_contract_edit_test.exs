@@ -120,6 +120,8 @@ defmodule Logex.ApiContractTest.EditWalk do
     :plain_swap,
     :swap_outside,
     :swap_lacking,
+    # Decision 699: a swap over an `rto`'s map under another timer, refused.
+    :swap_reset,
     :misfit,
     :stale,
     :initial_started,
@@ -455,8 +457,9 @@ defmodule Logex.ApiContractTest.EditWalk do
   # Decisions 654 and 690: a swap whose program declares a timer or a counter the state
   # does not hold, one the walk's programs add, is refused by the swap's first call, the
   # state kept, and so is one handed in as a map of no members. The walk then hands each in
-  # as `instance/1` makes it, a timer with an `rto`'s `r` besides, which the state check
-  # takes and which does not fit by its keys, and swaps on.
+  # as `instance/1` makes it, a timer with a member more besides, which the state check
+  # takes and which does not fit by its keys, and swaps on; an `rto`'s `r` as that member
+  # is refused (decision 699).
   defp swap(new, w), do: held(Enum.filter(new.tags, &lacking?(&1, w.s.env)), new, w)
 
   defp lacking?({name, %Tag{type: %Logex.FbType{body: nil}}}, env),
@@ -474,6 +477,13 @@ defmodule Logex.ApiContractTest.EditWalk do
     assert :refused = edit_attempt(fn -> Runtime.scan(new, %{w.s | env: empty}, 0) end)
     made = Runtime.instance(new).env
 
+    rtos =
+      Enum.reduce(lacked, w.s.env, fn {name, _tag}, env ->
+        Map.put(env, name, reset(made[name]))
+      end)
+
+    reset!(Enum.any?(lacked, &timer?(made[elem(&1, 0)])), new, %{w.s | env: rtos})
+
     env =
       Enum.reduce(lacked, w.s.env, fn {name, _tag}, env ->
         Map.put(env, name, longer(made[name]))
@@ -482,8 +492,21 @@ defmodule Logex.ApiContractTest.EditWalk do
     held([], new, %{w | s: %{w.s | env: env}})
   end
 
-  defp longer(%{"dn" => _} = timer), do: Map.put(timer, "r", 0)
+  defp longer(%{"dn" => _} = timer), do: Map.put(timer, "spare", 0)
   defp longer(counter), do: counter
+
+  defp reset(%{"dn" => _} = timer), do: Map.put(timer, "r", 0)
+  defp reset(counter), do: counter
+
+  defp timer?(%{"dn" => _}), do: true
+  defp timer?(_counter), do: false
+
+  defp reset!(false, _new, _state), do: :ok
+
+  defp reset!(true, new, state) do
+    edit_reach(:swap_reset, true)
+    assert :refused = edit_attempt(fn -> Runtime.scan(new, state, 0) end)
+  end
 
   defp swapped(true, new, w) do
     edit_reach(:swap_outside, true)

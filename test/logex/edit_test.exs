@@ -425,7 +425,9 @@ defmodule Logex.EditTest do
 
       assert_raise ArgumentError,
                    "state.env holds `b` outside its type: it is a bool, and only 0 or 1 fit, " <>
-                     "found #{inspect(state.env["b"])}\nstate.env holds `t1` outside its " <>
+                     "found #{inspect(state.env["b"])}\nstate.env holds `k` with `r`, a " <>
+                     "retentive timer's reset: it is a ton, a timer, which has none, so what " <>
+                     "it holds is another timer's\nstate.env holds `t1` outside its " <>
                      "type: it is a dint, and its value must be an integer, found " <>
                      inspect(state.env["t1"]),
                    fn -> Runtime.scan(narrowed, state, 10) end
@@ -445,13 +447,20 @@ defmodule Logex.EditTest do
                      "be a map of its members, found 7",
                    fn -> Runtime.scan(v1, sevened, 10) end
 
-      # So decision 26 is reached by a map a plain swap keeps under another type: k's
-      # retentive timer, a member more than a ton's, under what is now a ton, where a
-      # counter's map, which lacks members, is refused (decision 690); a well-typed n is
-      # kept, and b and t1, kept as instances, fit.
+      # So decision 26 is reached by a map with a member more than its type has, which only
+      # a host's own state gives: k's retentive timer under what is now a ton is refused
+      # (decision 699), as a counter's map, which lacks members, is (decision 690). A
+      # well-typed n is kept, and b and t1, kept as instances, fit.
       v2 = String.replace(v1.source, "move 4 n", "move 4 n\nxic go ton k 5000")
       v2 = c!(v2)
-      retentive = state.env["k"]
+
+      assert_raise ArgumentError,
+                   "state.env holds `k` with `r`, a retentive timer's reset: it is a ton, a " <>
+                     "timer, which has none, so what it holds is another timer's",
+                   fn -> Runtime.scan(v1, state, 10) end
+
+      retentive = state.env["k"] |> Map.delete("r") |> Map.put("spare", 0)
+      state = put_in(state.env["k"], retentive)
       {_, state} = Runtime.scan(v1, state, 10)
 
       assert %{"k" => ^retentive, "b" => %{"pre" => 5}, "t1" => %{"pre" => 50}, "n" => 4} =
@@ -567,17 +576,19 @@ defmodule Logex.EditTest do
 
     test "a value that does not fit is started only at the first test, and only for the " <>
            "candidate's tags" do
-      # The plain swap leaves a retentive timer's map under `k`, a ton of the original the
-      # candidate drops, which does not fit it by its member keys: the first test leaves it
-      # alone, and so does the untest, which starts nothing. (A counter's map left there is
-      # refused at its next call since decision 690, a timer's left under a bool since
-      # decision 173, and a dint's 9 under the timer since decision 184.)
-      v0 = c!("var_input go bool\nvar k rto\nxic go rto k 3")
+      # A host's state holds a member more under `k`, a ton of the original the candidate
+      # drops, which does not fit it by its member keys: the first test leaves it alone,
+      # and so does the untest, which starts nothing. (A counter's map left there by a
+      # plain swap is refused at its next call since decision 690, a retentive timer's
+      # since decision 699, a timer's left under a bool since decision 173, and a dint's 9
+      # under the timer since decision 184.)
+      v0 = c!("var_input go bool\nvar k ton\nxic go ton k 3")
       v1 = c!("var_input go bool\nvar k ton\nvar_output y bool\nxic go ote y")
       v2 = c!("var_input go bool\nvar_output y bool\nxic go ote y")
       {_, state} = run(v0, [{0, %{"go" => 1}}])
+      retentive = Map.put(state.env["k"], "spare", 0)
+      {_, state} = Runtime.scan(v1, put_in(state.env["k"], retentive), 10)
       retentive = state.env["k"]
-      {_, state} = Runtime.scan(v1, state, 10)
       {edit, state, []} = Edit.test(accept!(v1, v2, state), state)
       assert {_, %Instance{env: %{"k" => ^retentive}}, []} = Edit.untest(edit, state)
     end

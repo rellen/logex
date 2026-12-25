@@ -2812,8 +2812,18 @@ defmodule Logex.FunctionBlockTest do
       with_bool = runs(holder.("var n bool", "xic go otl n"))
 
       {_, state} = running(with_others, [{0, %{"a" => 1, "en" => 1}}])
-      retentive = state.env["p"]["k"]
       assert %{"n" => %{"pre" => 7}, "k" => %{"en" => 1}, "s" => 2} = state.env["p"]
+
+      # The retentive timer's map a plain swap leaves under a ton is refused (decision
+      # 699), while no cal runs the body too.
+      assert_raise ArgumentError,
+                   "state.env holds `p.k` with `r`, a retentive timer's reset: it is a ton, " <>
+                     "a timer, which has none, so what it holds is another timer's",
+                   fn -> step(with_timer, state, %{"en" => 0}) end
+
+      # From here `k` holds a ton's map with a member more, which a host's own state gives.
+      retentive = state.env["p"]["k"] |> Map.delete("r") |> Map.put("spare", 0)
+      state = put_in(state.env["p"]["k"], retentive)
 
       # A plain swap that leaves the timer's map under a bool is refused at its next call:
       # it is no integer (decision 173), where until then the first test started it again;
@@ -2830,9 +2840,9 @@ defmodule Logex.FunctionBlockTest do
                      "its value must be a map of its members, found 2",
                    fn -> step(with_kinds, state, %{"en" => 0}) end
 
-      # One keeps the retentive timer's map, a member more than a ton's, under a ton its
-      # program declares, while no cal runs the body; a counter's map left there, which
-      # lacks members, is refused (decision 690).
+      # One keeps the map with a member more under a ton its program declares, while no cal
+      # runs the body; a counter's map left there, which lacks members, is refused
+      # (decision 690).
       counted = put_in(state.env["p"]["k"], FbType.initial(FbType.ctu()))
 
       assert_raise ArgumentError,

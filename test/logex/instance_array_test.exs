@@ -1735,7 +1735,7 @@ defmodule Logex.InstanceArrayTest do
     end
 
     # Decision 690: one left over counters lacks members and is refused at the next call.
-    test "an array of timers a plain swap left over retentive timers does not fit, and starts again at the first test (decision 26)" do
+    test "an array of timers with a member more does not fit, and starts again at the first test (decision 26), where retentive timers left under it are refused (decision 699)" do
       counting = program("var_input go bool\nvar t ctu[2]\nxic go ctu t[0] 3")
       v0 = program("var_input go bool\nvar t rto[2]\nxic go rto t[0] 3")
       v1 = program("var_input go bool\nvar t ton[2]\nxic go move 40 t[0].pre")
@@ -1750,8 +1750,19 @@ defmodule Logex.InstanceArrayTest do
       end
 
       {_, state} = run(v0, [{0, %{"go" => 1}}])
-      {_, state} = Runtime.scan(v1, state, 10)
-      assert Map.has_key?(element(state, "t", 0), "r")
+
+      assert_raise ArgumentError, ~r/^state.env holds `t\[0\]` with `r`, /, fn ->
+        Runtime.scan(v1, state, 10)
+      end
+
+      longer =
+        state.env["t"]
+        |> Tuple.to_list()
+        |> Enum.map(&(&1 |> Map.delete("r") |> Map.put("spare", 0)))
+        |> List.to_tuple()
+
+      {_, state} = Runtime.scan(v1, put_in(state.env["t"], longer), 10)
+      assert Map.has_key?(element(state, "t", 0), "spare")
       {:ok, edit, forecast} = Edit.accept(v1, v2, state)
       {_edit, state, report} = Edit.test(edit, state)
       assert report == forecast

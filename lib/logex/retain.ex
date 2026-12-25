@@ -649,7 +649,8 @@ defmodule Logex.Retain do
       writer: written(),
       plain: List.keyfind(schemes(), @unschemed, 0),
       values: Enum.drop(body, 2),
-      sums: nil
+      sums: nil,
+      unschemed: nil
     }
 
     values = acc.values
@@ -1648,7 +1649,7 @@ defmodule Logex.Retain do
   # scheme logex does not hold; a store so told has a problem, and so is not told also
   # that it holds no digest line, nor what its lines' digest is (unsealed/3).
   defp sealed_entered({:unknown, word}, {text, n}, acc),
-    do: problem(acc, n, way_out(unread_scheme(text, word)))
+    do: %{problem(acc, n, way_out(unread_scheme(text, word))) | unschemed: acc.unschemed || n}
 
   # Decision 684 (RV-36): a scheme's word a hand mistyped (mistyped/3), told as a line not
   # in its form, and, where nothing else is wrong, what to write (unsealed/3).
@@ -1666,8 +1667,27 @@ defmodule Logex.Retain do
        ),
        do: problem(acc, n, named_already(text, first))
 
+  # Decision 701 (RV-37): a `digest` line that reads after one of a scheme this logex does
+  # not read is told too, where the first alone was told, with the way out as the one thing
+  # to do: where its digest is the value lines', the first is told to be removed.
+  defp sealed_entered({:ok, row, digest}, {text, n}, %{unschemed: first} = acc)
+       when first != nil,
+       do: problem(acc, n, second(text, first, lines_digest(row, acc.values) == digest))
+
   defp sealed_entered({:ok, row, digest}, at, acc),
     do: once(acc, :digest, at, &%{&1 | digest: {:read, {row, digest}, at}})
+
+  defp second(text, first, matches),
+    do:
+      "#{quoted(text)} is a second `digest` line, and a store holds one: line #{first} " <>
+        "names a scheme this logex does not read" <> kept_by(matches, first)
+
+  defp kept_by(true, first),
+    do:
+      ", while this line is the digest of the store's value lines: to keep them remove " <>
+        "line #{first} and make the end line count what is left"
+
+  defp kept_by(false, _first), do: ""
 
   # Decision 684 (RV-36): where logex can tell that a `digest` line whose word it does not
   # read is this store's own, the line is a hand's typo and no later logex's: its words

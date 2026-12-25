@@ -17732,6 +17732,48 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      follows the hint drives the motor and does not turn it off. Not taken: told
      nothing; told `otu`, the swap rule with no exception.
 
+696. **Which conversion is nearest (RV-36),** RV-36's question 1, decision 686.
+
+     **Taken: the whole word's nearest, as built (a)** (the maintainer, 2026-12-25), as
+     every other did-you-mean finds it, so that a long first word can carry any end to a
+     suggestion, `dint_to_zzz` told `dint_to_int` and `int_to_zzz` the list alone. Not
+     taken: the end alone compared. Its mark made the number with this record.
+
+697. **Which ends name a type (RV-36),** RV-36's question 2: `int_to_string`.
+
+     **Taken: logex's types and IEC's others, as built (a)** (the maintainer,
+     2026-12-25): Not taken: logex's alone. Its mark made the number with this record.
+
+698. **Which swaps count (RV-36),** RV-36's question 3, decision 688.
+
+     **Taken: neighbouring letters of a word of three, after a letter's edit, as built
+     (a)** (the maintainer, 2026-12-25): Not taken: any two letters; words of two letters
+     too. Its mark made the number with this record.
+
+699. **An `rto`'s map under another timer (RV-36),** RV-36's question 4: a plain swap of
+     `var t rto` to `var t ton` leaves the elapsed time under `t`, and the `ton` finishes
+     early.
+
+     **Taken: refused** (the maintainer, 2026-12-25), under a `ton`, a `tof` or a `tp`,
+     long ones too, told by the `r` they have no member for; `restart/3` starts a new
+     timer and `retained/2` leaves it out, as for a map that lacks a member (decision
+     690). A `ton`'s map under a `tof` or a `tp` cannot be told apart and is taken. Not
+     taken: accepted, as built. RV-37 builds it.
+
+700. **A naming line's mistyped scheme word (RV-36),** RV-36's question 5: `resource mb5
+     013c…`.
+
+     **Taken: told as a scheme logex does not read, as built (a)** (the maintainer,
+     2026-12-25): Not taken: judged against the start's program. Its mark made the number
+     with this record.
+
+701. **A `digest` line after one of a scheme logex does not read (RV-36),** RV-36's
+     question 6: `digest sha256 …` then `digest md5 …`.
+
+     **Taken: both told (b)** (the maintainer, 2026-12-25), the second saying, where its
+     digest is the value lines', that to remove the first keeps the values. Not taken:
+     the first alone, as built. RV-37 builds it.
+
 ---
 
 ## 8. Sources, and what is unverified

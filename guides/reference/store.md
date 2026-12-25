@@ -332,6 +332,10 @@ A fresh start refuses these stores. Each refusal gives the way out.
   way out, except for a scheme that logex does not read.
 - A second `digest` line after one that does not read is also 1 of the problems: it names
   what the first line names. Remove 1 line and mend the other line.
+- Some `digest` lines have a scheme that logex does not read. A `digest` line that reads
+  after 1 of them is also 1 of the problems. If its digest is the digest of the value
+  lines, the refusal tells you to remove the first line. Then correct the count of the
+  end line.
 - A `digest` line whose words are not 1 space apart is no line of a store. The refusal
   gives the forms of the lines, `digest <scheme> <digest>` among them, and no digest.
 - The line to write names the scheme of the `digest` line of the store. If that line names

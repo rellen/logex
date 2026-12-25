@@ -27057,9 +27057,10 @@ order, and RV-35's questions 1 to 9 below, decisions 686 to 694 in this order; R
   instance through a counter's map under a timer, now reach it through an `rto`'s.
 
   The questions, the recommended option first, each provisional where it is built:
+  *(2026-12-25: answered, decisions 696 to 701 in this order; RV-37 below.)*
   1. *Which conversion is nearest* (686). `int_to_dnt`. (a) The whole word's nearest, as
-     every other did-you-mean finds it, so one is offered for any end that is no type,
-     `int_to_zzz` among them; (b) the end alone compared, and none offered where none is
+     every other did-you-mean finds it, so that a long first word can carry any end to a
+     suggestion, `dint_to_zzz` told `dint_to_int` and `int_to_zzz` the list alone; (b) the end alone compared, and none offered where none is
      near, which leaves `word_to_itn` with the list alone.
   2. *Which ends name a type* (686). `int_to_string`, `int_to_bcd`. (a) logex's types and
      IEC's others, `time`, `date`, `string`, `char` and BCD among them; (b) logex's alone,
@@ -27077,6 +27078,17 @@ order, and RV-35's questions 1 to 9 below, decisions 686 to 694 in this order; R
   6. *Two `digest` lines, the first of a scheme logex does not read* (685). `digest sha256
      …` then `digest md5 …`. (a) The first alone told, with the way out, as before; (b)
      both, so that the operator can remove the first.
+
+**RV-37 as built** (2026-12-25, branch `rv37` over `5d9ca2f`): the two of decisions
+696–701 that change behaviour. Each rule has a test that a mutant of it turns red.
+
+- *699*: a timer's map that holds `r` under a type with no member of that name is refused
+  where a map that lacks a member is; `restart/3` and `retained/2` treat it as one that
+  lacks a member (`Logex.FbType.rtos?/2`). The online edit already refuses the change of
+  type, at any depth. Tests that reached decision 26 by an `rto`'s map left under a `ton`
+  now give the map a member more.
+- *701*: a `digest` line that reads after one of a scheme logex does not read is told,
+  and, where its digest is the value lines', that the first is to be removed.
 
 **RV-25 as built** (2026-12-23, branch `rv25` over `afa9694`). A move: no rule, message
 or public function changes, and no test is added, removed or renamed.

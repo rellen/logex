@@ -1534,6 +1534,46 @@ defmodule Logex.RetainStoreTest do
           "the digest not mended, so the store is not read; to keep the edit write `digest " <>
           "md5 #{digest}` in its place, and to start anyway: " <> @way_out
 
+    # Decision 701 (RV-37): a `digest` line that reads after one of a scheme logex does
+    # not read is told too, and, where it is the value lines' digest, that the first is to
+    # be removed.
+    test "a digest line after one of an unread scheme is told with it" do
+      text = written_store()
+      digest = sealed(sealed_lines(text))
+      count = length(String.split(text, "\n")) - 1
+      zeros = String.duplicate("0", 32)
+
+      both = fn second ->
+        refused(fn ->
+          text
+          |> String.replace(
+            "digest md5 #{digest}\n",
+            "digest sha256 #{zeros}\ndigest md5 #{second}\n"
+          )
+          |> String.replace("end #{count} lines", "end #{count + 1} lines")
+          |> Retain.decoded!({"s", "plant"})
+        end)
+      end
+
+      first =
+        "s: line #{count - 1}: `digest sha256 #{zeros}` names the scheme `sha256`, which " <>
+          "this logex does not read: it reads `md5`: " <> @way_out
+
+      second = fn given ->
+        "s: line #{count}: `digest md5 #{given}` is a second `digest` line, and a store " <>
+          "holds one: line #{count - 1} names a scheme this logex does not read"
+      end
+
+      assert both.(digest) ==
+               first <>
+                 "\n" <>
+                 second.(digest) <>
+                 ", while this line is the digest of the store's value lines: to keep them " <>
+                 "remove line #{count - 1} and make the end line count what is left"
+
+      assert both.(zeros) == first <> "\n" <> second.(zeros)
+    end
+
     # Decision 684 (RV-36): the value lines are digested once a read, not once for each
     # `digest` line whose scheme's word logex does not read.
     test "a store of many unknown digest lines costs in step with its size" do
@@ -2308,15 +2348,21 @@ defmodule Logex.RetainStoreTest do
         fn -> Retain.decoded!(cut, {"s", "plant"}) end
       )
 
-      # A digest line that reads after one whose scheme does not is kept from taking its
-      # place; and one whose scheme does not read after one that reads is told at once.
+      # A digest line that reads after one whose scheme does not is told with it (decision
+      # 701); and one whose scheme does not read after one that reads is told at once.
       unread_then_read =
         relined(text, "digest ", "digest sha256 #{sha}\ndigest md5 #{digest}")
         |> String.replace("end #{count} lines", "end #{count + 1} lines")
 
       raises(
         "s: line #{count - 1}: " <>
-          unread_scheme("digest sha256 #{sha}", "sha256") <> ": " <> @way_out,
+          unread_scheme("digest sha256 #{sha}", "sha256") <>
+          ": " <>
+          @way_out <>
+          "\ns: line #{count}: `digest md5 #{digest}` is a second `digest` line, and a " <>
+          "store holds one: line #{count - 1} names a scheme this logex does not read, " <>
+          "while this line is the digest of the store's value lines: to keep them remove " <>
+          "line #{count - 1} and make the end line count what is left",
         fn -> Retain.decoded!(unread_then_read, {"s", "plant"}) end
       )
 

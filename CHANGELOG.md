@@ -30,7 +30,7 @@ Under it, what a host who upgrades must know first, each item naming its decisio
 
 ## Unreleased
 
-Decisions: 1–695.
+Decisions: 1–701.
 
 The first release, carrying every decision §7 records, taken from 2026-09-28 to 2026-11-15
 (waiting under decision 541, no release planned: its number, and whether its tag is
@@ -149,6 +149,8 @@ API".
   does not read the scheme, a naming line's swapped words among them. Since decision 685 a
   `digest` line that reads after one that does not is told at once, naming what the first
   names, and the first alone, where the line the refusal gave, written in, left two.
+  Since decision 701 one that reads after a `digest` line of a scheme logex does not read
+  is told too, that the first is to be removed where its digest is the value lines'.
 
 - **A state that lacks a timer or a counter, or a member of one, is refused** (decisions
   654 and 690), by `call/4`, `put_inputs/3`, `scan/2` and `scan/3` and `Logex.Edit`'s
@@ -159,7 +161,10 @@ API".
   timer's preset and a counter's read as 0 and a conveyor's `ton t 5000` was done at
   once. A host meets it with a state it built or cut itself, or with a plain swap of a
   program that adds a timer or a counter, or declares a timer where a counter stood. A map
-  that holds every member of its type is taken, a `ton`'s under a `tof` among them. Write
+  that holds every member of its type is taken, a `ton`'s under a `tof` among them, but not an
+  `rto`'s under another timer, which holds an `r` that timer has no member for (decision
+  699): ``state.env holds `t` with `r`, a retentive timer's reset: it is a ton, ...``, where
+  the `ton` finished early. Write
   instead: the state `instance/1` or a scan gave, or `restart/3`, which takes such a state
   and starts a new timer or counter, a retained one's too, or a `Logex.Edit`, which starts
   what a candidate adds. `retained/2` takes it and leaves that instance out of the image

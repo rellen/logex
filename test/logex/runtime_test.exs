@@ -764,6 +764,51 @@ defmodule Logex.RuntimeTest do
     # Decision 186: a timer's `last`, the time it last ran on the scan's clock, is an
     # integer as every other member's value is, any integer, the clock being unbounded,
     # and since decision 188 none later than the instance's `now`.
+    # Decision 699 (RV-37): a plain swap of `var t rto` to `var t ton`, a `tof` or a `tp`
+    # leaves the elapsed time under `t`, and the new timer finished early.
+    test "an rto's map under another timer is refused, restart/3 starts a new one and " <>
+           "retained/2 leaves it out" do
+      program = fn kind, unit, qualifier ->
+        {:ok, p} =
+          Logex.compile(
+            "var_input go bool\nvar #{qualifier}t #{kind}#{unit}\nxic go #{kind} t 10000",
+            name: "m"
+          )
+
+        p
+      end
+
+      told = fn word ->
+        "state.env holds `t` with `r`, a retentive timer's reset: it is #{word}, a timer, " <>
+          "which has none, so what it holds is another timer's"
+      end
+
+      for {unit, to, word} <- [
+            {"", "ton", "a ton"},
+            {"", "tof", "a tof"},
+            {"", "tp", "a tp"},
+            {"_ltime", "ton", "a ton_ltime"}
+          ] do
+        retentive = program.("rto", unit, "retain ")
+        other = program.(to, unit, "retain ")
+
+        {_, state} =
+          Runtime.call(retentive, Runtime.instance(retentive), %{"go" => 1}, %Scan{
+            now: 0,
+            first: true
+          })
+
+        {_, state} = Runtime.scan(retentive, state, 8000)
+        fresh = Runtime.instance(other).env["t"]
+
+        raises(told.(word), fn -> Runtime.scan(other, state, 9000) end)
+        raises(told.(word), fn -> Runtime.put_inputs(other, state, %{}) end)
+        assert Runtime.restart(other, state, :cold).env["t"] == fresh
+        assert Runtime.restart(other, state, :warm).env["t"] == fresh
+        refute Map.has_key?(Runtime.retained(other, state).values, "t")
+      end
+    end
+
     test "a timer's `last` that is no integer is refused, and any integer taken (decision 186)" do
       p = holder()
       ps = Runtime.instance(p)
@@ -2944,6 +2989,7 @@ add e i y",
                public: 1,
                rto: 0,
                rto_ltime: 0,
+               rtos?: 2,
                rules: 1,
                runners: 0,
                runs?: 2,

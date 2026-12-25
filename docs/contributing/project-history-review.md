@@ -148,8 +148,7 @@ The answers to the questions of these items are in 8 groups:
 - 617 to 635: the answers to step 3 of DOC-1 and to RV-33. 626 changes 596. RV-34 built
   624, 626, 629 and 630.
 - 642 to 676: the answers to RV-34. RV-35 built 643, 644, 646, 648, 654, 655 and 669.
-- 677 to 695: the answers to the last questions of RV-34 and to RV-35. RV-36 built 684,
-  685, 686, 688 and 690, and 695 from its review.
+- 677 to 701: the last answers. RV-36 and RV-37 built them.
   [Project history](project-history.md#the-work-that-waits) gives these items with the
   other work that waits.
 

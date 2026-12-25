@@ -1000,7 +1000,7 @@ defmodule Logex.Runtime do
   # state gives, keeps nothing and starts at its cold value, where the rest of the state
   # kept it and every entry point then refused it.
   defp rebased(%FbType{body: nil, members: members} = type, value, started, now),
-    do: rebased_whole(holds_all?(members, value), type, value, started, now)
+    do: rebased_whole(holds_all?(type, members, value), type, value, started, now)
 
   defp rebased(%FbType{} = type, value, started, now),
     do:
@@ -1018,7 +1018,8 @@ defmodule Logex.Runtime do
 
   defp rebased_whole(false, _type, _value, started, _now), do: started
 
-  defp holds_all?(members, value), do: Enum.all?(members, &is_map_key(value, &1.name))
+  defp holds_all?(type, members, value),
+    do: Enum.all?(members, &is_map_key(value, &1.name)) and not FbType.rtos?(type, value)
 
   defp rebased_member({:ok, kept}, {type, member}, {value, started}, now),
     do:
@@ -2310,13 +2311,16 @@ defmodule Logex.Runtime do
   defp built_in_held([%Member{name: name} | rest], map, at, blocks, lacked, acc),
     do: built_in_held(rest, map, at, blocks, [name | lacked], acc)
 
+  defp built_in_held([], %{"r" => _} = map, {type, path}, {_blocks, _now, :needed}, [], acc),
+    do: reset(FbType.rtos?(type, map), type, path, acc)
+
   defp built_in_held([], _map, _at, _blocks, [], acc), do: acc
 
   # Decision 690 (RV-36): a timer's or a counter's map that lacks a member, a counter's
   # held under a timer after a plain swap among them, where the timer was done at once.
-  # One that holds every member of its type is taken, whatever else it holds, an `rto`'s
-  # map under a `ton`, and a `ton`'s under a `tof`, whose members are its own, provisional
-  # (PLAN.md's RV-36, question 4).
+  # One that holds every member of its type is taken, whatever else it holds, a `ton`'s
+  # map under a `tof`, whose members are its own, among them, but an `rto`'s map under
+  # another timer, told by its `r` (decision 699).
   defp built_in_held([], _map, {type, path}, {_blocks, _now, :needed}, lacked, acc),
     do: short(FbType.rules(type), type, {path, Enum.reverse(lacked)}, acc)
 
@@ -2329,6 +2333,17 @@ defmodule Logex.Runtime do
       "state.env holds #{quoted(pathed(path))} without " <>
         "#{and_list(Enum.map(lacked, &Logex.Lexer.quoted_text/1))}: it is #{built_in(type, kind)}, whose " <>
         "every member a state holds, as `Logex.Runtime.instance/1` makes it"
+      | acc
+    ]
+
+  # Decision 699 (RV-37): an rto's map under another timer, which was taken and finished
+  # early.
+  defp reset(false, _type, _path, acc), do: acc
+
+  defp reset(true, type, path, acc),
+    do: [
+      "state.env holds #{quoted(pathed(path))} with `r`, a retentive timer's reset: it is " <>
+        "#{built_in(type, :timer)}, which has none, so what it holds is another timer's"
       | acc
     ]
 
