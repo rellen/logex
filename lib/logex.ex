@@ -1,8 +1,21 @@
 defmodule Logex do
-  @moduledoc """
-  Compiles ladder source into a named `%Logex.Program{}`, or reports every mistake in it.
+  # Published text: decisions 520 and 524 (a compile's process), 54 (a program keeps its
+  # source text), 583 to 586, 610, 613, 628, 633 and 634 (what a refusal quotes).
 
-  A program is compiled once and run as many times, and as many instances, as needed:
+  @moduledoc """
+  Compiles ladder source into a named `%Logex.Program{}`, or reports every error in it.
+
+  | Function | It compiles |
+  |---|---|
+  | `compile/2` | 1 source text |
+  | `compile_file/1` | 1 `.ld` file, and the block files beside it |
+  | `compile_files/1` | Several `.ld` files in 1 call |
+
+  Then run the program with `Logex.Runtime`.
+
+  ## Compile 1 time, run many instances
+
+  A program is compiled 1 time. It can run as many instances as necessary.
 
       iex> source = \"""
       ...> var_input start bool
@@ -27,83 +40,108 @@ defmodule Logex do
       iex> outputs
       %{"motor" => 0}
 
-  Released, the start button leaves the motor sealed in; the stop button drops it out.
+  When `start` goes off, the motor stays on: the rung seals it in. `stop` puts it off.
 
-  A mistake is a located diagnostic, not an exception:
+  ## Errors in the source
+
+  An error in the source is a `%Logex.Diagnostic{}` with its place, not an exception:
 
       iex> {:error, [diagnostic]} = Logex.compile("var_input a bool\\nxyz a", name: "seal")
       iex> Logex.Diagnostic.format(diagnostic)
       "line 2: unknown instruction `xyz`"
 
-  **A compile's own process** (decision 520). Each of `compile/2`, `compile_file/1` and
-  `compile_files/1` compiles in a process of its own and hands its result back, so that
-  the host sees what it would have seen compiling itself: the same program or type, the
-  same diagnostics in the same order and the same warnings. The process is given an
-  allowance of binaries off its heap, its `min_bin_vheap_size`, sized to its text, twice
-  its words beside the caller's own, and the loader's raises its own to twice what it
-  holds as it reads each file: a program keeps its source text (decision 54), so a long
-  text held over the compile, with its refusals' messages, outgrew the VM's allowance and
-  turned thousands of the compile's collections into full ones, each copying the whole
-  heap: 7,095 of them for a box counter's 280 KB program, refused in 50 s, where the allowance
-  leaves 28 and 32 s, before the did-you-mean was bounded (`compile/2`). It takes the
-  caller's priority and heap settings, `min_heap_size`, `max_heap_size` and
-  `fullsweep_after` (decision 524), so a caller's limit of its heap holds its compile, and
-  a caller given a large minimum heap holds two while its compile runs, its own and the
-  compile's; and its group leader, as a spawn always does, and reads and writes no
-  process dictionary, the caller's or its own. It is linked to the caller and unlinks
-  itself before it answers, so a caller that traps exits is sent nothing of it, its links
-  as they were. A mistake it raises, a host's `ArgumentError` among them, is raised again
-  in the caller, its message unchanged and its stack the compile's, then the caller's
-  from where it called, as when the caller compiled itself; a compile killed from outside
-  takes its caller with it, with the same reason, trapping exits or not, as a compile
-  killed in the caller would have (decision 524); and a caller that exits, killed by a
-  host's own time limit among them, takes the compile with it, its work never left
-  running. The caller is charged the reductions the compile spent, so that its own count,
-  `Process.info(self(), :reductions)`, holds the whole compile, as when it ran there
-  (decision 524); charged a time slice at a time, each
-  giving the scheduler a turn, so on a busy machine the charge lengthens the caller's
-  wait: 20,000 timers compiled in 3.2 s beside eight busy loops on four cores, 2.7 s
-  without the charge, and 1.7 s either way on an idle machine (RV-20's review).
+  A wrong argument from the host raises `ArgumentError`.
 
-  Outside its own process a compile costs what it did: the examples' motor 8,712 reductions,
-  63 more than when the caller compiled itself, the handing over.
+  ## A separate process for each compile
 
-  **What a refusal quotes** (decision 586). A host's mistake quotes the value the host
-  gave as `inspect/1` shows it, with its limits, a number whole up to 10,000 characters
-  and past that by its first 24 and how many it has, as a compile quotes a long literal
-  (decisions 584 and 585): `Logex.compile(10 ** 100_000, name: "p")` raises "Logex.compile/2
-  takes source text as a binary, got: 100000000000000000000000… (100001 characters)", in
-  a few milliseconds, where it quoted a hundred thousand digits. So does every refusal of
-  the host contract, `Logex.Runtime`'s, `Logex.Runner`'s, the edits', `Logex.IO`'s and
-  `Logex.Configuration`'s among them. A name or a location that is text is quoted whole,
-  in backquotes, up to 4,096 bytes, and past them cut and told how long it was,
-  `` `aaaa…` (1000000 bytes) `` (decision 613), every name a refusal writes among them,
-  and judged text by those 4,096 bytes, as `inspect/1` judges one; one that is no UTF-8
-  text, or no text at all, is quoted as `inspect/1` shows it, `<<97, 98, 255, 99>>`, so
-  that a refusal's message is always text, and so is one that holds a control character,
-  a newline among them, escaped, so that no name writes a line of a refusal (RV-33's
-  review); and a struct that shows itself, a `Date` or a `Version`, is shown field by
-  field where it holds a long number, which its own `inspect/1` would write out whole
-  (RV-32's review). A compile's diagnostics quote a name whole however long, as before
-  decision 613 (decision 633). A refusal that tells a
-  line a mistake tells the first hundred mistakes and then how many more there are
-  (decision 610), an array input's value one mistake in up to eleven lines, its first ten
-  misfits and a count (decision 634).
+  Each of the 3 functions runs the compile in a new process and gives you its result.
+  You get the same program or type, and the same diagnostics and warnings in the same
+  order, as if your process compiled the text itself.
+
+  **Settings of the new process**
+
+  - It gets your priority, `min_heap_size`, `max_heap_size` and `fullsweep_after`. So a
+    limit on your heap also limits the compile.
+  - If your minimum heap is large, 2 heaps of that size exist while the compile runs.
+  - It gets your group leader. It reads and writes no process dictionary, yours or its
+    own.
+  - Its `min_bin_vheap_size` grows with the size of the text. A program keeps its source
+    text, and this setting prevents many full garbage collections.
+
+  **Errors and ends**
+
+  - An exception from the compile, your `ArgumentError` among them, is raised again in
+    your process. The message is the same. The stack trace is that of the compile, then
+    yours.
+  - If your process exits, the compile process stops too.
+  - If another process kills the compile process, your call exits with the same reason.
+    A process that does not trap exits ends with it. A process that traps exits can catch
+    that exit. Then the `:EXIT` message stays in its mailbox.
+  - After a normal result, your process gets no message from the compile process.
+
+  **Cost**
+
+  - logex charges the reductions of the compile to your process. So
+    `Process.info(self(), :reductions)` counts the whole compile.
+  - It charges them 1 time slice at a time, and the scheduler gets a turn after each one.
+    On a busy machine, this makes you wait longer.
+
+  ## What a refusal quotes
+
+  An `ArgumentError` quotes the value that you gave. These rules apply to every function
+  of the host contract, also those of `Logex.Runtime`, `Logex.Runner`, the edits,
+  `Logex.IO` and `Logex.Configuration`.
+
+  | The value | How it shows |
+  |---|---|
+  | Any value | As `inspect/1` shows it, with its limits |
+  | A number of 10,000 characters or fewer | Whole |
+  | A longer number | Its first 24 characters and its length |
+  | A struct that shows itself, such as a `Date`, with a long number in it | Field by field |
+  | A name or a location that is text, 4,096 bytes or fewer | Whole, in backquotes |
+  | A longer name or location | Its first 4,096 bytes, then its length: `` `aaaa…` (1000000 bytes) `` |
+  | A name that is not UTF-8 text, or not text | As `inspect/1` shows it: `<<97, 98, 255, 99>>` |
+  | A name with a control character, such as a newline | Escaped, so it cannot add a line to the message |
+
+  For example, `Logex.compile(10 ** 100_000, name: "p")` raises this message:
+
+  <!-- unchecked: the message of an ArgumentError -->
+  ```text
+  Logex.compile/2 takes source text as a binary, got: 100000000000000000000000… (100001 characters)
+  ```
+
+  - logex decides from the first 4,096 bytes if a long name is text.
+  - A compile diagnostic quotes a name whole, at any length.
+  - A refusal that reports a line for each problem lists the first 100. Then it says how
+    many more there are.
+  - A wrong value of an array input is 1 problem. It can take up to 11 lines. There is 1 line
+    for each of the first 10 elements that do not fit, and 1 that counts the rest.
+
+  ## See also
+
+  - [Your first program](first-program.md)
+  - [The host contract](host-contract.md)
   """
 
   # Decision 515 (c), RV-24: what a compile hands back, the host contract's types.
+  # Decision 607 (RV-34): the `declared:` option.
 
   @typedoc """
-  What a compile gives: a program, or a function block's type for a block's source, or
-  every mistake in line order, each a diagnostic.
+  The result of a compile.
+
+  - `{:ok, program}` for a program's source.
+  - `{:ok, type}` for a function block's source.
+  - `{:error, diagnostics}` with every error in line order.
   """
   @type result ::
           {:ok, Logex.Program.t() | Logex.FbType.t()} | {:error, [Logex.Diagnostic.t(), ...]}
 
   @typedoc """
-  `compile/2`'s options, in any order, each once: the program's `name:`, which it needs;
-  the `types:` its source may declare instances of, none by default; and since decision 607
-  (RV-34) the tags `declared:` from Elixir with `Logex.Tag.new!/5`, none by default.
+  An option of `compile/2`. Give each one at most 1 time, in any order.
+
+  - `name:` is necessary: the name of the program.
+  - `types:` are the function block types that the source can declare. The default is none.
+  - `declared:` are tags made with `Logex.Tag.new!/5`. The default is none.
   """
   @type option ::
           {:name, String.t()} | {:types, [Logex.FbType.t()]} | {:declared, [Logex.Tag.t()]}
@@ -114,135 +152,206 @@ defmodule Logex do
   # runs them in a process of its own, Logex.Compiler.Worker's, which hands the result
   # back.
 
+  # Published text: decisions 34 (types), 53 (one table of block types), 54 (a type is
+  # compiled again), 520, 522, 525 and 526 (cost), 598 (warnings) and 607 (declared).
+
   @doc """
-  Compiles `source` into a program named `name`: `{:ok, %Logex.Program{}}`, or
-  `{:error, diagnostics}` with every mistake in line order. A lex or parse error stops the
-  compile and is the only diagnostic, with its column.
+  Compiles `source` into a program named `name`.
 
-  A source whose first rung is `function_block <name>`, comments and blank lines allowed
-  before it, is a function block's (M2-5), and compiles to its type,
-  `{:ok, %Logex.FbType{}}`, whose `body` is the program of its rungs, warnings included.
-  Its name must be `name`, as a file's must be the file's.
+  Returns `{:ok, %Logex.Program{}}`, `{:ok, %Logex.FbType{}}` for a function block's
+  source, or `{:error, diagnostics}` with every error in line order. A lex error or a
+  parse error stops the compile. It is then the only diagnostic, with its column.
 
-  `types` are the function blocks the source may declare instances of, `var s1 seal`
-  (decision 34): each a `%Logex.FbType{}` this function gave for a block's source, no two
-  of one name. Each is compiled again from its source text, at full depth, and must be
-  the one that text gives, so a type edited by hand is refused here (decision 54,
-  `Logex.FbType.user?/1`), a type the tables of several of them share compiled again once
-  (`Logex.FbType.check/2`). The
-  program, or the block's type, holds every type its instances reach, at any depth, once,
-  in one table, its `blocks`, and each instance's tag names its type (decision 53).
+  ## Options
 
-  `declared` (decision 607, RV-34) are tags built in Elixir with `Logex.Tag.new!/5`,
-  entered in the table before the source's own, as `Logex.Compiler.instructionize/3`
-  takes them: `Logex.compile(source, name: "belt", declared: [Logex.Tag.new!("start",
-  :bool, :var_input)])` compiles a source whose rungs read `start` and whose lines do not
-  declare it. A tag the source declares too is a diagnostic at the source's line, "`start`
-  is declared twice: the caller's table already has it"; a `declared` that is no list of
-  `%Logex.Tag{}`, or a tag `Logex.Declarations.check/1` refuses, raises `ArgumentError`,
-  in `instructionize/3`'s words. The options come in any order, each once, and `types` and
-  `declared` default to none; any other option, or one given twice, raises.
+  | Option | Value |
+  |---|---|
+  | `name:` | Necessary. An ASCII letter or `_`, then letters, digits or `_` |
+  | `types:` | Function block types from `compile/2` or `compile_file/1`. Default: none |
+  | `declared:` | Tags from `Logex.Tag.new!/5`. Default: none |
 
-  A name is required, because a configuration refers to a program type by its name. It is
-  a letter or `_`, then letters, digits or `_`. A call that breaks this contract raises
-  `ArgumentError`; nothing in the source does.
+  Give each option at most 1 time, in any order. A configuration refers to a program type
+  by its name, so a name is necessary.
 
-  **The cost that remains** (decision 520). A compile grows linearly in its text: its
-  declarations, its rungs, the depth of its groups and the types it holds. A refusal costs
-  near the count of its mistakes: the first hundred names a text cannot find, in line
-  order, a tag, a label, a member or a type, are each offered the nearest of every name it
-  could be, as before the decision, a name differing only in case always the one, and
-  every name after them is told what a name with none near it is told, looked for among
-  nothing (decision 522, `Logex.Declarations`). Each text counts its own hundred: the
-  program's, and with `compile_file/1` and `compile_files/1` each block file's and each
-  path's (decision 525). A message that ends with a list, a type's members or the blocks
-  given, gives it in each of the hundred, and after them once a list, by the first
-  message that would give it (decision 526). So a box counter of 4,000 tags in which a renamed tag leaves 1,000, 2,000,
-  4,000 and 16,000 rungs naming a tag that is gone is refused in some 1.3, 1.5, 1.5 and
-  1.8 s, 126 to 140 million reductions and 11 to 13 full collections, where it took 13,
-  50 and 253 s for the first three, 1,257 to 5,706 million reductions and up to 48,353
-  full collections, each name matched against all 4,000 (RV-20's review's figures, the
-  least of three on one machine). What is left is the text's own compile and the hundred
-  suggestions, each matched against every tag, some 120 million reductions among 4,000;
-  the engineer waits for it, and nothing runs meanwhile.
+  ## A function block's source
+
+  If the first rung of `source` is `function_block <name>`, the source is a function
+  block. Comments and blank lines can come before this rung.
+
+  - The result is `{:ok, %Logex.FbType{}}`. Its `body` is the program of its rungs, with
+    its warnings.
+  - The name in the source must be the `name:` that you give, as a file's name must be.
+    If it is not, the result is a diagnostic.
+
+  ## `types:`
+
+  `types:` are the function blocks that the source can declare instances of, as in
+  `var s1 seal`.
+
+  - No 2 types can have 1 name.
+  - logex compiles each type again from its source text, at every depth. The type must be
+    the one that the text gives. So logex refuses a type that was changed by hand. See
+    `Logex.FbType.user?/1`.
+  - A type that several types share is compiled again 1 time (`Logex.FbType.check/2`).
+  - The result holds every type that its instances use, at any depth, 1 time each, in its
+    `blocks`. The tag of each instance names its type.
+  - The warnings of the program come first, then the warnings of every block type that it
+    holds, in the order of its table.
+
+  ## `declared:`
+
+  `declared:` are tags that you make in Elixir with `Logex.Tag.new!/5`. logex enters them
+  into the tag table before the source's tags, as `Logex.Compiler.instructionize/3`
+  does. A rung can then read a tag that no line of the source declares:
+
+  <!-- fragment: a call that declares a tag from Elixir -->
+  ```elixir
+  Logex.compile(source, name: "belt", declared: [Logex.Tag.new!("start", :bool, :var_input)])
+  ```
+
+  If the source declares the same tag too, the result is a diagnostic at the source's
+  line: `` `start` is declared twice: the caller's table already has it ``.
+
+  ## Errors
+
+  - A wrong option, an option that you give 2 times or a bad name raises `ArgumentError`.
+  - A `source` that is not a binary raises `ArgumentError`.
+  - A `types:` entry that is not such a type raises `ArgumentError`.
+  - A `declared:` value that is not a list of `%Logex.Tag{}`, or a tag that
+    `Logex.Declarations.check/1` refuses, raises `ArgumentError`.
+
+  No error in the source raises.
+
+  ## Cost
+
+  A compile grows linearly in the length of its text: its declarations, its rungs, the
+  depth of its groups and the types that it holds. The caller waits for it.
+
+  A refusal costs in proportion to the number of its errors:
+
+  - The first 100 names that a text cannot find, in line order, each get the nearest of
+    all possible names as a suggestion. A name can be a tag, a label, a member or a type.
+  - A name that differs only in case is always the suggestion.
+  - After the first 100, a name gets the message for a name with no near name.
+  - A message that ends with a list (the members of a type, or the blocks given) gives the
+    list in each of the first 100. After them, logex gives each list 1 time, in the first
+    message that needs it.
+  - Each text has its own 100: the program's text and, with `compile_file/1` and
+    `compile_files/1`, each block file and each path.
   """
   @spec compile(String.t(), [option]) :: result
   defdelegate compile(source, options), to: Logex.Compiler.Worker
 
+  # Published text: decisions 34, 154 (array of blocks), 371, 430, 432 (the loader trusts
+  # its own types), 464 (raw file calls), 478 (the working directory), 598 (warnings) and
+  # fix F15 (the `file` of a diagnostic).
+
   @doc """
-  Reads and compiles the file at `path`, naming the program after the file:
-  `motor.ld` is `motor`. Every diagnostic and warning carries `file: path`, and so does
-  the program, as its `file` (fix F15), which `Logex.Edit`'s diagnostics then carry. A
-  block's file compiles to its type, as `compile/2` says, its body carrying the file.
+  Reads and compiles the file at `path`, and names the program after the file.
 
-  A type word that names no built-in type and could name a function block, `var s1 seal`,
-  is looked for as a block's file beside the file that names it, `seal.ld`, which is
-  compiled first, once a call however many files name it (decision 34). A type the loader
-  compiled so is not compiled again from its text when the file that names it compiles,
-  as a type `compile/2` is given is (decision 371): the loader trusts its own, within its
-  own call, so a chain of files each holding the next compiles once a file. The trust is
-  no token and no mark (decision 432): the loader and its own compile are private code of
-  `Logex.Compiler`, the types it compiled handed on along private functions alone, which
-  no closure, struct or term a host hands in reaches, and no field of a type, option or
-  name marks a type the loader's. So a type it gave and a host hands in, to `compile/2`
-  or in a list to the compiler's internal entry, is checked as any other (decision 54),
-  and one edited by hand is refused, and a closure handed there is refused and never
-  called, however it was made (decision 430). A type word is read by its place on the
-  line, after a qualifier, `var retain s1 seal`, and with an array's sizes,
-  `var gates gate[4]` loading `gate.ld` (decision 154). A mistake in a block's file
-  is reported with its own file, and the file that names it is compiled no further, as
-  after a lex or parse error. So are a chain of files that holds itself, reported at the
-  line in the file that closes it, and a program's file named as a type, at the line that
-  names it. The mistakes of the blocks a file names come in the order it names them.
+  `motor.ld` gives the program `motor`. Every diagnostic and warning has `file: path`, and
+  so does the program, in its `file`. `Logex.Edit`'s diagnostics then have it too.
 
-  A program's `warnings` are its own, in line order, then each loaded block's, once a
-  call, each stamped with its block's file (decision 34), a block that a block holds
-  among them, in the order the loader compiled them: a block's after those of the blocks
-  it holds. They stay in each block's type too. A block's file compiles to a type
-  `compile/2` could give, its body's warnings its own (`Logex.FbType.user?/1`), so it
-  hands back no other. Since decision 598 (RV-34) `compile/2`, whose host compiled each
-  block, gives the program's own and then those of every block type its table holds, in
-  the table's order, each as its type carries it.
+  A function block's file compiles to its type, as `compile/2` says, and its body has the
+  file.
 
-  `path` is a `.ld` file's, exactly, since the extension says what kind of file it is
-  (M2-2): any other, `seal.txt`, `seal.LD` or `seal` among them, is a `:file`
-  diagnostic, and nothing is read; a configuration file (`.logex`) is told that
-  `Logex.Configuration.compile_file/1` loads it. A file named only `.ld` is one whose name
-  names no program, below.
+  ## The path
 
-  A file that cannot be read, or whose name cannot name a program, is a `:file`
-  diagnostic, not an exception: a FIFO, a device or another special file is refused before
-  it is opened, and so is a link to nothing or one that loops. After a refused name the
-  source is still compiled, with the blocks beside it, so its own mistakes are listed too.
+  - `path` must end in `.ld`, in that case, because the extension says what kind of file
+    it is. Any other path, such as `seal.txt`, `seal.LD` or `seal`, is a `:file`
+    diagnostic, and logex reads nothing.
+  - A `.logex` file is a configuration. The diagnostic says that
+    `Logex.Configuration.compile_file/1` loads it.
+  - A path that ends in `/` names a directory. It is a `:file` diagnostic.
+  - A file named only `.ld` has no name to give the program, so logex reports that.
 
-  Every file the loader reads or looks at, and the working directory a relative path is
-  taken from, it reaches raw, off the VM's file server (decision 464), which serves every
-  other file call of the VM one at a time: so a compile waits on no file call the VM makes
-  through the server, a logger's or a store's write among them, and finishes while another
-  process holds the server. A raw call takes one of the VM's dirty I/O schedulers, which
-  every raw file call of the VM shares, so a compile still waits where all of them are
-  taken, by ten raw opens of FIFOs that no process writes, say, as every raw call does.
-  The working directory is read only for a path still relative once a leading `~/` is the
-  user's home, so an absolute path compiles while it cannot be read; a relative one then,
-  a deleted directory's among them, is a `:file` diagnostic, "cannot be located: the
-  working directory cannot be read", and nothing is read (decision 478).
+  ## A file that logex cannot use
+
+  A problem with the file is a `:file` diagnostic, not an exception. logex refuses a FIFO,
+  a device or another special file before it opens it. It also refuses a link to nothing
+  and a link that loops.
+
+  If the file's name cannot name a program, the diagnostic says that you must rename the
+  file. logex still compiles the source, with the blocks beside it, and lists its errors
+  too.
+
+  ## Function block files
+
+  A type word that names no built-in type can name a function block, as in `var s1 seal`.
+  logex then looks for `seal.ld` beside the file that names it, and compiles it first.
+
+  - logex compiles each block file 1 time in a call, even if many files name it.
+  - A type word is read by its place on the line: after a qualifier, `var retain s1 seal`,
+    and with array sizes, `var gates gate[4]`, which loads `gate.ld`.
+  - logex does not compile a type that it made in this call again when the file that
+    names it compiles. So a chain of files compiles each file 1 time.
+  - Only the loader trusts its own types. A type that you give to `compile/2` is always
+    compiled again, also one that this function gave you.
+
+  Errors in block files:
+
+  | Error | Result |
+  |---|---|
+  | An error in a block's file | It has that file's name. The file that names it is not compiled further, as after a lex or parse error |
+  | A chain of files that holds itself | An error at the line in the file that closes the chain |
+  | A type word that names a program's file | An error at that line |
+  | A type word with no file and no built-in type | `` unknown type `seal`: there is no `seal.ld` beside `panel.ld` ``, then what logex has |
+
+  logex gives the errors of the blocks of a file in the order that the file names them.
+
+  ## Warnings
+
+  The program's `warnings` are its own, in line order. Then come the warnings of each
+  block that logex loaded, 1 time each, with the block's file. A block's warnings follow
+  those of the blocks that it holds.
+
+  The warnings also stay in each block's type. A block's file compiles to a type that
+  `compile/2` can give, so it returns no other warnings.
+
+  ## Files and the file server
+
+  logex reads every file, and the working directory, directly. It does not use the file
+  server of the VM.
+
+  - A compile does not wait for other file calls, such as a logger's or a store's write. It
+    finishes even while another process holds the file server.
+  - A direct call uses a dirty I/O scheduler of the VM. A compile waits if all of them are
+    busy, for example with 10 raw opens of FIFOs that no process writes.
+
+  A leading `~/` in `path` is your home directory. logex reads the working directory only
+  for a path that is still relative after that. So an absolute path compiles even if the
+  working directory cannot be read. A relative path then, for example in a deleted
+  directory, is a `:file` diagnostic:
+  `cannot be located: the working directory cannot be read`.
+
+  ## Errors
+
+  A `path` that is not a binary raises `ArgumentError`.
   """
   @spec compile_file(String.t()) :: result
   defdelegate compile_file(path), to: Logex.Compiler.Worker
 
-  @doc """
-  Compiles each of `paths` as `compile_file/1` compiles it, in one call: a result a path,
-  in their order. One memo serves the call (decision 34, M2-2), so a block that several of
-  the files hold, at any depth, is read and compiled once, and since decision 598 (RV-34)
-  its warnings are handed back among those of every program in `paths` that holds it and
-  compiles, where only the first's held them: a block's own file in `paths` hands back
-  nothing. A chain of files that holds itself is found again for each path,
-  since what it cites depends on the file it was reached from. A path given twice gives
-  its one result twice. `Logex.Configuration.compile_file/1` loads a configuration's
-  program types through it.
+  # Published text: decisions 34, 598 (warnings).
 
-  `paths` that is not a proper list of binaries is the host's mistake, raised as
-  `ArgumentError` before any file is read.
+  @doc """
+  Compiles each of `paths` as `compile_file/1` does, in 1 call.
+
+  Returns 1 result for each path, in the order of the paths. A path that you give 2 times
+  gives its result 2 times.
+
+  - logex reads and compiles a block that several files hold, at any depth, 1 time.
+  - Each program that holds that block gets its warnings, and compiles. The result of a
+    block's own file is its type, and its warnings are in the type's body.
+  - A chain of files that holds itself is found again for each path, because its message
+    depends on the file that leads to it.
+
+  `Logex.Configuration.compile_file/1` loads the program types of a configuration with
+  this function.
+
+  ## Errors
+
+  `paths` that is not a proper list of binaries raises `ArgumentError`, before logex reads
+  a file.
   """
   @spec compile_files([String.t()]) :: [result]
   defdelegate compile_files(paths), to: Logex.Compiler.Worker

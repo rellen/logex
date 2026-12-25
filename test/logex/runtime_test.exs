@@ -2609,8 +2609,14 @@ add e i y",
                  "(decision 518)"
 
       refute moduledoc.(Logex.Runner) =~ "The readings no decision has taken yet"
-      assert moduledoc.(Logex) =~ "**A compile's own process** (decision 520)"
-      assert doc.(Logex, :compile, 2) =~ "**The cost that remains** (decision 520)"
+
+      assert moduledoc.(Logex) =~
+               "## A separate process for each compile Each of the 3 functions runs the compile " <>
+                 "in a new process"
+
+      assert doc.(Logex, :compile, 2) =~
+               "## Cost A compile grows linearly in the length of its text"
+
       assert doc.(Logex.Configuration, :compile, 3) =~ "**The cost that remains** (decision 520)"
     end
 
