@@ -1,0 +1,5 @@
+# What a run of the laws leaves here (docs/implementation/testing-laws.md): a build, the
+# fetched Lynx with its built Lean library, and what Lynx writes for Lean to read.
+/_build/
+/deps/
+/tmp/

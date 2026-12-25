@@ -61,7 +61,7 @@ suite is an "ExUnit test". The [style guide](../style-guide.md#words) gives that
 |---|---|
 | Toolchain | Erlang/OTP and Elixir, which build and run logex |
 | Pin | A version that a file of the repository names |
-| CI | The 2 workflows, `ci.yml` and `docs.yml`, that GitHub Actions runs on each push and each pull request |
+| CI | The 3 workflows, `ci.yml`, `docs.yml` and `laws.yml`, that GitHub Actions runs on each push and each pull request |
 | PLT | The file of Dialyzer that holds the types of the functions of the applications that logex calls |
 
 ## Why the pages have this list

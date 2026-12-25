@@ -66,6 +66,10 @@ own documentation holds:
   `dialyzer` on the path.
 - `scripts/mutate.sh [-t file]... [-N] patch...` — a mutation table: each patch applied,
   the named files and the full suite run, the tree restored, a Markdown row a patch.
+- `mix deps.get && mix test`, in `laws/` — the laws Lynx and Lean prove for every input,
+  a project of its own, logex its path dependency, Lean at `laws/lean-toolchain`'s version
+  through Elan; no gate runs them, `.github/workflows/laws.yml` does and blocks no merge
+  (`docs/implementation/testing-laws.md`).
 - `scripts/load.sh [-n runs] [-l loops] [mix test args]` — runs under busy loops on every
   core, for a new real-clock or runner test (`-n 50`) before it lands.
 - `scripts/release.sh [--dry-run] [--push]` — the release step of `CONTRIBUTING.md`'s
@@ -143,6 +147,8 @@ own documentation holds:
   writes, member, bit and element writes, presets, timers, counters and one-shots, at any
   depth of `cal`.
 - `lib/logex/warnings.ex` — `Logex.Warnings`, the warnings a compiled program carries.
+- `lib/logex/wrap.ex` — `Logex.Wrap`, internal: a number brought into its type, as the
+  runtime keeps it, public for the laws of `laws/`.
 - `lib/logex/diagnostic.ex` — `Logex.Diagnostic`, the one error and warning type of every
   stage, and `format/1`.
 - `lib/logex/array.ex` — `Logex.Array`, internal: an array's type, shape, values, element
@@ -364,7 +370,7 @@ asserts its reach, and a growth test compares reductions at two sizes, never tim
 - `test/logex/scripts_test.exs` — `scripts/failed.exs` over the manifests ExUnit writes,
   each test's line read from its file, CI's workflow held to every gate and its test step
   run as written, `scripts/gate.sh` over a stand-in `mix`, CI's Dialyzer step and
-  `scripts/dialyzer.sh` over a stand-in `dialyzer`, and the toolchain's five pins and CI
+  `scripts/dialyzer.sh` over a stand-in `dialyzer`, and the toolchain's six pins and CI
   held to one version.
 - `test/logex/release_test.exs` — the release step: `scripts/changelog.exs` on
   `CHANGELOG.md` and on changelogs it refuses, and `scripts/release.sh` in a scratch

@@ -1,14 +1,14 @@
 # Dialyzer and CI
 
-This page is for a contributor. It gives the fifth gate, `scripts/dialyzer.sh`, and the 2
-workflows of CI that run the gates on each push. Read it before you change a spec, a flag
+This page is for a contributor. It gives the fifth gate, `scripts/dialyzer.sh`, and the 3
+workflows of CI that run on each push. Read it before you change a spec, a flag
 of Dialyzer or a workflow. [The toolchain and the gates](toolchain.md) gives the pinned
 versions, the install and the first 4 gates.
 
 ## What the part does
 
 Dialyzer, the type checker of Erlang/OTP, compares the code of logex with its `@spec`
-declarations. CI runs the 5 gates and the build of the site on GitHub Actions. A commit is
+declarations. CI runs the 5 gates, the build of the site and the laws on GitHub Actions. A commit is
 green only when its run of `ci.yml` is green.
 
 ## How it is built
@@ -39,9 +39,9 @@ and add its line to `test/logex/dropped_answers_test.exs` with the reason (decis
 Correct a warning in the code.
 Do not hide it with an `@dialyzer` attribute, a wider `@spec` or `no_return()`.
 
-### The 2 workflows
+### The 3 workflows
 
-GitHub Actions runs 2 workflows on each push and each pull request. Each workflow uses
+GitHub Actions runs 3 workflows on each push and each pull request. Each workflow uses
 `ubuntu-latest`, Erlang/OTP 28 and Elixir 1.20.5.
 
 `ci.yml`, the workflow "CI":
@@ -64,6 +64,11 @@ GitHub Actions runs 2 workflows on each push and each pull request. Each workflo
 - It publishes the site only on a push to `main`. It first asks GitHub for the source of
   Pages. If the source is not GitHub Actions, the run publishes nothing, shows a notice
   and stays green.
+
+`laws.yml`, the workflow "Laws":
+
+- It runs the [laws and proofs](../implementation/testing-laws.md) of `laws/`, with Lean.
+- It is red when a law fails. It blocks no merge, and it is no gate.
 
 To publish the site from your fork, set Settings, Pages, Build and deployment, Source:
 GitHub Actions. [Add and check a page](../check-a-page.md) gives `scripts/docs.sh`.

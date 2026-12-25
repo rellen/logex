@@ -42,7 +42,8 @@ page does not use these words for a
 Accepted. No later record replaces this record. Decision 549 made
 `scripts/dialyzer.sh` the fifth step of `scripts/gate.sh`, and RV-30 built it (565f057).
 [0022. Typespecs and Dialyzer](0022-typespecs-and-dialyzer.md) gives Dialyzer and that
-step.
+step. Decision 703 adds Lean, a third pinned tool, for
+[the laws and proofs](../implementation/testing-laws.md) of `laws/` only.
 
 ## Date
 
@@ -101,9 +102,9 @@ is red.
 ### 1 toolchain
 
 Elixir 1.20 on Erlang/OTP 28 is the newest pair inside the windows of security fixes of
-both projects. 7 files name the toolchain: `mix.exs`, `examples/mix.exs`,
-`.tool-versions`, `shell.nix`, `flake.nix`, `ci.yml` and `docs.yml`. None of them names
-another version.
+both projects. 9 files name the toolchain: `mix.exs`, `examples/mix.exs`, `laws/mix.exs`,
+`.tool-versions`, `shell.nix`, `flake.nix`, `ci.yml`, `docs.yml` and `laws.yml`. None of
+them names another version.
 
 The bound takes Elixir 1.20.0 and each later 1.x version. It refuses 1.19 and 2.0. On an
 Elixir that the bound refuses, Mix stops before it compiles a file, with a message that
@@ -204,7 +205,7 @@ no code uses `Logger`. The bound stays `~> 1.20`.
 
 The good results:
 
-- A contributor has 1 toolchain to think about. The 7 files name OTP 28 and Elixir 1.20.
+- A contributor has 1 toolchain to think about. The 9 files name OTP 28 and Elixir 1.20.
 - On an older Elixir, Mix stops before it compiles a file, with a message that names the
   bound.
 - A red run names each test that failed, on the machine and in CI. If a test stops the
@@ -258,6 +259,7 @@ rules in [The toolchain](../../CONTRIBUTING.md#the-toolchain) and
 - 541 and 542: no release is planned, and the suite compares the changelog with section 7
   at each commit.
 - 549: `scripts/dialyzer.sh` is the fifth gate of `scripts/gate.sh`.
+- 703: `laws/lean-toolchain` names the version of Lean. The workflow of the laws is no gate.
 - B3, B4 and B6: CI on each push, the pin in `shell.nix` and `flake.nix`, and the
   metadata of `mix.exs`.
 

@@ -84,7 +84,8 @@ add elixir`, then `asdf install` in the checkout. `mix.exs` requires `~> 1.20`, 
 older Elixir `mix` aborts before it runs anything; install the pinned pair rather than
 loosen the bound (below). Nothing in this repository is run or kept working on an older
 toolchain: the receipts `PLAN.md` records from Elixir 1.14, before the bound moved, are
-history (decision 359).
+history (decision 359). `laws/`, the laws proved for every input, adds Lean, pinned in
+`laws/lean-toolchain` alone, which no gate needs (`docs/implementation/testing-laws.md`).
 
 ### A fix needs a test that fails when the fix is reverted
 

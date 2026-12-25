@@ -1,0 +1,98 @@
+# The laws about logex's functions, proved for every input by Lynx and Lean (decision 703),
+# apart from CI's gates and the documentation's build. A law that fails turns this
+# workflow's run red, a red check on the commit and the pull request. It blocks no merge:
+# it is no required check, scripts/gate.sh does not run it and scripts/release.sh reads
+# ci.yml's runs alone. The toolchain is the pair ci.yml pins, Erlang/OTP 28 and Elixir
+# 1.20.5, and Lean, whose version is laws/lean-toolchain's alone
+# (docs/implementation/testing-laws.md).
+name: Laws
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  laws:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OTP_VERSION: "28"
+      ELIXIR_VERSION: "1.20.5"
+      # Elan, Lean's toolchain manager, which installs the Lean that laws/lean-toolchain
+      # names: its own release, held to this sum.
+      ELAN_VERSION: "4.5.0"
+      ELAN_SHA256: "797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4"
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Erlang/OTP and Elixir
+        id: beam
+        uses: erlef/setup-beam@v1.24.1
+        with:
+          otp-version: ${{ env.OTP_VERSION }}
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+
+      # Lean, some 3 GB, and Lynx with its built Lean library, several minutes' work. Keyed
+      # on the versions setup-beam resolved and on the files that name Elan, Lean and
+      # Lynx, no other key restored.
+      - name: Restore Elan, Lean and Lynx
+        id: cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.elan
+            laws/deps
+            laws/_build
+          key: laws-${{ runner.os }}-otp-${{ steps.beam.outputs.otp-version }}-elixir-${{ steps.beam.outputs.elixir-version }}-${{ hashFiles('.github/workflows/laws.yml', 'laws/lean-toolchain', 'laws/mix.exs', 'laws/mix.lock') }}
+
+      - name: Install Elan
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -sSfL -o elan.tar.gz "https://github.com/leanprover/elan/releases/download/v$ELAN_VERSION/elan-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$ELAN_SHA256  elan.tar.gz" | sha256sum --check
+          tar -xzf elan.tar.gz
+          ./elan-init -y --no-modify-path --default-toolchain none
+
+      - name: Put Lean on the path
+        run: echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      # Elan installs the toolchain the directory's lean-toolchain names, where it is not
+      # there yet.
+      - name: lean --version
+        working-directory: laws
+        run: lean --version
+
+      - name: mix deps.get --check-locked
+        working-directory: laws
+        run: mix deps.get --check-locked
+
+      # logex, Lynx and, through Lynx's own build step, its Lean library.
+      - name: Build logex, Lynx and Lynx's Lean library
+        working-directory: laws
+        run: mix compile
+        env:
+          MIX_ENV: test
+
+      # Saved before the laws run, so that a run a law turns red keeps the build.
+      - name: Save Elan, Lean and Lynx
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.elan
+            laws/deps
+            laws/_build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      # Every law checked by Lean's kernel on every run: LYNX_CACHE=0 turns off Lynx's
+      # record of the proofs it has checked, which the cache above would otherwise carry
+      # from run to run.
+      - name: "mix test: the laws"
+        working-directory: laws
+        run: mix test --warnings-as-errors
+        env:
+          LYNX_CACHE: "0"

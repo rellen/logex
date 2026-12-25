@@ -27094,6 +27094,20 @@ order, and RV-35's questions 1 to 9 below, decisions 686 to 694 in this order; R
 *(2026-12-25: the maintainer asked for decision 702's fix, the Lynx pilot (decision 703)
 and both paused items, RV-23 and DOC-2, to be done, in that order.)*
 
+**RV-39 as built** (2026-12-25, branch `rv39` over `bf7c636`): the Lynx pilot, decision
+703. `laws/` is a project of its own, logex its path dependency and Lynx pinned to
+`e7146da`, Lean 4.36.0 in `laws/lean-toolchain`; the workflow `.github/workflows/laws.yml`
+runs it, no gate; `docs/implementation/testing-laws.md` says how to run and repair it.
+
+- Two groups: `wrap`, every integer type and integer, and `fetch_after_put` with
+  `put_keeps_others`, any array. Each failed on a mutant of the code it covers: a wrap
+  wrong for 70,000 alone, a wrapped result passing power, a signed type read unsigned, a
+  nested put reading the first row, a put of nil dropped.
+- `wrapped/2` and `low/3` moved to `lib/logex/wrap.ex`. 1,000 scans of a program of 32
+  integer and 2 real rungs took 2,051,957 reductions before and after.
+- Locally, 4 cores: the cold build of Lynx's Lean library 353 s, the laws 22 s. The
+  workflow has not run on GitHub.
+
 **RV-25 as built** (2026-12-23, branch `rv25` over `afa9694`). A move: no rule, message
 or public function changes, and no test is added, removed or renamed.
 

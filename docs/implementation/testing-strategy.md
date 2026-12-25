@@ -185,6 +185,8 @@ For a fix, a new rule, a change of the language or a new pass, follow
 - [Oracles and walks](testing-walks.md): the oracles, the walks and their reach.
 - [The cost of a stage in reductions](testing-cost.md): growth tests, twins and ceilings.
 - [Tests of time](testing-time.md): the manual clock, the real clock and the load runs.
+- [Laws and proofs](testing-laws.md): the laws of `laws/`, which are not tests of the
+  suite.
 - [The checks of a change](testing-checks.md): mutation tables, the examples of the
   pages, the tests that read the source and the gate.
 - [The toolchain and the gates](../contributing/toolchain.md): the gates and CI.

@@ -112,6 +112,7 @@ by its number.
 | [The cost of a stage in reductions](implementation/testing-cost.md) | The growth tests, the bounds against a twin and the ceilings |
 | [Tests of time](implementation/testing-time.md) | The manual clock, the tests on the real clock and the load runs |
 | [The checks of a change](implementation/testing-checks.md) | The mutation tables, the examples of the pages, the tests that read the source and the gate |
+| [Laws and proofs](implementation/testing-laws.md) | How to run and repair them |
 | [Add an instruction](implementation/adding-an-instruction.md) | The survey of the name, then the steps in the code and in the suite |
 | [The naming survey](implementation/naming-survey.md) | The rules of a name, the stanza of `docs/naming.md` for each word and the test that reads the stanzas |
 
@@ -150,7 +151,7 @@ To work on the code:
 | Page | What it gives |
 |---|---|
 | [The toolchain and the gates](contributing/toolchain.md) | The pinned versions of Elixir and Erlang/OTP, how to install them and the gates. Read it before your first build |
-| [Dialyzer and CI](contributing/dialyzer-and-ci.md) | The fifth gate and the 2 workflows of CI |
+| [Dialyzer and CI](contributing/dialyzer-and-ci.md) | The fifth gate and the 3 workflows of CI |
 | [The changelog and the release step](contributing/releasing.md) | The rules of `CHANGELOG.md`, which the suite checks at each commit, and the script that makes the Git tag of a release |
 | [The words of the contributor pages](contributing/words.md) | The words of the suite, the checks and the toolchain, such as ExUnit test, mutant, gate, walk, oracle and golden record |
 | [Project history](contributing/project-history.md) | What logex has, milestone by milestone, what changed for a program and the work that waits |

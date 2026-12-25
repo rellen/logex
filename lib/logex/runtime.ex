@@ -416,6 +416,7 @@ defmodule Logex.Runtime do
   alias Logex.Image
   import Logex.Declarations, only: [is_elementary: 1, is_fitting: 2]
   import Logex.FbType, only: [is_resetless: 1]
+  import Logex.Wrap, only: [wrapped: 2, low: 3]
 
   @comparisons [:eq, :ne, :lt, :gt, :le, :ge]
 
@@ -5466,7 +5467,7 @@ defmodule Logex.Runtime do
   defp zero_in(_real), do: 0.0
 
   # M5-10: a real result the BEAM cannot hold, an `lreal`'s past its range, which raises,
-  # given as an overflow of the sign it would have had, the wrap saturating it (wrapped/2).
+  # given as an overflow of the sign it would have had, the wrap saturating it (`Logex.Wrap`).
   defp floated(computed, sign) do
     computed.()
   rescue
@@ -5690,28 +5691,6 @@ defmodule Logex.Runtime do
           ": the program was edited by hand after it was handed in and checked"
       )
 
-  # M5-2: a result is brought into the dint by keeping its low 32 bits, read in two's
-  # complement, and passes no power on the scan where that stored value is not the exact
-  # one (decision 146, superseding decision 77's saturation); no fault is recorded for it.
-  # A result inside the dint is itself and passes power. M5-3: so too into every integer
-  # type, a conversion's, its width and kind the one table's, read unsigned for an
-  # unsigned type; and since M5-4 an arithmetic result, into its destination's type.
-
-  for %{type: type, kind: kind, width: width, range: range} <- Declarations.table(),
-      kind in [:signed, :unsigned] do
-    defp wrapped(unquote(type), value) when value in unquote(Macro.escape(range)),
-      do: {true, value}
-
-    defp wrapped(unquote(type), value), do: {false, low(unquote(kind), unquote(width), value)}
-  end
-
-  # M5-10 (decision 150): a real result is the real's nearest value, with power, or past its
-  # range saturated at its largest finite value, the sign kept, with no power.
-  defp wrapped(type, {:overflow, sign}) when type in @reals,
-    do: {false, sign * Logex.Real.max(type)}
-
-  defp wrapped(type, value) when type in @reals, do: Logex.Real.stored(type, value)
-
   # M5-8: a bit pattern into a type of the table, its low bits kept, read in two's
   # complement for a signed type and as unsigned for an unsigned type and a bit string (a
   # binary transfer, Ed 3 Tables 24 and 25), and since decision 206 for a bool, one bit,
@@ -5719,16 +5698,6 @@ defmodule Logex.Runtime do
   for %{type: type, kind: kind, width: width} <- Declarations.table(), kind != :real do
     defp transfer(unquote(type), pattern),
       do: low(unquote(Map.get(%{signed: :signed}, kind, :unsigned)), unquote(width), pattern)
-  end
-
-  defp low(:signed, width, value) do
-    <<low::signed-size(^width)>> = <<value::size(width)>>
-    low
-  end
-
-  defp low(:unsigned, width, value) do
-    <<low::size(^width)>> = <<value::size(width)>>
-    low
   end
 
   # `ne`, `ge` and `le` are the negations of `eq`, `lt` and `gt`, so each pair is

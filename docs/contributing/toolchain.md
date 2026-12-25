@@ -6,7 +6,7 @@ things:
 - the versions of Erlang/OTP and Elixir that logex builds on, and how to install them
 - the gates that each commit must pass
 
-[Dialyzer and CI](dialyzer-and-ci.md) gives the fifth gate and the 2 workflows of CI.
+[Dialyzer and CI](dialyzer-and-ci.md) gives the fifth gate and the 3 workflows of CI.
 
 [The changelog and the release step](releasing.md) gives the changelog that the suite
 checks at each commit. It also gives the script that makes the Git tag of a release.
@@ -35,8 +35,9 @@ flowchart TD
   docs --> pages["GitHub Pages, from main only"]
 ```
 
-Figure: the checks of a commit. The 2 workflows of CI run the same commands that you run
-on your computer.
+Figure: the checks of a commit. These 2 workflows of CI run the same commands that you run
+on your computer. A third workflow runs
+the [laws and proofs](../implementation/testing-laws.md), and it is no gate.
 
 ## The pinned versions
 
@@ -46,10 +47,12 @@ logex builds on Elixir 1.20 on Erlang/OTP 28. These files name the versions:
 |---|---|
 | `mix.exs` | `elixir: "~> 1.20"` |
 | `examples/mix.exs`, the project of the examples | `elixir: "~> 1.20"` |
+| `laws/mix.exs`, the project of the laws | `elixir: "~> 1.20"` |
 | `.tool-versions` | `erlang 28.5.0.11` and `elixir 1.20.5-otp-28` |
 | `shell.nix` | `erlang_28` and `elixir_1_20` of nixpkgs |
 | `flake.nix` | nixpkgs of the channel `nixos-26.05` |
-| `.github/workflows/ci.yml` and `docs.yml` | `OTP_VERSION: "28"` and `ELIXIR_VERSION: "1.20.5"` |
+| `.github/workflows/ci.yml`, `docs.yml` and `laws.yml` | `OTP_VERSION: "28"` and `ELIXIR_VERSION: "1.20.5"` |
+| `laws/lean-toolchain` | The version of Lean, for [the laws](../implementation/testing-laws.md) only |
 
 With the bound `~> 1.20`, Mix runs on Elixir 1.20.0 and on each later 1.x version. It
 refuses 1.19 and 2.0. In CI, the action `erlef/setup-beam@v1.24.1` installs Elixir
@@ -244,9 +247,9 @@ hand, the manifest can name a failure of an earlier run.
 
 To change the pinned versions:
 
-1. Change `mix.exs`, `examples/mix.exs`, `.tool-versions`, `shell.nix` and `flake.nix`
-   together.
-2. Change `OTP_VERSION` and `ELIXIR_VERSION` in `ci.yml` and in `docs.yml`.
+1. Change `mix.exs`, `examples/mix.exs`, `laws/mix.exs`, `.tool-versions`, `shell.nix`
+   and `flake.nix` together.
+2. Change `OTP_VERSION` and `ELIXIR_VERSION` in `ci.yml`, `docs.yml` and `laws.yml`.
 3. Do `nix develop`, and commit the new `flake.lock`.
 4. Change the versions in the test `its toolchain is the pair CI pins` of
    `test/logex/docs_test.exs`.
@@ -277,7 +280,7 @@ These problems can occur on a clone:
 
 - [0021. A pinned toolchain and the gates](../adr/0021-pinned-toolchain-and-gates.md)
   and [0022. Typespecs and Dialyzer](../adr/0022-typespecs-and-dialyzer.md).
-- [Dialyzer and CI](dialyzer-and-ci.md): the fifth gate and the 2 workflows.
+- [Dialyzer and CI](dialyzer-and-ci.md): the fifth gate and the 3 workflows.
 - [The checks of a change](../implementation/testing-checks.md): the mutation tables, the
   examples of the pages and the gate.
 - [The test strategy](../implementation/testing-strategy.md): the kinds of test.
