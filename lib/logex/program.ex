@@ -1,62 +1,104 @@
 defmodule Logex.Program do
-  @moduledoc """
-  A compiled program: a program *type* in IEC's terms, named and stateless. Every instance
-  of it keeps its own state (`Logex.Runtime`), so one program can run as many instances.
+  # Published text: decisions 34, 53, 54, 150, 151, 197, 269, 270, 514, 598 and fix F15.
 
-  - `name` is set by `Logex.compile/2` and `Logex.compile_file/1`; it is nil only for a
-    program built by `Logex.Compiler.instructionize/2` directly, or by hand.
-  - `source` is the text it was compiled from, when it came through `Logex.compile*`. A
-    block's body must be the one its text compiles to, wherever the block's type is given
-    (decision 54; `Logex.FbType.user?/1`), so it is compiled again from this text.
-  - `file` is the path `Logex.compile_file/1` read it from, and nil for a program from
-    text (fix F15): a diagnostic about it that cites a line, such as an online edit's
-    (`Logex.Edit`), cites that file too. A block's body read from a file keeps the path,
-    a file named after the block, and each of its warnings carries it.
-  - `rungs` are the lowered rungs. Declaration lines are rungs in the parse AST, but never
-    here.
-  - `tags` is the tag table, keyed by tag name.
-  - `blocks` is the one table of the user block types the program holds (decision 53):
-    every type its instances are of, at any depth, once, by name, each held with no table
-    of its own (`Logex.FbType.held/1`), and every instance's tag, at any depth, names its
-    type, `{:block, name}` (`docs/organisation.md` §4.10, "Held types"). A block's compiled
-    body, the outermost type's, holds the table of that type so. So a program or a type
-    copied flat grows with the number of distinct types it holds, whatever the shape of
-    its nesting, and `typed_tags/1` gives the tag table with each type itself. The
-    built-in `ton` is in no table: each timer's tag holds it.
-  - `units` (decision 197) is what each millisecond of the clock adds to the `acc` of
-    each timer whose unit is not the millisecond, by the timer's name: 1,000,000 for a
-    long timer, `ton_ltime` and its kind, counted in nanoseconds, and nothing for a plain
-    timer, counted in ms; nil, the default, where the routine holds no such timer. The
-    compiler settles it once from the tag table, `units/1`, the one rule, so that a scan
-    reads it with the routine it runs, and a timer of a routine whose `units` are nil, every
-    routine of plain timers, runs with no look-up, as it did before long timers; a
-    block's body holds its own.
-  - `reals` (M5-10) is the type of each tag of the routine that is a real, `real` or
-    `lreal`, by its name, nil, the default, where it holds none, as `units` is: settled
-    once from the tag table, `reals/1`, the one rule, so that a `move` or a `cal`'s
-    copy-out into a real, which writes the real's nearest value (decision 150), finds its
-    type with the routine it runs, and a routine of no real runs them as it did before
-    reals; a block's body holds its own.
-  - `arrays` (M5-11, decision 151) is the type of each tag of the routine that is an array,
-    `{:array, type, dims}`, by its name, nil, the default, where it holds none, as `reals`
-    is: settled once from the tag table with `units` and `reals`, so that the runtime,
-    which holds an array's value as a tuple and a host's as a list, takes a host's inputs
-    and gives its outputs as it did before arrays where a program holds none. An array of
-    reals is among the `reals` too, by its name, so that a write into one of its elements
-    writes the real's nearest value.
-  - `retained` (M6-1, `docs/organisation.md` §4.13, decisions 269 and 270) is each path a
-    warm restart keeps, in order, nil, the default, where there is none: a tag whole, `count`
-    or `weights`, an instance whole, `boxes`, where every member of it is retained, and
-    otherwise each retained member's path, `s1.count`, an array of a user block's instances
-    `gates[*].count` for that member of every element. A member is retained by the nearest
-    qualifier on its path, from the member outward through each enclosing instance's
-    declaration line to the program's own tag, none meaning not retained (decision 270); a
-    built-in's members follow their instance. The compiler settles it once from the tag
-    table, `retained/1`, the one rule, so that a program that marks nothing pays nothing; a
-    block's body holds its own.
-  - `warnings` are `%Logex.Diagnostic{severity: :warning}`, in line order. From
-    `Logex.compile_file/1` the warnings of each block it loaded beside the file follow,
-    each with its block's file (decision 34); a block's body holds only its own.
+  @moduledoc """
+  A compiled program: a program type in IEC's words, named and with no state.
+
+  Each instance of it keeps its own state (`Logex.Runtime`), so 1 program can run as many
+  instances as necessary.
+
+  ## Fields
+
+  | Field | Value |
+  |---|---|
+  | `name` | The name of the program |
+  | `source` | The text that it was compiled from |
+  | `file` | The file that `Logex.compile_file/1` read, or `nil` |
+  | `rungs` | The lowered rungs |
+  | `tags` | The tag table, by name |
+  | `blocks` | The types of the user blocks that the program holds |
+  | `units` | The unit of each timer that does not count in ms |
+  | `reals` | The type of each tag that is a real |
+  | `arrays` | The type of each tag that is an array |
+  | `retained` | The paths that a warm restart keeps |
+  | `warnings` | The warnings, in line order |
+
+  ### `name`, `source` and `file`
+
+  - `Logex.compile/2` and `Logex.compile_file/1` set `name`. It is `nil` only for a program
+    that you build with `Logex.Compiler.instructionize/3` directly, or by hand.
+  - `source` is the text of a compile from `Logex.compile*`. The body of a block must be
+    the one that its text compiles to, wherever you give the block's type
+    (`Logex.FbType.user?/1`). So logex compiles it again from this text.
+  - `file` is the path that `Logex.compile_file/1` read, and `nil` for a program from
+    text. A diagnostic about the program that names a line, such as one of an online edit
+    (`Logex.Edit`), also names that file.
+  - A block's body from a file keeps the path, a file named after the block. Each of its
+    warnings has it.
+
+  ### `rungs` and `tags`
+
+  `rungs` are the lowered rungs. A declaration line is a rung of the parse tree, but never
+  a rung here. `tags` is the tag table, by the name of each tag.
+
+  ### `blocks`
+
+  `blocks` is the only table of the user block types that the program holds:
+
+  - It has every type that an instance is of, at any depth, 1 time each, by name.
+  - The table holds each type without a table inside it (`Logex.FbType.held/1`).
+  - The tag of an instance, at any depth, names its type, `{:block, name}`.
+  - The compiled body of a block, the outermost type, holds the table of that type in the
+    same way.
+
+  So a copy of a program or of a type grows with the number of different types in it.
+  The shape of its nesting does not matter. `typed_tags/1` gives the tag table with each
+  type itself. A built-in type, such as `ton`, is in no table: each tag holds it.
+
+  ### `units`, `reals` and `arrays`
+
+  The compiler sets each of these 1 time from the tag table. A scan reads them with the
+  routine that it runs. A block's body has its own. Each is `nil` if the routine has
+  nothing for it, and then a scan spends no look-up on it.
+
+  | Field | Content | Rule |
+  |---|---|---|
+  | `units` | What 1 ms of the clock adds to the `acc` of each timer that does not count in ms. A long timer such as `ton_ltime` counts in ns, so it gets 1,000,000 | `units/1` |
+  | `reals` | `:real` or `:lreal` for each tag that is a real, also an array of reals | `reals/1` |
+  | `arrays` | `{:array, type, dims}` for each tag that is an array | `arrays/1` |
+
+  A `move` or a `cal`'s copy out into a real writes the nearest value of the real. The
+  runtime holds an array as a tuple, and a host's value as a list. So it takes a host's
+  inputs and gives its outputs through `arrays`. A write of 1 element of an array of reals
+  writes the nearest value.
+
+  ### `retained`
+
+  `retained` is each path that a warm restart keeps, sorted, or `nil` if there is none:
+
+  - a tag whole, such as `count` or `weights`
+  - an instance whole, such as `boxes`, when every member of it is retained
+  - if not, the path of each retained member, such as `s1.count`
+  - in an array of a user block's instances, `gates[*].count` for the member of every element
+
+  The nearest qualifier on the path of a member wins. logex reads the member's first,
+  then that of each instance that holds it, out to the program's tag. A member with none
+  is not retained. A built-in's members follow their instance. See `retained/2`.
+
+  ### `warnings`
+
+  `warnings` are `%Logex.Diagnostic{severity: :warning}` structs, in line order. After them
+  come the warnings of the block types that the program holds:
+
+  - With `Logex.compile_file/1`, those of each block that it loaded, with the block's file.
+  - With `Logex.compile/2` and `types:`, those of each type in `blocks`.
+
+  A block's body has only its own warnings.
+
+  ## See also
+
+  - [Declarations and types](declarations-and-types.md)
+  - [Warnings](warnings.md)
 
   Outside the host contract, this module takes logex's own data unguarded, and anything
   else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
@@ -87,6 +129,7 @@ defmodule Logex.Program do
   # RV-24's review (F3): `tags` and `blocks` may be empty, a program of no line holding
   # none, so each key is optional; `units`, `reals` and `arrays` are nil where they would
   # be empty, so a map of them holds one key or more.
+  @typedoc "A compiled program, with the fields that the documentation of the module gives."
   @type t :: %__MODULE__{
           rungs: [{:rung, list}],
           tags: %{optional(String.t()) => Logex.Tag.t()},
@@ -101,51 +144,86 @@ defmodule Logex.Program do
           warnings: [Logex.Diagnostic.t()]
         }
 
+  # Published text: decisions 87, 150, 151, 154, 157, 188, 266, 270, 271, 273, 277, 278,
+  # 282, 308, 311, 329 and 378.
+
   @doc """
-  The first env: every declared tag at its initial value, 0 when none was declared, and
-  every instance of a function block a map of its members at theirs (M1-6).
+  Returns the first `env` of `program`: every declared tag at its initial value.
 
-  An instance of a user function block (M2-5) starts as its type says, every member at its
-  initial value and every instance it holds at its own, at any depth (`Logex.FbType`). The
-  tags are read through `typed_tags/1`, since each instance's tag names its type, which
-  the program's `blocks` holds (decision 53), and so are a block's compiled body's, which
-  runs as a program too.
+  | Tag | Starts at |
+  |---|---|
+  | With an initial value | That value. A real holds the nearest value of its type |
+  | A bool, integer or bit string with none | 0 |
+  | A real with none | 0.0 |
+  | An array | A tuple, each element so, or from its initial list |
+  | An instance of a function block | A map of its members, each at its start value |
+  | An array of instances | A tuple of such maps |
 
-  The one rule for a new piece of state (`docs/organisation.md` §4.9):
-  `Logex.Runtime.instance/1` and `restart/3` start every tag by it, an online edit's
-  switch (`Logex.Edit`) starts each tag it adds by it, and `Logex.Runtime.start/1` and
-  `restart/2` start every program instance of a configuration by it, through `instance/1`
-  and `restart/3`. The edit's exceptions, for state an instance already holds around the
-  new piece: `first` stays false; an `ons` the edit adds or changes is blocked for one
-  scan by the instance's `ons_blocked`, where a new instance relies on `first`, and so is
-  a counter's edge memory, `cu` or `cd`, whose instruction the edit adds or whose rung it
-  changes, by its path, so its next run counts no edge (M3-1), and a `tp`'s, `.en`, so its
-  next run starts no pulse (M3-2), and an `osr`'s or an `osf`'s storage bit, whose coil the
-  edit adds or whose rung it changes, as an `ons`'s is, so its next run sets no pulse
-  (M3-4); a var_input a switch
-  starts or makes live is reported, since its value is the host's; at
-  the first test, a tag the candidate adds, or one whose value does not fit its type,
-  starts here over what a plain swap left; and a kept bool or integer whose initial value
-  changed keeps its value until a restart, and is reported as `:initial_changed`, except
-  one the switch starts here, at its new initial value, and a var_input of the program
-  started, whose value a restart keeps: neither is so reported. An event task's trigger, its
-  last sample, is a resource's state, not a tag's, its rule in `Logex.Runtime`'s (M2-6).
+  A compiled timer starts with the preset of the `ton` that runs it. An instance of a user
+  block starts as its type says (`Logex.FbType`). Each member starts at its initial value,
+  and each instance inside it also does, at any depth. The function reads the tags through
+  `typed_tags/1`, also for a block's body, which runs as a program.
 
-  **The rule beside it for a retained path** (M6-2, `docs/organisation.md` §4.13,
-  decisions 266, 270, 271 and 273): at a warm restart, `Logex.Runtime.restart/3` and
-  `restart/2` with `:warm`, a path the program retains (`retained`) keeps its value, which
-  the state handed in holds and fits, a retained timer's `last` set to the instance's
-  `now`, its last scan's (decision 188); every other path starts by this rule, as at a cold restart, the var_inputs kept
-  as ever. A path nothing marks is not retained, so a program that marks nothing restarts
-  warm exactly as cold. Since M6-4 (decisions 273, 277 and 282) the same rule starts an
-  instance from a retained image, `Logex.Runtime.instance/2` and `start/2`: a retained
-  path keeps the image's value where it fits, of exactly its type under instances of the
-  stored kinds, an integer for a real at its nearest real (decision 311), and otherwise
-  starts by this rule, a retained timer's `last` at the start's `now`; and since decision
-  308 a timer's or counter's preset starts by this rule whatever the image holds, the
-  number on the instruction that runs it, as an edit's switch moves it, but since decision
-  378 one no instruction gives keeps the image's value, as any member does. An online edit's switch writes no value for a qualifier (decision
-  278, M6-7).
+  For example, `var x real 0.1` starts at 0.10000000149011612, and `var x real 0` at 0.0.
+
+  ## The 1 rule for new state
+
+  A new piece of state starts by this function:
+
+  - `Logex.Runtime.instance/1` and `Logex.Runtime.restart/3` start every tag by it.
+  - The switch of an online edit (`Logex.Edit`) starts each tag that it adds by it.
+  - `Logex.Runtime.start/1` and `Logex.Runtime.restart/2` start every program instance of a
+    configuration by it, through `instance/1` and `restart/3`.
+
+  ## Exceptions in an online edit
+
+  An instance that the edit changes already holds state. These rules apply:
+
+  - `first` stays `false`.
+  - An `ons` that the edit adds or changes is blocked for 1 scan by the instance's
+    `ons_blocked`. A new instance relies on `first` for this.
+  - A counter's edge memory, `cu` or `cd`, is blocked by its path if the edit adds its
+    instruction or changes its rung. Its next run counts no edge.
+  - A `tp`'s `en` is blocked in the same way. Its next run starts no pulse.
+  - The storage bit of an `osr` or an `osf` is blocked in the same way as an `ons`'s. Its
+    next run sets no pulse.
+  - A `var_input` that a switch starts or makes live is reported, because its value is the
+    host's.
+  - At the first test, a tag that the candidate adds starts by this rule. So does a tag
+    whose value does not fit its type. This replaces what a plain swap left.
+  - A kept tag or array element of an elementary type whose initial value changed keeps its
+    value until a restart. The report entry is `:initial_changed`.
+  - A tag that the switch starts at its new initial value gets no such entry.
+  - A `var_input` of the program that starts gets no such entry, because a restart keeps
+    its value.
+
+  An event task's trigger and its last sample are state of a resource, not of a tag. Their
+  rules are in `Logex.Runtime`.
+
+  ## A retained path
+
+  At a warm restart, `Logex.Runtime.restart/3` or `restart/2` with `:warm`:
+
+  - A path that the program retains (`retained`) keeps its value, if the state holds it and
+    it fits.
+  - A retained timer's `last` is set to the instance's `now`, the time of its last scan.
+  - Every other path starts by this rule, as at a cold restart. The `var_input` values stay.
+
+  A path that nothing marks is not retained. So a program that marks nothing restarts warm
+  exactly as it restarts cold.
+
+  A start from a retained image, `Logex.Runtime.instance/2` or `start/2`, uses the same
+  rule:
+
+  - A retained path keeps the value of the image where it fits: it has exactly its type,
+    under instances of the stored kinds. An integer for a real becomes the nearest real.
+  - If not, the path starts by this rule. A retained timer's `last` is the `now` of the
+    start.
+  - A preset of a timer or a counter starts by this rule, whatever the image holds. It is
+    the number on the instruction that runs it. A preset that no instruction gives keeps
+    the value of the image, as any member does.
+
+  The switch of an online edit writes no value for a change of qualifier.
   """
   def initial_env(%__MODULE__{} = program),
     do: Map.new(typed_tags(program), fn {name, tag} -> {name, start(tag)} end)
@@ -181,15 +259,23 @@ defmodule Logex.Program do
 
   defp start(%Logex.Tag{initial: initial}), do: initial
 
+  # Published text: decision 53.
+
   @doc """
-  The tag table with each instance's type itself: every tag that names a type the table
-  `blocks` holds, `{:block, name}`, given that type as it reads inside the program
-  (`Logex.FbType.within/2`), and every other tag as it is (M2-5, decision 53). It is the
-  table a compile works over, which the walks that read an instruction's slots
-  (`Logex.Compiler.signature/2`, `Logex.Warnings.of/2`), the runtime and an edit take.
-  Its tags share each type and the one table, so it costs one entry per tag, and no copy of
-  a type. A name `blocks` lacks, or `blocks` that are no map, which only a program built
-  by hand can give, is left as it is.
+  Returns the tag table of `program` with the type of each instance itself.
+
+  Each tag that names a type of `blocks`, `{:block, name}` or an array of them, gets that
+  type as it reads inside the program (`Logex.FbType.within/2`). Each other tag stays as it
+  is.
+
+  A compile works over this table. So do the walks that read the slots of an instruction
+  (`Logex.Compiler.signature/2`, `Logex.Warnings.of/2`), the runtime and an edit.
+
+  The tags share each type and the 1 table. So the cost is 1 entry for each tag, with no
+  copy of a type.
+
+  A tag whose name `blocks` does not have stays as it is. So does each tag when `blocks`
+  is not a map. Only a program that you build by hand can have either one.
   """
   def typed_tags(%__MODULE__{tags: tags, blocks: blocks}),
     do: Map.new(tags, fn {name, tag} -> {name, typed(tag, blocks)} end)
@@ -232,22 +318,36 @@ defmodule Logex.Program do
   # destination's type too, an integer's or a bit string's, each writing its last operand.
   @bitwise [:and, :or, :xor, :not, :shl, :shr, :rol, :ror]
 
+  # Published text: decisions 147, 150, 155, 182 and 206.
+
   @doc """
-  The type an arithmetic instruction computes in, its destination's, in the tag table of
-  the routine that holds it: a tag's, or a member's of the built-in instance that holds
-  it, the one kind of member logic outside a block writes (M5-4, decision 147). `{:ok,
-  type}` where that type is an integer, as every compile gives; otherwise `{:error, what}`,
-  what the destination is, which only a program edited by hand after it compiled gives,
-  and which `edited_by_hand/1` refuses where the program is handed in (decision 182). It is
-  the one rule the runtime's scan and that check read.
+  Returns the type that an arithmetic instruction computes in: that of its destination, in
+  the tag table of the routine that holds it.
+
+  `destination` is an operand of the IR: a tag, a member of a built-in instance, a bit or
+  an element. `tags` is a typed tag table (`typed_tags/1`).
+
+  It returns `{:ok, type}` where the type is an integer or a real, as each compile gives.
+  If not, it returns `{:error, what}`, where `what` says what the destination is. Only a
+  program that was edited by hand after it compiled gives this. `edited_by_hand/1` refuses
+  such a program where you first hand it in. The scan of the runtime and that check both
+  read this function. It is `destination/3` with the kind `:arithmetic`.
   """
   def destination(destination, tags), do: destination(destination, tags, :arithmetic)
 
   @doc """
-  The type an instruction of `kind` computes in, its destination's, by the rule of
-  `destination/2`: `:arithmetic`, an integer type, and since M5-8 `:bitwise`, the type of
-  a bitwise instruction's destination, an integer or a bit string (decision 155), and since
-  decision 206 a bool, a bit `status.3` among them, `{:error, {:bits, type}}` for any other.
+  Returns the type that an instruction of `kind` computes in: that of its destination, by
+  the rule of `destination/2`.
+
+  | `kind` | Instructions | `{:ok, type}` for |
+  |---|---|---|
+  | `:arithmetic` | The arithmetic instructions | An integer or a real |
+  | `:bitwise` | The bitwise instructions | An integer, a bit string or a bool, a bit such as `status.3` among them |
+  | `:real` | `sqrt` | A real |
+
+  For `:bitwise`, a type that is none of these gives `{:error, {:bits, type}}`. For `:real`,
+  a bool or a bit string gives `{:error, {:real, type}}`. An integer type gives
+  `{:ok, type}` for `:real` too, although the compiler never makes such a `sqrt`.
   """
   def destination({:name, _, name}, tags, kind),
     do: tag_destination(Map.fetch(tags, name), kind)
@@ -331,29 +431,36 @@ defmodule Logex.Program do
   defp computing(type, :arithmetic), do: {:error, {:type, type}}
   defp computing(type, :bitwise), do: {:error, {:bits, type}}
 
+  # Published text: decisions 151, 197, 269 and 270.
+
   @doc """
-  Decision 197: a timer's unit, what each millisecond of the clock adds to its `acc`, for
-  each timer of `tags` whose unit is not the millisecond, by its name: its type's
-  `per_ms` (`Logex.FbType.rules/1`), 1,000,000 for a long timer, or nil where there is
-  none. A plain timer, counted in ms, and every other tag are left out. The one rule for a program's `units`, which the
-  compiler gives every program and body it builds, and the check below holds a program
-  handed in to.
+  Returns the unit of each timer of `tags` whose unit is not the millisecond, by name, or
+  `nil` if there is none.
+
+  The unit is the `per_ms` of the timer's type (`Logex.FbType.rules/1`), 1,000,000 for a
+  long timer. Plain timers, which count in ms, and other tags are not in the map.
+
+  This is the 1 rule for the `units` of a program. The compiler gives it to every program
+  and body that it builds. `edited_by_hand/1` checks a program against it.
   """
   def units(tags) when is_map(tags), do: elem(settled(tags), 0)
 
   @doc """
-  M5-11: the type of each tag of `tags` that is an array, by its name, or nil where there is
-  none. The one rule for a program's `arrays`, which the compiler gives every program and
-  body it builds, and the check below holds a program handed in to.
+  Returns the type of each tag of `tags` that is an array, by name, or `nil` if there is
+  none.
+
+  This is the 1 rule for the `arrays` of a program. The compiler gives it to every program
+  and body that it builds. `edited_by_hand/1` checks a program against it.
   """
   def arrays(tags) when is_map(tags), do: elem(settled(tags), 2)
 
   @doc """
-  A routine's `units` and, since M5-10, its `reals`, and since M5-11 its `arrays`, `{units,
-  reals, arrays}`, settled in one walk of its tags, the one rule for all three (`units/1`,
-  `reals/1`, `arrays/1`), which the compiler gives every program and body it builds: an
-  elementary tag is a real or nothing, an array an array and, of reals, a real, and an
-  instance a timer of another unit or nothing.
+  Returns `{units, reals, arrays}` of a routine from 1 walk of its `tags`.
+
+  It is the 1 rule for all 3 (`units/1`, `reals/1` and `arrays/1`), and the compiler gives
+  them to every program and body that it builds. An elementary tag is a real or nothing.
+  An array is an array, and also a real if it holds reals. An instance is a timer of a
+  different unit, or nothing.
   """
   def settled(tags) when is_map(tags) do
     {units, reals, arrays, _retained} = settled(tags, %{})
@@ -361,9 +468,10 @@ defmodule Logex.Program do
   end
 
   @doc """
-  `settled/1` with, since M6-1, the routine's `retained` too, `{units, reals, arrays,
-  retained}`, in the same one walk of its tags (`retained/2`), `blocks` the table a
-  compiled tag's `{:block, name}` is read inside.
+  Returns `settled/1` with the `retained` paths too: `{units, reals, arrays, retained}`,
+  from the same walk of the tags.
+
+  `blocks` is the table that reads `{:block, name}` of a compiled tag (`retained/2`).
   """
   def settled(tags, blocks) when is_map(tags) do
     {units, reals, arrays, retained, _untagged} = settled_in(tags, held_in(blocks))
@@ -533,29 +641,44 @@ defmodule Logex.Program do
   defp per_ms(%{per_ms: per_ms}) when is_integer(per_ms) and per_ms != 1, do: per_ms
   defp per_ms(_plain_or_no_timer), do: nil
 
+  # Published text: decisions 269, 270, 331 and 379.
+
   @doc """
-  M6-1 (decisions 269 and 270): each path of `tags` a warm restart keeps, sorted, or nil
-  where there is none, the one rule for a routine's `retained`, which the compiler gives
-  every program and body it builds and the check below holds a program handed in to.
-  `tags` is a typed tag table (`typed_tags/1`), each instance's type itself, so that a
-  user block's members, and the types they hold, are read inside its table
-  (`Logex.FbType.type_of/2`).
+  Returns each path of `tags` that a warm restart keeps, sorted, or `nil` if there is none.
 
-  The nearest qualifier on a path wins: a tag's own `retain`, else its enclosing
-  instance's, else that one's, and so out to the program's tag, none meaning not
-  retained. A path is listed whole where everything under it is retained, a tag, an
-  array, a built-in instance, or a user block's instance or array of them none of whose
-  members at any depth is kept out, and otherwise each retained member is listed, an
-  element of an array of user block instances by `[*]`, `gates[*].count`.
+  This is the 1 rule for the `retained` of a routine. The compiler gives it to every
+  program and body that it builds, and `edited_by_hand/1` checks a program against it.
 
-  Whole means a mark on the path's own line or outside it: an instance no line outside
-  marks lists what its body's own `retained` lists, prefixed, so a block that marks each
-  of its members itself is listed member by member, `s1.count` and `s1.t`, where one whose
-  line is marked `retain` is `s1`, the same leaves listed two ways. Every reader of
-  `retained` takes either, a warm restart, the image and an edit's report comparing the
-  leaves under them (decision 331); the review after Milestone 6 found the two spellings
-  (a5-data-model-6), kept as built by decision 379: the list follows where `retain` is
-  written.
+  `tags` is a tag table. Each instance's type is itself (`typed_tags/1`), or `blocks` reads
+  a compiled `{:block, name}`. Then the members of a user block and the types that they
+  hold are read in that table (`Logex.FbType.type_of/2`).
+
+  ## The nearest qualifier
+
+  The qualifier nearest to a path wins. logex reads the tag's own `retain` first, then
+  that of each instance that holds it, out to the tag of the program. No qualifier means
+  not retained.
+
+  ## Whole paths and members
+
+  A path is listed whole where everything under it is retained. This applies to a tag, an
+  array and a built-in instance. It also applies to a user block's instance, or an array of
+  them, when no member at any depth is left out.
+
+  If not, logex lists each retained member. It writes an element of an array of user block
+  instances with `[*]`, as in `gates[*].count`.
+
+  A whole path needs a mark on its line or outside it. An instance that no line
+  outside marks lists what the `retained` of its body lists, with a prefix. So:
+
+  | The block marks each of its members | The line of the instance | The list |
+  |---|---|---|
+  | Yes | No mark | `s1.count` and `s1.t` |
+  | Any | `retain` | `s1` |
+
+  The 2 lists name the same leaves. Every reader of `retained` takes both: a warm restart,
+  the retained image and the report of an edit compare the leaves under them. The list
+  follows where you write `retain`.
   """
   def retained(tags, blocks \\ %{}) when is_map(tags), do: elem(settled(tags, blocks), 3)
 
@@ -627,33 +750,49 @@ defmodule Logex.Program do
   defp whole_or(true, path, _members), do: [path]
   defp whole_or(false, _path, members), do: Enum.flat_map(members, &elem(&1, 1))
 
+  # Published text: decision 150.
+
   @doc """
-  M5-10: the type of each tag of `tags` that is a real, `real` or `lreal`, by its name, or
-  nil where there is none. The one rule for a program's `reals`, which the compiler gives
-  every program and body it builds, and the check below holds a program handed in to.
+  Returns the type, `:real` or `:lreal`, of each tag of `tags` that is a real, by name, or
+  `nil` if there is none.
+
+  This is the 1 rule for the `reals` of a program. The compiler gives it to every program
+  and body that it builds. `edited_by_hand/1` checks a program against it.
   """
   def reals(tags) when is_map(tags), do: elem(settled(tags), 1)
 
+  # Published text: decisions 53, 182, 190, 197, 616, 630 and 648.
+
   @doc """
-  What only a program edited by hand after it compiled holds, a line each: decision 182's
-  arithmetic instruction whose destination has no integer type (`destination/2`), its
-  destination's tag retyped or taken out of the table, and since decision 197 a routine
-  whose `units` are not the ones its tags give (`units/1`), a long timer's left out, a
-  plain timer's or another tag's given one, or one that differs; since M5-10, M5-11 and
-  M6-1 a routine whose `reals`, `arrays` or `retained` are not the ones its tags give
-  (`reals/1` and the like); and a bitwise instruction whose destination has no type it
-  can compute in (`destination/3`), each routine's units, reals, arrays and retained
-  first and then its rungs in order, the program's routine first and then each body's, by
-  the block's name. `[]` for every program a compile gives. One walk of the program's
-  rungs and of each body once: a body in the program's one table of block types (decision
-  53), and one a tag of a routine walked holds as its type itself, which only a program
-  built by hand does. Every entry point that takes a program first checks it so, where it
-  is first handed in (decision 190). Since decision 616 a struct where a map is due, a
-  `Date` or a `Time` as a routine's tags, as the program's blocks, or as its units, reals
-  or arrays, is a line of its own, where the walk took it for a map and raised; and since
-  decision 630 a tag of a routine's table that is no `%Logex.Tag{}` is a line a tag, by
-  name, the rest of that routine unwalked; and since decision 648 so is a key of the table
-  that is no name (`Logex.Declarations.name?/1`), `:total` or `"a b"`, a line a key.
+  Returns 1 line for each problem that only a hand edit after the compile can cause.
+
+  It returns `[]` for every program that a compile gives.
+
+  Every entry point that takes a program checks it with this function, where you first hand
+  it in.
+
+  ## What a line reports
+
+  | Problem | Line |
+  |---|---|
+  | A struct where a map must be, such as a `Date` as the tags or blocks of a routine. This also covers its units, reals and arrays | 1 line |
+  | A routine's tags that are not a map, its rungs that are not a list, or a type's members that are not a list | 1 line |
+  | A tag of a routine's table that is not a `%Logex.Tag{}` | 1 line for each tag, by name. The rest of the routine is not checked |
+  | A key of the table that is not a name (`Logex.Declarations.name?/1`), such as `:total` or `"a b"` | 1 line for each key |
+  | `units`, `reals`, `arrays` or `retained` that do not match the tags (`units/1`, `reals/1`, `arrays/1`, `retained/2`) | For example, a long timer left out of `units`, or a plain timer given one |
+  | An arithmetic instruction whose destination has no integer or real type (`destination/2`), for example one retyped or taken out of the table | 1 line |
+  | A bitwise instruction whose destination has no type that it can compute in (`destination/3`) | 1 line |
+  | An entry of the rungs that is not a rung | 1 line |
+
+  ## Order and cost
+
+  The lines of a routine about its `units`, `reals`, `arrays` and `retained` come first,
+  then those about its rungs. The routine of the program comes first, then that of each
+  body, by the name of the block.
+
+  The function walks the rungs of the program 1 time, and of each body 1 time. It walks
+  a body from the table of block types. It also walks a body that a tag holds as its type,
+  which only a program built by hand has.
   """
   def edited_by_hand(%__MODULE__{name: name, blocks: blocks} = program)
       when (is_map(blocks) and not is_struct(blocks)) or blocks == nil do
