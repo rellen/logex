@@ -1,4 +1,16 @@
 defmodule Logex.Runner do
+  # Published text: docs/organisation.md §4.11 and §4.13; decisions 40, 65, 66, 108, 110,
+  # 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127,
+  # 128, 129, 130, 131, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 153, 156,
+  # 160, 164, 218, 226, 233, 241, 271, 275, 276, 277, 284, 285, 291, 292, 313, 316, 317,
+  # 322, 323, 324, 325, 326, 327, 328, 348, 352, 353, 354, 355, 356, 360, 384, 390, 391,
+  # 392, 394, 396, 398, 399, 400, 401, 403, 409, 410, 413, 414, 415, 416, 417, 418, 437,
+  # 438, 439, 440, 441, 442, 443, 444, 445, 446, 448, 449, 450, 453, 454, 455, 456, 461,
+  # 465, 466, 467, 468, 469, 470, 472, 473, 474, 475, 482, 483, 484, 485, 486, 487, 488,
+  # 489, 490, 491, 492, 493, 495, 497, 500, 501, 502, 503, 504, 507, 508, 509, 510, 517,
+  # 518, 527, 528, 530, 531, 532, 533, 534, 535, 537, 539, 540, 543, 544, 545, 573, 600,
+  # 603, 604, 641, 658, 659, 660, 663, 664, 668, 670, 677, 682, 684, 705, 707, 712 and
+  # 714.
   @moduledoc """
   The wall-clock runner: a process that runs 1 configuration on a clock, through the devices
   that its points are bound to.
@@ -1471,16 +1483,16 @@ defmodule Logex.Runner do
 
   # Decision 515 (c), RV-24: the host contract's types.
 
-  @typedoc "A runner: its pid, or the name `start_link/1` registered it under (`name:`)."
+  @typedoc "A runner: its pid, or the name that `start_link/1` registered it under (`name:`)."
   @type runner :: GenServer.server()
 
-  @typedoc "A kind of event `subscribe/2` names."
+  @typedoc "A kind of event that `subscribe/2` names."
   @type kind :: :overlap | :fault | :trip | :restart | :edit | :retain | :forces | :ran | :round
 
   @typedoc """
-  What a subscriber is sent, as `{Logex.Runner, runner, event}` (`subscribe/2`): the
-  resource's events, a trip, a restart, an edit's step, a store's or the forces file's
-  failed write, a store's warning, and a round's outputs.
+  What a subscriber gets, as `{Logex.Runner, runner, event}` (`subscribe/2`): an event of the
+  resource, a trip, a restart, a step of an edit, a failed write of the store or of the forces
+  file, a warning of the store, or the outputs of a round.
   """
   @type event ::
           Runtime.event()
@@ -1491,7 +1503,10 @@ defmodule Logex.Runner do
           | {:forces, {:error, reason :: term}}
           | {:round, now :: non_neg_integer, outputs :: Runtime.values()}
 
-  @typedoc "The runner's store, as `status/1` gives it, nil for a runner given no `retain:`."
+  @typedoc """
+  The store of the runner, as `status/1` gives it. It gives `nil` for a runner with no
+  `retain:`.
+  """
   @type store :: %{
           path: String.t(),
           written_at: DateTime.t() | nil,
@@ -1504,15 +1519,15 @@ defmodule Logex.Runner do
         }
 
   @typedoc """
-  Why a stop's writes failed (`stop/2`): the store's, the forces file's, or both, in the
-  order they were written.
+  Why a write of a stop failed (`stop/2`): the store's, the forces file's or both, in the order
+  in which they were made.
   """
   @type stop_error ::
           {:retain, reason :: term}
           | {:forces, reason :: term}
           | [forces: term, retain: term]
 
-  @typedoc "The runner's status (`status/1`)."
+  @typedoc "The status of the runner (`status/1`)."
   @type status :: %{
           status: :running | :tripped,
           now: non_neg_integer,
@@ -1531,21 +1546,33 @@ defmodule Logex.Runner do
           retain: store | nil
         }
 
+  # Published text: decisions 353, 356, 398 and 400.
   @doc """
-  Starts a runner linked to the caller, every option checked first in the caller (see the
-  moduledoc), opens every device in device-name order, reads each once and runs the first
-  round at once: `{:ok, pid}`, or `{:error, {:io_init, device, reason}}` for a device that
-  cannot be opened, which is the plant's state, not a host mistake, every device opened
-  before it closed again and the runner gone: `reason` init/3's own, or the cause of an
-  init/3 or a first read that raised, threw, exited, gave no result `Logex.IO` gives or a
-  value that does not fit, or `:timeout` for one that did not answer within its own
-  opening limit, `open:` (decision 398), where every device call was limited to the idle
-  watchdog and a poll period, as an I/O fault's (M4-4); `{:error, {:retain, reason}}` for
-  a fresh start's write of its store that failed, `:timeout` among it, past the write
-  limit (decisions 353 and 400);
-  `{:error, {:already_started, pid}}` for a name another process holds, nothing written;
-  and a raise of the host's mistake, in the caller, for a store or forces path another
-  runner of this VM holds (decision 356).
+  Starts a runner that is linked to the caller. It checks every option in the caller first
+  (the moduledoc gives the options). Then it opens every device in the order of the device
+  names, reads each 1 time and runs the first round at once. It returns one of these:
+
+  - `{:ok, pid}`.
+  - `{:error, {:io_init, device, reason}}` for a device that cannot be opened. This is the
+    state of the plant, not an error of the host. Every device that was opened before is
+    closed again, and the runner is gone.
+  - `{:error, {:retain, reason}}` when a fresh start cannot use its store: its write fails, or
+    goes past the write limit (`:timeout`); a cold start cannot make its copy of the store; or
+    a warm start cannot match the store within the write limit.
+  - `{:error, {:already_started, pid}}` for a name that another process holds. Nothing is
+    written.
+
+  `reason` in `:io_init` is one of these:
+
+  - the reason of the adapter's `init/3`
+  - the cause of an `init/3` or a first read that raised, threw, exited or gave no result that
+    `Logex.IO` gives
+  - `{:error, reason}` of a first read that gave one
+  - a value that does not fit, or an address of no input point
+  - `:timeout` for a device that did not answer within its `open:` limit
+
+  It raises an `ArgumentError`, an error of the host, in the caller for a wrong option, and for
+  a store or a forces path that another runner of this VM holds.
   """
   @spec start_link(keyword) ::
           {:ok, pid}
@@ -1567,96 +1594,119 @@ defmodule Logex.Runner do
   defp started({:ok, _pid} = result), do: result
   defp started({:error, _reason} = result), do: result
 
+  # Published text: decisions 115, 316, 326, 391, 400, 414, 455, 472 and 494.
   @doc """
-  The child spec a supervisor starts a runner by, `restart: :temporary` (decision 115),
-  and, since M6-6's review, a `shutdown:` long enough for the orderly shutdown decision 316
-  writes the store at: every device's 0 and close, each bounded by the idle watchdog and a
-  poll period in real time, the writer's write in progress, bounded the same, and the
-  store's own write, given one more: `(devices + 2) * (idle + poll)` ms, and never less
-  than the 5000 ms of any GenServer's spec, so a plant of a few devices keeps that
-  (decision 326); since decision 400 the writer's write and the store's own each given
-  the write limit, `devices * (idle + poll) + 2 * write_limit` ms, never less than 5000. `devices` is the number of devices `io:` binds; an option that is not
-  yet the runner's, which `start_link/1` refuses, counts as its default. A host that
-  gives its own `shutdown:`, by `Supervisor.child_spec/2`, takes its own. Since decision
-  414 the deadline follows `write_limit:` whole: the shutdown's write, every orderly
-  exit's, takes the retained image out and makes the store's text in the write's own
-  process, within the write limit, where the runner made them first, with no limit, in
-  proportion to the retained values (b3-store-image-4), so that a supervisor waits as long
-  as the shutdown's write may take, and a store too big to make and write within the
-  limit is cut off at it and reported as any write past its limit, `{:retain, {:error,
-  :timeout}}`, the store keeping its last write (decision 391), where the supervisor
-  killed the runner in its write and no one was told: a shutdown of two arrays of 65,536
-  retained timers, some 15 s of work here, ends at the write limit, 5 s, reported, and
-  with `write_limit: 30_000` writes its store. Since decision 455 every write of the store
-  makes its text so, a trip's, a cold restart's, `start: :cold`'s, a fresh start's with no
-  store file and the period's, the writer's, so that the runner answers on once the write
-  limit has passed: a store too big for the limit is reported as any write cut off at
-  it, the host raising `write_limit:`. Since decision 472 a runner given `forces:` is
-  given two write limits more, the force's write that may be out, waited for to its own
-  limit, and the write of the runner's set an orderly end makes while `forces_unread`
-  stands, so that a supervisor waits for the store's write after both (decision 494: the
-  record names no deadline), `devices * (idle + poll) + 4 * write_limit` ms.
+  The child spec that a supervisor uses to start a runner. It has `restart: :temporary`, and a
+  `shutdown:` that is long enough for the orderly shutdown, at which the runner writes the
+  store. The time in milliseconds is this:
+
+      devices * (idle + poll) + 2 * write_limit
+
+  A runner that is given `forces:` gets 2 write limits more, 4 in all. The time is never less
+  than 5000 ms, the shutdown of any `GenServer`, so a plant of a few devices keeps that. It is
+  never more than 4294967295 ms, the longest that a supervisor waits. `devices` is the number
+  of devices that `io:` binds. An `idle:`, a `poll:` or a `write_limit:` that `start_link/1`
+  refuses counts as its default. A host that gives its own `shutdown:`, with
+  `Supervisor.child_spec/2`, takes its own.
+
+  The time covers these:
+
+  - the 0 and the close of each device, each limited to the idle watchdog plus 1 poll period in
+    real time
+  - the writer's write in progress, and the write of the store, each with the write limit
+  - with `forces:`, the write of a force that is out, waited for up to its limit, and the write
+    of the runner's set of forces that an orderly end makes while `forces_unread` stands
+    (`stop/2`)
+
+  The shutdown's write takes the retained image out and makes the text of the store in the
+  process of the write, within the write limit. So the supervisor waits as long as that write
+  can take. A store that is too large to make and write within the limit is cut off at it and
+  reported as any write past its limit, `{:retain, {:error, :timeout}}`, and the store keeps
+  its last write. Every write of the store makes its text this way: the write of a trip, of a
+  cold restart, of `start: :cold`, of a fresh start with no store file and of the period (by
+  the writer). So the runner answers again after the write limit. Give `write_limit:` more for
+  such a store. For example, 2 arrays of 65,536 retained timers took about 15 s on the machine
+  that measured them. With the default limit, a shutdown ends at 5 s and reports it. With
+  `write_limit: 30_000`, it writes the store.
   """
   @spec child_spec(keyword) :: Supervisor.child_spec()
   def child_spec(opts),
     do: Map.put(super(opts), :shutdown, Options.shutdown_ms(opts))
 
-  @doc "The value at an access path, as `Logex.Runtime.get/2` gives it: `{:ok, value}` or `{:error, reason}`."
+  @doc """
+  The value at an access path, as `Logex.Runtime.get/2` gives it: `{:ok, value}` or
+  `{:error, reason}`.
+  """
   @spec get(runner, String.t()) :: {:ok, Runtime.value()} | {:error, String.t()}
   def get(runner, path), do: call(runner, {:get, path})
 
-  @doc "The value at an access path, as `Logex.Runtime.get!/2` gives it, raising `ArgumentError` with its reason."
+  @doc """
+  The value at an access path, as `Logex.Runtime.get!/2` gives it. It raises an
+  `ArgumentError` with the reason.
+  """
   @spec get!(runner, String.t()) :: Runtime.value()
   def get!(runner, path), do: call(runner, {:get!, path})
 
+  # Published text: decisions 116, 275, 286, 321, 391, 414, 437, 467, 472, 475, 493, 506
+  # and 507.
   @doc """
-  Stops the runner: every output written 0 once, through each device, and every device
-  closed, in device-name order, before it returns (decision 116); a tripped runner's
-  devices written no 0 again but, since decision 286, each whose trip's 0 its adapter has
-  not taken, which `status/1` names, tried once more and closed whether or not the 0 is
-  taken. A device whose 0 hangs, a running runner's or that last 0, is waited on until
-  its deadline, the idle watchdog and a poll period in real time, and then killed, its
-  adapter not closed, so a stop returns within that time a device. A reason other than
-  `:normal`, `:shutdown` or `{:shutdown, term}` is an abnormal exit, as for any GenServer.
-  Since RV-4 stops made at once each answer (c1-runner-rounds-10): the first's reason
-  stops the runner, and each other that named itself to the runner in time is given its
-  answer, one ended by another's orderly stop otherwise `:ok`; one that finds the runner
-  gone already raises that it is not running, as a stop of a stopped runner does.
+  Stops the runner. It writes 0 to every output 1 time, through each device, and closes every
+  device, in the order of the device names, before it returns. A tripped runner writes no 0
+  again. The exception is a device whose adapter did not take the 0 of the trip, which
+  `status/1` names: the stop tries it 1 more time and closes it whether or not it takes it.
 
-  Since M6-5 (decisions 116 and 275) a runner given `retain:` then writes its store, of
-  the resource as the stop found it, the zeros and the closes first, so that no store
-  write keeps an output on, and the stop answers `:ok`, or `{:error, {:retain, reason}}`
-  where the write failed, the runner stopped all the same; one with no store answers
-  `:ok` as before; since decision 391 a write past its limit, `{:error, {:retain,
-  :timeout}}`, may still land once the disk answers, so that the store is then the old or
-  the stop's own, unknown; and since decision 414 the stop's write makes the store's text
-  within the write limit too, the retained image taken out and written in the write's own
-  process, so that a store too big to make within the limit answers `{:error, {:retain,
-  :timeout}}` at it, the store keeping its last write. The stop is still a system
-  message, served when the runner reaches it, never held for a slot and served by a
-  runner suspended too: its caller names itself to the runner first, and the runner
-  answers it as it terminates, a call in effect only,
-  since a call would wait on a suspended runner for ever (decision 321). A clock gone by
-  the time the store is written names no time, so that write is none and the stop answers
-  `{:error, {:retain, {:clock, reason}}}`, the runner stopped by the stop's reason all the
-  same (c1-runner-rounds-5).
+  A device whose 0 hangs (the 0 of a running runner, or that last 0) is waited for until its
+  deadline, the idle watchdog plus 1 poll period in real time, and then killed, without a
+  close. So a stop returns within that time for each device.
 
-  A force's write of the forces file that is out is waited for to its own limit, after
-  the zeros and the closes, its callers answered (decisions 437 and 467); since decision
-  472 a stop made while `forces_unread` stands then writes the runner's own set of forces
-  over the file, within the write limit, before the store, so that the next start brings
-  back nothing the HMI was not showing, and answers `{:error, {:forces, reason}}` where
-  that write fails, `:timeout` where it is cut at its limit, and the store's write did
-  not fail; since decision 493 (RV-19) a stop whose two writes both fail or are cut
-  answers both in one error, `{:error, [forces: reason, retain: reason]}`, in the order
-  they were written (decision 506: the list and its order), where it answered the
-  store's failure alone; and the forces file's failure is published to the subscribers,
-  `{:forces, {:error, reason}}`, as the store's is, by a stop and by a parent's
-  shutdown, which makes the same write and has no caller to answer, where it told its
-  failure to no one (decision 507: a stop's published as well as answered). Since
-  decision 475 a file whose last write the runner cut at its limit, the stop's own among
-  them, is held for the stopped runner until that write has ended (the moduledoc's "Its
-  files"), so that a start on it meanwhile is refused, naming it.
+  A `reason` other than `:normal`, `:shutdown` or `{:shutdown, term}` is an abnormal exit, as
+  for any `GenServer`. Stops that are made at the same time are each answered. The first
+  reason stops the runner. Each other stop that named itself to the runner in time gets the
+  runner's answer. A stop that another orderly stop ended without that answer gets `:ok`. A
+  stop that finds the runner gone already raises that the runner is not running, as a stop of
+  a stopped runner does.
+
+  ## The store
+
+  A runner that is given `retain:` then writes its store, with the resource as the stop found
+  it. The zeros and the closes come first, so that no write of the store keeps an output on.
+  The stop returns `:ok`, or `{:error, {:retain, reason}}` when the write fails. The runner
+  stops in both cases. A runner with no store returns `:ok`.
+
+  A write past its limit, `{:error, {:retain, :timeout}}`, can still land when the disk
+  answers. So the store is then the old one or the stop's own, unknown. The stop's write makes
+  the text of the store within the write limit too. So a store that is too large to make within
+  the limit returns `{:error, {:retain, :timeout}}`, and keeps its last write.
+
+  ## The forces file
+
+  The stop waits for a force's write of the forces file that is out, up to the limit of that
+  write, after the zeros and the closes, and answers its callers. A stop that comes while
+  `forces_unread` stands then writes the runner's set of forces over the file, within the
+  write limit, before the store. So the next start does not bring back anything that the HMI
+  did not show. The stop then returns one of these:
+
+  - `{:error, {:forces, reason}}` when that write fails, `:timeout` where it is cut off at its
+    limit, and the write of the store did not fail
+  - `{:error, [forces: reason, retain: reason]}` when both writes fail or are cut off, in the
+    order in which they were made
+
+  The failure of the forces file is also published to the subscribers,
+  `{:forces, {:error, reason}}`, as the failure of the store is. A stop publishes it, and so
+  does a shutdown by the parent, which makes the same write and has no caller to answer.
+
+  A file whose last write the runner cut off at its limit, also the stop's own, is held for the
+  stopped runner until that write ends ("A file whose last write was cut" in the moduledoc).
+  So a start on the file meanwhile is refused and names it.
+
+  ## A system message
+
+  A stop is a system message. The runner serves it when it reaches it: it never waits for a
+  slot, and a suspended runner serves it too. Its caller names itself to the runner first, and
+  the runner answers it as it terminates. It is a call only in effect, because a call waits on
+  a suspended runner for ever. If the clock is gone when the store is written, it names no
+  time. Then there is no write, the stop returns `{:error, {:retain, {:clock, reason}}}`, and
+  the runner stops with the reason of the stop.
   """
   @spec stop(runner) :: :ok | {:error, stop_error}
   @spec stop(runner, term) :: :ok | {:error, stop_error}
@@ -1700,165 +1750,203 @@ defmodule Logex.Runner do
   defp orderly({:shutdown, _term}, _pid), do: :ok
   defp orderly(_gone, pid), do: gone(pid)
 
+  # Published text: decisions 262, 275, 277, 287, 360, 390, 391, 412, 418, 440, 445, 461,
+  # 465, 466, 485, 490, 502, 517, 527, 528, 600, 669 and 714.
   @doc """
-  The runner's status, a map: `status`, `:running`, or `:tripped` from a trip until a
-  restart; `now`, the resource's time; `rounds`, the rounds run, a round that tripped not
-  among them; `trip`, the trip's reason, nil while running; `overlaps`, each task's
-  (`Logex.Runtime.overlaps/1`); `forces`, every force, by its point's name, with its
-  value; since decision 390 `forces_unread`, where the last start or restart could not
-  read the forces file, `{path, reason}`, until a force's or an unforce's write of it
-  lands, which since decision 445 no restart reads meanwhile, and since decision 440
-  always there, nil where the file was read; since decision 391 `forces_unknown`, where a
-  force's write ran past its limit and may yet land, the set it held, until a later write
-  of the file lands or fails, a restart's read leaving it since decision 502 (the cut
-  write may land after the read), and since decision 440 always there, and since
-  decision 600 a list, every set such a write held, newest first and each once, `[]`
-  where none stands, where it was the newest set alone, or nil; since decision 466
-  `forcing`, the set the write of the
-  forces file that is out holds, the forces as they will be once it lands, the requests
-  joined into it among them (decision 465), always there as the other keys are, nil where
-  no write is out, so that a force on its way shows before it is in effect; `edit`, the
-  stage of the edit the runner holds, `:accepted`, `:testing` or `:untested`, nil for
-  none; `runs`, each task's longest run against its watchdog, `{ms, watchdog_ms}`, a timed
-  task's run and the continuous task's round, under its name or `:none`, a continuous task
-  that runs no instance timing none and listed at 0; `latest_wake`, the most the runner
-  found itself past its wake's time, in ms, since RV-6 at a refresh's look as a round's,
-  so that the runner's own lateness shows (decision 461), where it was a round's wake's
-  alone, and since RV-6's review at a round a device's change, a force or an edit's step
-  made before an overdue wake (decision 485), and since decision 490 beside a trip the
-  runner's own lateness made, `{:watchdog, {:late, ms}}`, whose `ms`, the time since the
-  runner's last look, may be up to a poll period more; `refresh_gap`, the longest wait
-  between two refreshes of the devices, in ms; and since decision 262 `unzeroed`, the
-  names, in
-  device-name order, of the devices whose outputs are not known to be 0 since the trip:
-  one whose adapter did not take the trip's 0, which its poll writes again until one is
-  taken, and one down, at the trip or, since decision 287, after it, though its 0 was
-  taken, until a restart; `[]` while running; and since M6-5 `retain`, nil for a runner
-  given no `retain:`, and otherwise its store, `%{path: path, written_at: at, failed:
-  reason, dropped: dropped}`: `written_at` the time in the header of the store on disk,
-  the last write's, since M6-6 a period's among them once its writer has made it, or,
-  until a write, the one the fresh start read, a UTC `DateTime` to the second, the store's
-  age; `failed` the reason the last write failed, nil where it did not; and `dropped` what
-  the fresh start's matching dropped, `{path, reason}` in path order, as
-  `Logex.Runtime.start/2` gives it (decisions 275 and 277); and since decision 360 `copy`,
-  always there since decision 412: the copy of the store the fresh start made before its
-  first write, since decision 418 `<store>.dropped.<n>`, its own number, as the host
-  spelled the store, nil where the start dropped nothing, and nil while the copy is owed,
-  its write having failed, its reason then `failed` as any failed write's, until a write
-  over the store makes it first, `dropped` and `failed` telling the two nils apart, and
-  since decision 714 the latest copy made, a tripped edit step's in place of the start's;
-  since decision 391 `unknown`, where the last write over the store or its copy ran past
-  its limit and may yet land, that file's path as the host spelled it, `failed` then nil,
-  until a later write lands or fails, and since decision 440 always there, nil where no
-  such write stands, as `copy` is since decision 412, so that a display that reads the
-  three keys finds each on a healthy plant; and since decision 517 (c) (RV-21) `warning`,
-  always there, nil but where a warm fresh start found its store written by another
-  program than the one it was given, by a deploy of changed files or an edit tested or
-  assembled online that never reached the files (decision 527), the message that says
-  which differs (the moduledoc's "A fresh start"), for the runner's life, as `dropped` is,
-  and since decision 528 sent to each subscription that takes `:retain` as it subscribes,
-  `{:retain, {:warning, message}}` (`subscribe/2`); and since decision 669 (RV-35)
-  `unchecked`, `true` where a warm fresh start read a store of version 3, 2 or 1, which
-  holds no digest, so that no digest was checked, a store of version 4 relabelled by hand
-  with its `digest` line taken out among them, and `false` otherwise, for the runner's
-  life, as `dropped` is.
+  The status of the runner, a map. Every key is always there.
+
+  - `status`: `:running`, or `:tripped` from a trip until a restart.
+  - `now`: the time of the resource.
+  - `rounds`: the number of rounds that ran. A round that tripped is not counted.
+  - `trip`: the reason of the trip, `nil` while running.
+  - `overlaps`: the overlaps of each task (`Logex.Runtime.overlaps/1`).
+  - `forces`: every force, by the name of its point, with its value.
+  - `forces_unread`: `{path, reason}` where the last start or restart could not read the forces
+    file, until a force's or an unforce's write of the file lands. No restart reads the file
+    meanwhile. It is `nil` where the file was read.
+  - `forces_unknown`: the sets that cut writes of the forces file held, which can still land,
+    newest first and each 1 time, `[]` where none stands. A later write of the file that lands
+    or fails clears it. A restart's read of the file does not, because a cut write can land
+    after the read.
+  - `forcing`: the set that the write of the forces file that is out holds. These are the
+    forces as they will be when the write lands, with the requests that are joined into it. It
+    is `nil` when no write is out. So a force that is on its way shows before it is in effect.
+  - `edit`: the stage of the edit that the runner holds, `:accepted`, `:testing` or
+    `:untested`, `nil` for none.
+  - `runs`: the longest run of each task against its watchdog, `{ms, watchdog_ms}`, under the
+    name of the task or `:none`: a run of a timed task, or a round of the continuous task. A
+    continuous task that runs no instance times none and is listed at 0.
+  - `latest_wake`: the most milliseconds that the runner found itself past the time of its
+    wake. The runner takes it at the look of a refresh as at the look of a round, so that its
+    own lateness shows. It also takes it at a round that a change of a device, a force or a
+    step of an edit made before an overdue wake. Beside a trip
+    `{:watchdog, {:late, ms}}`, the `ms` of the trip, the time since the runner's last look,
+    can be up to 1 poll period more.
+  - `refresh_gap`: the longest wait between 2 refreshes of the devices, in ms.
+  - `unzeroed`: the names, in the order of the device names, of the devices whose outputs are
+    not known to be 0 since the trip. One is a device whose adapter did not take the 0 of the
+    trip, which its poll writes again until the adapter takes one. Another is a device that
+    is down, at the trip or after it, also where it took its 0, until a restart. It is `[]`
+    while running.
+  - `retain`: `nil` for a runner with no `retain:`. Else it is the store, a map with the keys
+    that follow.
+
+  The keys of `retain` are these:
+
+  - `path`: the path of the store, as the host spelled it.
+  - `written_at`: the time in the header of the store on disk, so the age of the store. It is
+    that of the last write, also a period's after the writer made it. Before a write, it is that
+    of the store that the fresh start read. It is a UTC `DateTime` to the second.
+  - `failed`: the reason why the last write failed, `nil` where it did not.
+  - `dropped`: what the matching of the fresh start dropped, `{path, reason}` in the order of
+    the paths, as `Logex.Runtime.start/2` gives it.
+  - `copy`: the copy of the store that the fresh start made before its first write,
+    `<store>.dropped.<n>`, as the host spelled the store. It is `nil` where the start made no
+    copy. A warm start makes one only where it drops something. It is also `nil` while the
+    copy is owed: its write failed, and `failed` holds the reason, until a write over the store
+    makes the copy first. `dropped` and `failed` tell these 2 `nil` cases apart. After a step
+    of an edit taken while tripped, it is the latest copy that was made.
+  - `unknown`: the path of the file, as the host spelled it, where the last write over the store
+    or its copy ran past its limit and can still land. `failed` is then `nil`. It stays until a
+    later write lands or fails. It is `nil` where no such write stands.
+  - `warning`: `nil`, except where a warm fresh start found its store written by another program
+    than the one that it was given: a deploy of changed files, or an edit tested or assembled
+    online that never reached the files. It is then the message that says what differs ("The
+    warning" in the moduledoc). It stays for the life of the runner, as `dropped` does, and the
+    runner sends it to each subscription that takes `:retain` (`subscribe/2`).
+  - `unchecked`: `true` where a warm fresh start read a store of version 3, 2 or 1, which holds
+    no digest, so that no digest was checked. A store of version 4 that a hand relabelled,
+    with its `digest` line taken out, is one of these. Else it is `false`. It stays for the
+    life of the runner.
   """
   @spec status(runner) :: status
   def status(runner), do: call(runner, :status)
 
+  # Published text: decisions 324, 472, 474, 493, 507, 528 and 533.
   @doc """
-  Subscribes the caller to the runner's events of the kinds named, each sent as
-  `{Logex.Runner, runner, event}`: `:overlap` and `:fault`, the resource's own, and
-  `:trip`, `:restart`, `:edit` and `:retain`, `{:retain, {:error, reason}}`, a store write
-  that failed, and since decision 528 (RV-26) `{:retain, {:warning, message}}`, the fresh
-  start's warning that its store was written by another program than the one it was
-  given (`status/1`'s `warning`), sent as the subscription takes `:retain`, before this
-  answers, since no subscriber could exist when the start found it (decision 324), for
-  as long as it stands, the runner's life, and once while the subscription takes
-  `:retain`: subscribing again with `:retain` among the kinds sends it no more, one that
-  takes `:retain` away by subscribing to other kinds and then takes it back hears it
-  again, and one made after `unsubscribe/1` is a new one (decision 533), and since
-  decision 493 `:forces`, `{:forces, {:error, reason}}`, the write
-  of the runner's own set over a forces file it could not read (decision 472) that an
-  orderly end made and that failed or was cut, a shutdown's among them, which answers no
-  caller, so that an HMI or a log can warn that the next start may bring back an old
-  force, by default (decision 507: a kind of its own, sent by default, and published by a
-  stop as well as answered); `:ran`, the resource's `{:ran, task, instance, now}`, and
-  `:round`, the runner's `{:round, now, outputs}` after each round, and since decision 474
-  after a round cut once its writes have begun, with the outputs of the devices its writes
-  reached, so that its outputs are what the devices took, only where named, since a live
-  display's events come at thousands a second. A subscriber is monitored, and dropped when
-  it goes down; subscribing again replaces the kinds. Events are sent, never awaited.
+  Subscribes the caller to the events of the runner of the kinds that you name. The runner
+  sends each event as `{Logex.Runner, runner, event}`.
+
+  | Kind | Event | Meaning |
+  |---|---|---|
+  | `:overlap` | `{:overlap, task, missed}` | An event of the resource |
+  | `:fault` | `{:fault, task, instance, fault}` | An event of the resource |
+  | `:trip` | `{:trip, reason}` | The runner tripped |
+  | `:restart` | `{:restart, mode}` | The runner restarted |
+  | `:edit` | `{:edit, step, report}` | A step of an edit |
+  | `:retain` | `{:retain, {:error, reason}}` | A write of the store failed |
+  | `:retain` | `{:retain, {:warning, message}}` | The warning of a fresh start |
+  | `:forces` | `{:forces, {:error, reason}}` | A write of the forces file at an orderly end failed |
+  | `:ran` | `{:ran, task, instance, now}` | An event of the resource |
+  | `:round` | `{:round, now, outputs}` | The output points of a round |
+
+  The default kinds are `:overlap`, `:fault`, `:trip`, `:restart`, `:edit`, `:retain` and
+  `:forces`. The runner sends `:ran` and `:round` only where you name them, because a live
+  display gets events at thousands a second.
+
+  - A `:round` event follows each round. It also follows a round that was cut after its writes
+    began, with the outputs of the devices that its writes reached. So its outputs are what
+    the devices took.
+  - The warning says that the store was written by another program than the one that the start
+    was given (`warning` of `status/1`). No subscriber can exist when the start finds it, so
+    the runner sends it as the subscription takes `:retain`, before this function returns. It
+    does so for as long as the warning stands, the life of the runner, and 1 time while the
+    subscription takes `:retain`. A new `subscribe/2` with `:retain` sends it no more. A
+    subscription that removes `:retain` with other kinds and then takes it back gets it again.
+    A subscription after `unsubscribe/1` is a new one.
+  - The `:forces` event is for the write of the runner's set over a forces file that it could
+    not read, made at an orderly end, that failed or was cut off. This includes a shutdown,
+    which has no caller to answer. So an HMI or a log can warn that the next start can bring
+    back an old force.
+
+  The runner monitors the subscriber and drops it when it goes down. A new `subscribe/2`
+  replaces the kinds. The runner sends the events and never waits for an answer.
   """
   @spec subscribe(runner) :: :ok
   @spec subscribe(runner, [kind]) :: :ok
   def subscribe(runner, kinds \\ @default_kinds),
     do: call(runner, {:subscribe, self(), kinds!(kinds)})
 
-  @doc "Stops sending the caller the runner's events."
+  @doc """
+  Stops the events of the runner to the caller.
+  """
   @spec unsubscribe(runner) :: :ok
   def unsubscribe(runner), do: call(runner, {:unsubscribe, self()})
 
+  # Published text: decisions 117, 120, 127, 138, 241, 353, 400, 437, 465 and 473.
   @doc """
-  Forces an input point, by its name, to `value`, whatever its device says, from the
-  first round after its write lands until it is unforced, across a restart and, kept in
-  the forces file, across a crash and a fresh start (decisions 117 and 127): the whole
-  set of forces is written to the file before it returns, `:ok`, or `{:error, {:forces,
-  reason}}` where it cannot be, the force not taken, `{:error, {:forces, :timeout}}`
-  where the disk has not finished the write within the write limit of real time,
-  `write_limit:` (decisions 353 and 400), the rounds running on meanwhile on the forces
-  as they were (decision 437), a force asked while another's write is out waiting behind
-  it, in the order asked, joined with every request behind it into the next write and
-  answered when that write is (decision 465), a mistake in it raised at once whatever
-  write is out (decision 473). A
-  force that changes what an event task's trigger reads is a change of it, and makes its
-  round at once, before it returns (decisions 120 and 138). A runner started without
-  `forces:`, an output point, a name that is no input point and a value that does not fit
-  are the host's mistakes. Since decision 241 a located array of input points named whole,
-  `"zone_t"`, is forced to a list of its shape in the elements' order, each element then
-  forced as its own point, nothing forced where its shape or any element does not fit.
+  Forces an input point, by its name, to `value`, whatever its device says. The force applies
+  from the first round after its write lands until you unforce it. It stays across a restart
+  and, in the forces file, across a crash and a fresh start.
+
+  The runner writes the whole set of forces to the file before `force/3` returns. It returns
+  one of these:
+
+  - `:ok`.
+  - `{:error, {:forces, reason}}` when the file cannot be written. The force is not taken.
+  - `{:error, {:forces, :timeout}}` when the disk did not finish the write within the write
+    limit of real time, `write_limit:`.
+
+  The rounds continue meanwhile on the forces as they were. A force that you ask while the
+  write of another is out waits behind it, in the order of the requests. logex joins it with
+  every request behind it into the next write, and answers it when that write is answered. A
+  wrong argument in it is raised at once, whatever write is out.
+
+  A force that changes what the trigger of an event task reads is a change of it. It makes its
+  round at once, before the function returns.
+
+  These are errors of the host: a runner that is started without `forces:`, an output point, a
+  name that is no input point and a value that does not fit.
+
+  You can force a located array of input points that you name whole, such as `"zone_t"`, to a
+  list of its shape in the order of the elements. logex then forces each element as its own
+  point. If the shape or any element does not fit, nothing is forced.
   """
   @spec force(runner, String.t(), Runtime.value()) :: :ok | {:error, {:forces, reason :: term}}
   def force(runner, point, value), do: call(runner, {:force, point, value})
 
+  # Published text: decisions 117 and 241.
   @doc """
-  Takes the force off an input point, by its name, so that the next round reads its
-  device's last value again (decision 117), the whole set of forces written to the file
-  before it returns: `:ok`, or `{:error, {:forces, reason}}`, the force not taken off. A
-  trigger that reads another value makes its round at once, as a force does. A located
-  array of input points named whole unforces every element (decision 241).
+  Removes the force from an input point, by its name, so that the next round reads the last
+  value of its device again. The runner writes the whole set of forces to the file before the
+  function returns: `:ok`, or `{:error, {:forces, reason}}`, and then the force is not removed.
+  A trigger that reads another value makes its round at once, as a force does. A located array
+  of input points that you name whole unforces every element.
   """
   @spec unforce(runner, String.t()) :: :ok | {:error, {:forces, reason :: term}}
   def unforce(runner, point), do: call(runner, {:unforce, point})
 
+  # Published text: decisions 120 and 127.
   @doc """
-  Takes every force off, each input point back to its device's last value, and writes the
-  forces file empty (decision 127): `:ok`, or `{:error, {:forces, reason}}`, no force
-  taken off. Each trigger that reads another value makes its own round at once, in
-  device-name and then address order, each round reading those before it at their new
-  values and those after it as they were (decision 120).
+  Removes every force, so that each input point goes back to the last value of its device, and
+  writes the forces file empty. It returns `:ok`, or `{:error, {:forces, reason}}`, and then no
+  force is removed. Each trigger that reads another value makes its own round at once, in the
+  order of the device names and then of the addresses. Each of these rounds reads the triggers
+  before it at their new values and those after it as they were.
   """
   @spec unforce_all(runner) :: :ok | {:error, {:forces, reason :: term}}
   def unforce_all(runner), do: call(runner, :unforce_all)
 
+  # Published text: decisions 139, 141 and 513.
   @doc """
-  Accepts `candidate` against the configuration the runner runs, as
-  `Logex.Configuration.Edit.accept/3` does at the time the runner hands it, the time
-  since its last round (decision 139): `{:ok, forecast}`, the runner then holding the
-  edit, a second accept superseding the first, or `{:error, diagnostics}`, the edit it
-  held kept. Accept's work, which grows with the programs, is done in the caller's
-  process, against the resource the runner hands it, so that the runner's rounds wait on
-  it no longer than on a request; where another step was taken meanwhile, it is done
-  again against the resource as it is then (decision 141). `{:edit, :accept, forecast}` goes to the
-  subscribers. Its host mistakes are `Logex.Configuration.Edit.accept/3`'s, raised in the
-  caller.
+  Accepts `candidate` against the configuration that the runner runs, as
+  `Logex.Configuration.Edit.accept/3` does at the time that the runner hands it, the time since
+  its last round. It returns `{:ok, forecast}`, and the runner then holds the edit. A second
+  accept supersedes the first. Or it returns `{:error, diagnostics}`, and the runner keeps the
+  edit that it held.
 
-  **Its cost** (decision 513) is `Logex.Configuration.Edit.accept/3`'s: a write through a
-  tag subscript, `move x lane_t[i].pre`, counts as a write of every element the subscript
-  may reach, so a sorter's `var lane_t ton[4096]` with 40 such rungs takes some 0.5 s to
-  accept, and one of `ton[65536]` with 10 some 4.2 s (RV-20's figures, the least of three
-  on one machine). The plant runs on meanwhile, the runner's rounds waiting on no accept;
-  the HMI that asked waits.
+  The work of an accept grows with the programs. It runs in the caller's process, on the
+  resource that the runner hands it, so that the rounds of the runner wait for it no longer than
+  for a request. If another step was taken meanwhile, logex does the work again on the resource
+  as it is then. `{:edit, :accept, forecast}` goes to the subscribers. Its errors of the host
+  are those of `Logex.Configuration.Edit.accept/3`, raised in the caller.
+
+  **Its cost.** It is the cost of `Logex.Configuration.Edit.accept/3`. A write through a tag
+  subscript, `move x lane_t[i].pre`, counts as a write of every element that the subscript can
+  reach. So a sorter's `var lane_t ton[4096]` with 40 such rungs takes about 0.5 s to accept,
+  and one of `ton[65536]` with 10 such rungs about 4.1 s. Each figure is the least of 3 runs on
+  1 machine. The plant runs on meanwhile, because the rounds of the runner wait for no accept.
+  The HMI that asked waits.
   """
   @spec accept(runner, Configuration.t()) ::
           {:ok, Edit.report()} | {:error, [Logex.Diagnostic.t(), ...]}
@@ -1887,91 +1975,109 @@ defmodule Logex.Runner do
   defp held(:stale, runner, candidate), do: accept(runner, candidate)
   defp held(reply, _runner, _candidate), do: reply
 
+  # Published text: decision 139.
   @doc """
-  Runs the candidate of the edit the runner holds, from accept or after an untest, as
-  `Logex.Configuration.Edit.test/3` does, between two rounds, at the time since the last
-  round (decision 139): `{:ok, report}`, the next round running the resource it
-  switched. A runner that holds no edit, and a step its
-  stage refuses, are the host's mistakes.
+  Runs the candidate of the edit that the runner holds, from accept or after an untest, as
+  `Logex.Configuration.Edit.test/3` does, between 2 rounds, at the time since the last round.
+  It returns `{:ok, report}`, and the next round runs the resource that it switched. A runner
+  that holds no edit, and a step that its stage refuses, are errors of the host.
   """
   @spec test(runner) :: {:ok, Edit.report()}
   def test(runner), do: call(runner, {:edit, :test})
 
   @doc """
-  Runs the original again, from test, as `Logex.Configuration.Edit.untest/3` does at the
-  time since the last round, as `test/1` does: `{:ok, report}`.
+  Runs the original again, from test, as `Logex.Configuration.Edit.untest/3` does, at the time
+  since the last round, as `test/1` does. It returns `{:ok, report}`.
   """
   @spec untest(runner) :: {:ok, Edit.report()}
   def untest(runner), do: call(runner, {:edit, :untest})
 
   @doc """
-  Keeps the candidate, from test, and ends the edit, as
-  `Logex.Configuration.Edit.assemble/2` does: `{:ok, report}`, the runner running the
-  candidate from now on.
+  Keeps the candidate, from test, and ends the edit, as `Logex.Configuration.Edit.assemble/2`
+  does. It returns `{:ok, report}`, and from then the runner runs the candidate.
   """
   @spec assemble(runner) :: {:ok, Edit.report()}
   def assemble(runner), do: call(runner, {:edit, :assemble})
 
   @doc """
   Keeps the original and ends the edit, from accept or after an untest, as
-  `Logex.Configuration.Edit.cancel/2` does: `{:ok, report}`.
+  `Logex.Configuration.Edit.cancel/2` does. It returns `{:ok, report}`.
   """
   @spec cancel(runner) :: {:ok, Edit.report()}
   def cancel(runner), do: call(runner, {:edit, :cancel})
 
+  # Published text: decisions 113, 127, 133, 136, 142, 271, 273, 291, 317, 353, 354, 390,
+  # 394, 398, 400, 439, 445, 468, 490, 500, 502 and 512.
   @doc """
-  Starts a tripped runner again, `:cold` or `:warm`, `:warm` keeping what each program
-  retains, in memory, since M6-2, a retained timer resuming from its instance's `now`,
-  its last scan's, so the time it stood tripped is not counted, the clock not counting it
-  either (decisions 113, 271 and 273): every device's latch released, every device read once, as a
-  start reads it (decision 142), each device that went down, or does not answer its
-  release, opened again, each read or opened within its own `open:` (decisions 398 and
-  439), the resource restarted
-  (`Logex.Runtime.restart/2`, which keeps the input image and puts every other global
-  back to its initial value), `{:restart, mode}` sent to the subscribers, and the first
-  round run at once, on what was read, before it returns, the clock not counting the time
-  it was stopped, so that round's elapsed time is 0; and since RV-19's review every
-  device is heard at the release, each having answered the restart's read, so that the
-  first round's look finds none unheard by the time the runner stood tripped, nor counts
-  that time as the runner's lateness (decisions 490 and 512). `:ok`, or
-  `{:error, {:io_init, device, reason}}` for the first device, in device-name order, that
-  cannot be opened or whose read fails, the runner left tripped with its first reason and
-  every device that answers written 0 once more (decisions 136 and 142), and since
-  decision 394 `{:error, {:clock, cause}}` while its clock still answers no time, the
-  runner left tripped; a
-  runner that is running is the host's mistake (decision 133), judged as the restart arrives, so that one asked while
-  it runs is refused whatever comes before it is served, a trip among it, which refuses
-  every restart that reached the runner before it, waiting in its mailbox or its queue,
-  or, since RV-19's review, waiting for a write of the forces file (decision 500) behind
-  a restart whose own first round meets it, and the trip stands until a restart asked
-  after it (decision 354). It reads the forces
-  file again first, as every start does (decision 127): a force it cannot take is raised
-  here, the runner left tripped, and since decision 390 a read that fails, one the disk
-  has not finished within the write limit of real time (decisions 353 and 400) or one the
-  file system refuses, keeps the forces the runner holds and goes on, `status/1` naming
-  the file, `forces_unread`, where it answered `{:error, {:forces, :timeout}}` and left
-  the runner tripped; and since decision 445, while `forces_unread` stands, it keeps the
-  forces the runner holds and reads none from the file, which a force's or an unforce's
-  write then writes the runner's set over. Since decision 468 a restart asked while a
-  force's write of the file is out waits for that write first, to its own limit, its
-  callers answered, and then reads the file as the write left it, and since decision 502
-  (RV-19) a write cut at its limit leaves the set it held named unknown,
-  `forces_unknown`, through the restart's read, until a later write of the file ends;
-  since decision 500 (RV-19) the wait is off the runner's path, the runner answering
-  `status/1`, tripped, the force in `forcing`, and every other request meanwhile, and
-  this call returning once the write has ended and the restart is made, where the runner
-  answered nothing while it waited (the moduledoc's "Forcing" gives the readings the
-  record leaves). A restart asked while the runner runs waits for nothing: it is raised
-  at once. Since M6-5 a cold
-  restart of a runner given `retain:` then writes its store, of the resource
-  as it restarts it, before it releases or reads any device, so that a crash right after
-  it brings back none of what it discarded (decisions 271 and 291): a write that fails
-  answers `{:error, {:retain, reason}}`, the runner left tripped as it was, the store as
-  it was, every output still 0 and no device released or read; and since decision 317 a
-  cold restart a device then refuses writes the store back, after the refusal's zeros,
-  with the values the runner still holds, so that the refusal changes nothing on disk or
-  in memory, a write-back that fails reported as any failed write and the restart
-  answered with the device's reason all the same. A warm restart writes none.
+  Starts a tripped runner again, `:cold` or `:warm`. A warm restart keeps what each program
+  retains, in memory. A retained timer goes on from its value: the time between its last scan
+  and the restart does not count, so the time that the runner stood tripped does not count
+  (`Logex.Runtime.restart/2`).
+
+  A restart does these things:
+
+  - It releases every device's latch and reads every device 1 time, as a start reads it. It
+    opens again each device that went down or does not answer its release. Each device is read
+    or opened within its `open:` limit.
+  - It restarts the resource (`Logex.Runtime.restart/2`), which keeps the input image and puts
+    every other global back to its initial value. A warm restart also keeps the retained
+    globals.
+  - It sends `{:restart, mode}` to the subscribers.
+  - It runs the first round at once, on what was read, before it returns. The clock does not
+    count the time during which the runner was stopped, so the elapsed time of that round is 0.
+    Every device is heard at the release, because each answered the restart's read. So the look
+    of the first round finds none unheard for the time that the runner stood tripped, and does
+    not count that time as the runner's lateness.
+
+  It returns one of these:
+
+  - `:ok`.
+  - `{:error, {:io_init, device, reason}}` for the first device, in the order of the device
+    names, that cannot be opened or whose read fails. The runner stays tripped with its first
+    reason, and every device that answers is written 0 once more.
+  - `{:error, {:clock, cause}}` while the clock of the runner still answers no time. The runner
+    stays tripped.
+  - `{:error, {:retain, reason}}` when the write of a cold restart fails (see "The store"
+    below).
+
+  A restart of a runner that is running is an error of the host. logex decides this when the
+  restart arrives. So a restart that is asked while the runner runs is refused, whatever is
+  served before it, also a trip. A trip refuses every restart that reached the runner before
+  it: in its mailbox, in its queue, or waiting for a write of the forces file behind a restart
+  whose first round meets the trip. The trip stands until a restart that is asked after it. A
+  restart asked while the runner runs waits for nothing: it is raised at once.
+
+  ## The forces file
+
+  The restart reads the forces file again first, as every start does. A force that it cannot
+  take is raised here, and the runner stays tripped. A read that fails, because the disk did
+  not finish it within the write limit or the file system refuses it, keeps the forces that the
+  runner holds, and the restart continues. `status/1` names the file in `forces_unread`. While
+  `forces_unread` stands, a restart keeps the forces that the runner holds and reads none from
+  the file. A force's or an unforce's write then writes the runner's set over the file.
+
+  A restart that comes while a force's write of the file is out waits for that write first, up
+  to its limit, and the callers of the write are answered. Then it reads the file as the write
+  left it. A write that was cut at its limit leaves the set that it held named in
+  `forces_unknown`, through the read of the restart, until a later write of the file ends. The
+  runner does not stop while the restart waits: it answers `status/1`, tripped with the force
+  in `forcing`, and every other request. This function returns after the write ends and the
+  restart is made ("While a write is out" in the moduledoc).
+
+  ## The store
+
+  A cold restart of a runner given `retain:` then writes its store, with the resource as it
+  restarts it, before it releases or reads any device. So a crash just after it brings back
+  nothing that it discarded.
+
+  - A write that fails returns `{:error, {:retain, reason}}`. The runner stays tripped as it
+    was, the store stays as it was, every output is still 0 and no device is released or read.
+  - A cold restart that a device then refuses writes the store back, after the zeros of the
+    refusal, with the values that the runner still holds. So the refusal changes nothing on
+    disk or in memory. A write back that fails is reported as any failed write, and the restart
+    returns the device's reason.
+
+  A warm restart writes no store.
   """
   @spec restart(runner, Runtime.mode()) ::
           :ok
