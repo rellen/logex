@@ -547,7 +547,8 @@ Examples: switch case 1, edges cases 4 to 10.
   array whole, by its name.
 - An entry names each element by its name, for example `lane_t[2]`. A subscript that is a
   literal in another form, `edge[16#2]`, names the same element.
-- An entry gives the value of an array as a list, a list of lists for 2 dimensions.
+- An entry gives the value of an array as a list, a list of lists for 2 dimensions. This
+  is also true for an array in the map of an instance that a switch starts.
 
 Examples: edges cases 10, 12 and 13.
 

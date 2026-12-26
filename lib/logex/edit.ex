@@ -321,7 +321,8 @@ defmodule Logex.Edit do
   value, `edge[2]`, under every rule a bool's is, and a rung that only respells a
   subscript, `edge[16#2]`, is the same rung. A report gives an array's value to the host as
   a list, a list of lists for more dimensions, as a host's input takes one, so that an
-  `{:input, "w", [0, 0]}` is sent back as it is.
+  `{:input, "w", [0, 0]}` is sent back as it is; an array inside the map of an instance a
+  switch starts is a list too (decision 715).
 
   **Function blocks** (M2-5, decisions 31 and 32). An instance of a user function block
   keeps its type while the block keeps its name and every member both versions declare
