@@ -24525,7 +24525,7 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   Text that was wrong or stale, mended, each run:
 
   - A device's death was said to stop it through a last 0 and a close; one hung in a
-    callback is killed after the idle watchdog and a poll period, with neither.
+    callback is killed after the idle watchdog and a poll period, and may leave neither.
   - A failing callback was said to give `{:error, reason, state}`; `init/3` gives
     `{:error, reason}`. A raise in "a callback" was said to trip; one in `close/1` is
     passed over.
@@ -24543,8 +24543,10 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   Added, run: the outputs are written again at each poll (decision 130), and a failure told
   to the simulator's `:report` waits for a report of its own. The history of each rule left
   the text, with `bind!/2`'s measured 4 KB and 4.5 MB (decision 610 keeps them). The
-  meaning review was the writer's own, the new text read against the old; no separate
-  reviewer ran. No code defect was found.
+  writer's own meaning review read the new text against the old. A separate meaning review
+  then found three places: a hung callback's last 0 and close, the devices a failed start
+  closes, and a timer set while another is handled. All are mended. No code defect was
+  found.
 
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run

@@ -29,8 +29,8 @@ defmodule Logex.Runner.Clock.Manual do
   the message. The order comes from 1 sender and 1 receiver, never from the order in which
   messages from 2 senders arrive.
 
-  If a receiver sets a timer while it handles a timer, the same `advance/2` delivers it when
-  its time is inside that advance. A later `advance/2` delivers it in the other case. The
+  A timer can be set while a receiver handles one. The same `advance/2` delivers it when its
+  time is inside that advance. A later `advance/2` delivers it in the other case. The
   clock does not wait for other processes. A receiver must finish what it sends to others
   before it returns, as a call finishes.
 

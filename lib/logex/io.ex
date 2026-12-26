@@ -67,9 +67,10 @@ defmodule Logex.IO do
   logex calls `close/1` 1 time, after the last write of 0. This occurs when the runner stops
   or dies.
 
-  It also occurs when a start fails because a device cannot be opened. logex then closes
-  each device that opened before that one. If the first read after a successful `init/3`
-  fails, logex also closes what `init/3` opened, and that device does not open.
+  It also occurs when a start fails: logex closes every device that the start opened. If the
+  first read after a successful `init/3` fails, logex also closes what `init/3` opened, and
+  that device does not open. A restart closes a device that it opened again and then
+  refused.
 
   ### `check/3`, optional
 
@@ -87,8 +88,9 @@ defmodule Logex.IO do
   The process of the device calls each callback but `check/3`. It traps exits. Thus when
   its runner dies, from a crash or a kill, the process writes 0 to each output a last time.
   Then it closes the adapter and stops. If the process hangs in a callback then, logex
-  kills it after the idle watchdog and a poll period. The killed process writes no 0 and
-  calls no `close/1`.
+  kills it after the idle watchdog and a poll period. A callback that hangs before the last
+  write of 0 leaves no 0 and no `close/1`. A last write of 0 that hangs leaves no
+  `close/1`.
 
   An adapter can link a process to the process of the device, for example a reader or the
   owner of a port. Such a link works as a link to any process. The `:normal` end of the
