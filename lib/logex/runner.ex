@@ -859,450 +859,587 @@ defmodule Logex.Runner do
   subscriber, because none can exist before `start_link/1` returns. The `retain` of
   `status/1` holds both.
 
-  **Forcing** (M4-5; decisions 117 and 127). `force(runner, point, value)` makes the
-  runner read an input point, by its name, at `value`, whatever its device says: every
-  force is merged over the devices' changes into each round's inputs, after the input
-  latch (§5), from the next round until `unforce/2` or `unforce_all/1`, across a restart
-  and, kept in the forces file, across a crash and a fresh start. The runner keeps each
-  input point's last value from its device, the input image's until a device gives one,
-  and `unforce/2` puts it back, the next round reading it. A force or an unforce that
-  changes what an event task's trigger reads is a change of it, and makes its round at
-  once, before the call returns (decisions 120 and 138), each trigger it changes, as
-  `unforce_all/1` may change several, its own round, in device-name and then address
-  order, as a device's changes are; one that changes nothing makes none, and a device's
-  change of a forced trigger makes none. Since M5-13 an element of a located array is an
-  input point of its own, forced, unforced and written in the forces file by its name,
-  `temps[3] 37.5` (decision 156), and since decision 384 by its subscripts' values however
-  a host or the file writes them, `temps[03]` and `temps[16#3]` naming `temps[3]`, under
-  which it is kept, written and shown in `status/1`; and since decision 241 an array of input points named
-  whole is forced to a list of its shape, each element then forced, every misfit told, ten
-  and then a count, and unforced whole, each element reading its device's last value
-  again; a forces file's line for it is its name and one value an element in the
-  elements' order, `temps 20.0 21.5 …`, read as each element forced, the file written
-  back element by element.
-  `status/1` lists every force. The forces file is the host's to name, `forces:`,
-  and each force and unforce writes the whole set to it before it returns:
-  one force a line, `name value`, in name order, the empty file for none, written to
-  `<path>.tmp` beside it, flushed to the disk and renamed over it, so that a crash at any
-  moment leaves the old set or the new. Since decision 437 the rounds run on while the
-  write is out, in a process of its own, and the force takes effect at the first round
-  after the write lands, its caller answered then, a trigger it changes making its round
-  first, so that the logic keeps the plant under control on a slow disk and no force is
-  in effect before the file holds it (decision 117): meanwhile every round reads the
-  forces as they were and `status/1` lists those in `forces`, the force not among them
-  until its write lands, and since decision 466 names the set the write that is out
-  holds, `forcing`, the runner's set as it will be once that write lands, nil where none
-  is out, so that an HMI shows the force on its way. A force, an unforce or an
-  unforce_all asked while a write is out, or while one asked so still waits, is served as
-  it is asked, as every host's request is, so that since decision 473 a host's mistake in
-  it is raised in its caller at once, whatever write is out, where it waited its turn
-  behind the write; and its change waits behind the write, in the order asked, and since
-  decision 465 every change that waited is joined into the next write, applied in the
-  order asked, each on the set the one before it left, the last asked the last applied,
-  one that waited for the share's slot among them, each caller answered when that write
-  lands, or as it fails or is cut, the same answer to each, so that no two writes are out
-  at once and ten asked together, by ten callers, on a disk that takes 3 s a write take
-  two writes, where each was written in a write of its own and ten took 30 s; a force
-  answers once its write lands, so one caller that forces ten points one after another
-  waits for each and makes ten writes, as before (RV-18's review). A trigger forced and
-  then unforced in one joined write makes no round: the write takes the set the last
-  change leaves, which reads the trigger as it read, as the forces in effect change only
-  as a write lands (decision 117), where asked one after another the force's write made
-  the trigger's round and the unforce's another (decision 501, RV-18's review). A trip and
-  an edit's step made meanwhile
-  leave the write as it is, and the set the write holds, built on the forces the runner
-  held as it was begun, becomes the runner's set as it lands, or not, as its answer says
-  (decision 437). Since decision 468 a restart asked meanwhile, warm or cold, waits for
-  the write, to its own limit, before it reads the file, so that it reads what the write
-  leaves and the HMI never shows a force the write then takes away, where it read the
-  file as it stood and the write landed after it; the requests behind the write are
-  joined into the next once the restart is answered, and a write cut at its limit leaves
-  what decisions 391 and 475 say, the restart reading the file as it then stands, and
-  since decision 502 (RV-19) the set the cut write held still named unknown,
-  `forces_unknown`, the write able to land after the read, until a later write of the
-  file ends, where the restart's read named it no more. Since decision 500 (RV-19) the
-  wait is off the runner's path: the restart is kept until the write has ended, landed,
-  failed or cut, and the runner answers `status/1` and every other request meanwhile, the
-  line shown tripped and the force on its way in `forcing`, the restart then made and its
-  caller answered, where the runner waited inside the restart and answered nothing for up
-  to the write's limit, an HMI's status frozen (decision 510). A force or an unforce
-  asked during the wait joins the next write (decision 465), written after the restart,
-  which reads the file the write it waited for left (decision 509); a second restart
-  asked meanwhile is taken once the first is made, as when the wait was the runner's own,
-  and so finds the runner running, refused (decision 133), or still tripped where the
-  first was refused, and made, and since RV-19's review one the first's own first round
-  trips before it is taken is refused by that trip, a restart asked before it, as
-  decision 354 refuses any (`restart/2`; decision 508). A stop meanwhile answers the
-  restart as one to a runner that is not running, as it answers every request behind the
-  write (decision 467). An edit's step meanwhile is served at once, the restart made on
-  the resource it leaves, as it would be had the operator pressed Restart a moment later;
-  and a trip's notice meanwhile changes nothing, the runner tripped already (decision
-  518). A stop
-  waits for it to its own limit, after its zeros and its closes, and answers its callers
-  as it ends, a force waiting behind it answered as to a runner that is not running
-  (decision 467); one it cuts at that limit may still land once the disk answers, as any
-  cut write may (below), and since decision 475 the stop gives the file up only once it
-  has (above, "Its files"), so that no runner of the VM starts on the file meanwhile and
-  takes, at a later restart, a force its operator was told had failed. A write
-  that fails changes nothing and gives
-  `{:error, {:forces, reason}}`, and since decision 353 one the disk has not finished
-  within the write limit of real time, since decision 400 `write_limit:`, is killed and
-  gives `{:error, {:forces, :timeout}}`, the force not taken and the runner answering on: a
-  call the disk makes after the kill can still bring the file to the new set, the old or
-  the new, which a restart, reading the file as every start does, then takes, and
-  `status/1` lists; since decision 391 `status/1` names meanwhile the set the write
-  held, `forces_unknown`, until a later write of the file lands or fails, and since
-  decision 502 (RV-19) a restart's read of the file leaves it so, the cut write able to
-  land after the read, where the read made it known, and since decision 440 the key
-  always there; since decision 600 (RV-34) a second cut write's set leaves the first's
-  named, `forces_unknown` a list of every set a cut write held, newest first and each
-  once, `[]` where no such write stands, the file holding one of them or the runner's
-  `forces`, where it was the newest set alone, or nil (decision 600).
-  Every start reads it, `start_link/1` in
-  the caller, after the configuration and the bindings, and `restart/2` before it
-  releases anything,
-  each raw, off the VM's file server, and limited to the write limit of real time
-  (decisions 353 and 400), so that a runner killed while an input is forced, and started
-  again from the same file, comes back with it forced and listed: a file that does not
-  exist is no force; since decision 390 one that cannot be read, a read the disk has not
-  finished within the write limit, a FIFO's among them, or one the file system refuses,
-  a directory or a file the runner may not read in its place, starts a fresh start with
-  no force and keeps at a restart the forces the runner holds, the start or the restart
-  going on, the line coming back, and `status/1` names the file, `forces_unread: {path,
-  reason}`, the path as the host spelled it and `reason` `:timeout` or the file system's
-  own, until a force's or an unforce's write of the file lands, since decision 445 no
-  restart reading it meanwhile, and since decision 440 the key always there, nil while the
-  file reads; since decision 445, while `forces_unread` stands, a restart keeps the forces
-  the runner holds and takes none from the file, which stays named, and the next write of
-  the file, a force's or an unforce's, writes the runner's set over it, so that a fresh
-  start that could not read the file, which started with no force, never takes at a later
-  restart the forces the file held, ones no one forced since and `status/1` did not show,
-  where RV-11's review found a restart that read the file once it read again took them;
-  and since decision 472 an orderly stop, `stop/2` or a parent's shutdown, made while it
-  stands writes the runner's own set over the file before it ends, within the write
-  limit, so that the next fresh start, which reads the file, brings back nothing the HMI
-  was not showing either, a stop whose write fails or is cut answering so, `{:error,
-  {:forces, reason}}` (`stop/2`), since decision 493 (RV-19) beside the store's where
-  both fail, `{:error, [forces: reason, retain: reason]}`, and every orderly end, a
-  shutdown that answers no caller among them, publishing that failure to the subscribers,
-  `{:forces, {:error, reason}}`, as it publishes the store's (decision 507: a kind of its
-  own, by default, a stop's published as well as answered), and a crash writing nothing; a
-  line that is no force, a point forced twice, and a force the configuration
-  cannot take, on a point it does not have as an input point or of a value that does not
-  fit, are the host's mistake, every one named in one `ArgumentError`, a line each,
-  `<path>: line <n>: ...`, since decision 600 (RV-34) each problem of a line its own line,
-  a point forced on an earlier line told so and then its value that does not fit or its
-  name that names no input point, where the line forced already was told alone
-  (decisions 658 and 659), the runner not started, or at a restart left tripped: the file
-  is read exactly as the runner writes it, a last line with no line end read, and since
-  decision 410 a line ended by LF, CRLF or a lone CR read alike, the runner writing LF, so
-  that `hz 1.5` saved with CRLF line ends forces 1.5, where its carriage return was no
-  force (M5-11's review), and an unforce of a point not forced is accepted, writing the
-  set again (decision 140), but for a point's value, which since decision 218 for a real
-  point and decision 226 for every other is any number the lexer reads as one literal and
-  the
-  point's type holds, `fan_hz 37.50`, `3.75e1` or `37`, `eye_1 01` or `level 16#ff`, held
-  at the type's nearest value as `force/3` holds one, the next force or unforce writing
-  the whole file again in the runner's spelling, `fan_hz 37.5` and `level 255`. A point a restart's file no longer forces reads its device's last value
-  again. With no runner, the host clears every force by deleting the file. A runner
-  started without `forces:` takes no force, an
-  output point or a name that is no input point's is forced by no one, and a value that
-  does not fit its point is refused, each the host's mistake. Output forcing waits for
-  §5's forcing in `cycle/3`.
+  ## Forcing
 
-  **Edits** (M4-5, §4.11). Each step of a `Logex.Configuration.Edit` is a call to the
-  runner, served between two rounds as any request is, and the runner holds the edit, one
-  at a time: `accept/2` gives `{:ok, forecast}` or `{:error, diagnostics}`, a second
-  accept superseding the first (decision 66), a refused one leaving the edit held as it
-  was; `test/1`, `untest/1`, `assemble/1` and `cancel/1` each give `{:ok, report}`, the
-  report the same step gives taken over the resource directly at the same time, and its
-  next round runs the resource the step returns. Accept's work, which grows with the
-  programs, is done in the caller's process, against the resource the runner hands it
-  (decision 119), and done again where another step was taken meanwhile (decision 141).
-  After each step the rounds read the configuration the resource runs: each task's
-  watchdog (decision 129), and whether it has untimed programs, an instance an edit adds
-  with no task rounding back to back and one it sets aside no more, and a step that
-  leaves none followed by every request that waited for the share's slot, in order, as
-  each is served from then on, at once while no periodic round is due (decision 396); and the next round is planned again from the
-  last, so that a task whose interval changed is next due where decision 40 moves it,
-  its `now` the step's time on the runner's clock, given to the switch as the time since
-  the last round, 0 while tripped, so that with no untimed program a cut served long
-  after the last round misses no period and adds no round (decision 139). Each step
-  sends `{:edit, step, report}`, accept's its forecast, and `status/1` gives the stage. A step may be taken while tripped, so that a program can be fixed and
-  then restarted, and a restart keeps the stage (decision 65). Since decision 705 a step
-  taken while tripped that changes the resource writes the store, where one is named
-  ("Its store", above). A step with no edit held,
-  and one its stage refuses, are the host's mistakes, the latter in
-  `Logex.Configuration.Edit`'s words, and so is each of accept's, raised in the caller.
+  `force(runner, point, value)` makes the runner read an input point, by its name, at
+  `value`, whatever its device says. The runner merges every force over the changes of the
+  devices into the inputs of each round, after the input latch. A force applies from the next
+  round until `unforce/2` or `unforce_all/1`, also across a restart. The forces file keeps it
+  across a crash and a fresh start.
 
-  **Its trips** (M4-4; decisions 110, 111, 113 to 115, 125, 126, 128 and 133 to 137). A
-  trip has one path, whatever caused it: scheduling stops, its wake cancelled; every
-  output is written 0 once through each device that answers, in device-name order, which
-  latches and writes nothing more, a round's write and a poll's write again among it,
-  until a restart; `{:trip, reason}` goes to the subscribers and `status/1` gives
-  `:tripped` and the reason; the host's requests that waited are answered, and every one
-  after is served at once; a device's change is merged into the next round's inputs and
-  makes no round; and the resource is kept as the last round computed it, for `get/2`,
-  outputs the plant never received among them where the round tripped before its write. A
-  runner tripped already keeps its first reason; the devices' notices that waited for it,
-  a latch or a fault of their own, are taken together, in the order of the time each was
-  raised, ties in device-name order, so that two devices that latch in one millisecond
-  trip it for the same reason on every run, and each is acted on before the trip, so that
-  a restart asked after it finds every device heard as late as they say. A notice
-  carries the count of restarts its device had been released for, and one raised before
-  the last restart's release, come in behind that restart, trips nothing. A restart is
-  judged as it arrives (decision 354): one asked while the runner runs is refused,
-  whatever comes before it is served, a trip that answers it among it, so that a trip
-  stands until a restart asked after it. The reasons:
-  - `{:watchdog, {:task, task, took_ms, limit_ms}}`: a timed task's run, from the start of
-    its first instance's scan to the end of its last, longer than its task's watchdog,
-    checked after its step and before the round's write (decision 110);
-  - `{:watchdog, {:round, task, took_ms, limit_ms, steps}}`: a round of the continuous
-    task, from the inputs taken to the end of its last program's scan, the timed tasks'
-    runs in it included, longer than the continuous task's watchdog, `task` its name or
-    `:none`, 500 ms, where none is declared, and `steps` each step the round ran, in
-    order, `{task, ms}` (decisions 111 and 126);
-  - `{:watchdog, {:idle, ms, work}}`: the runner's own work longer than the idle
-    watchdog, the trip made once it is done (decision 128): a host's request served whole,
-    from its start to its end, named by the function the host called, `:get`, `:get!`,
-    `:status`, `:subscribe`, `:unsubscribe`, `:force`, `:unforce`, `:unforce_all` or
-    `:accept`, an edit's step `{:edit, step}`, `{:edit, :test}` among them, and since RV-6
-    the period's hand-off of the resource to its writer, `:period`, where it was
-    `{:watchdog, {:idle, ms}}` and named nothing (decision 352; the names decision 482's); a
-    force's write of the forces file none of it, made off the runner's path since
-    decision 437, nor the store's take-out and text, its writer's since decision 455;
-  - `{:watchdog, {:device, device, ms}}`: a device that heard nothing from the runner by
-    the deadline its last refresh carried, `ms` from that refresh to it, the heartbeat it
-    was given (decision 137), which writes every output 0 once and latches by itself and
-    tells the runner, which trips when it next runs, before any round (decision 125).
-    Every device is refreshed before each step with that step's deadline, its task's
-    watchdog and a poll period from its start, and before the runner's own work, a write
-    or a wait with the idle watchdog's and a poll period, so a runner that is well never
-    misses one, and one stuck in the conveyor's 50 ms step leaves every device that
-    answers at 0 within 50 ms and a poll period;
-  - `{:watchdog, {:late, ms}}`: since decision 490 (RV-19), the runner's own lateness: a
-    look for a device not heard that comes more than decision 484's cap, four times the
-    idle watchdog and a poll period, after the runner's last look or the end of its last
-    round, the runner itself late, and finds every device unheard past the cap, none
-    heard within it, so that what was not heard the machine ran no more than the runner,
-    `ms` the time since that look (decision 503: the gap the rule weighs against the cap,
-    not the wake's own lateness, which `status/1`'s `latest_wake` shows, up to a poll
-    period less); every output 0 through each device that answers, no device killed by
-    the naming, a hung one killed by the trip's 0 it does not take, as any device that
-    does not answer it, so that the operator goes to the computer and not to a healthy
-    card, where it named the first device in name order, `{:io, device, :timeout}`, and
-    killed it (decision 484, below). Where such a look finds a device heard within the
-    cap, its polls run while the runner's were not, it names the device unheard past its
-    limit, `{:io, device, :timeout}`, as at any other look (RV-19's review: a hung card
-    beside healthy ones is named however late the look); and a look that finds no device
-    unheard past its limit trips nothing, however late, so that one wake 201 ms late at
-    idle 50 and a poll of 10, every card heard at the poll before it, trips nothing. The
-    runner's own work past the idle watchdog, a host's request, an edit's step or the
-    period's hand-off, which may make the look late, has tripped `{:watchdog, {:idle, ms,
-    work}}` already, once that work was done (decision 482), and keeps that name, though
-    it is no look, the gap counting across it; and a round's step, timed by its task's
-    watchdog, is no lateness: the gap counts from the round's end (decision 504), so a
-    device a long step left unheard past the cap is named (decision 486, below);
-  - `{:io, device, cause}`: an I/O fault (decision 114). Every callback is called guarded
-    in its device's process: an `{:error, reason, state}` it gives is `{:error, reason}`,
-    a raise `{:raised, message}`, a throw `{:thrown, term}`, an exit `{:exited, term}`,
-    and a result of no shape `Logex.IO` gives `{:raised, message}`, a message that says
-    so; a read's or a report's value that does not fit its point is `{:bad_value, at,
-    value}` and an address that is no input point's `{:unknown_address, at}`, `at` the
-    address as the configuration writes it since decision 399, `"panel.i.7"`, a text,
-    where an adapter gives a list of whole numbers, and as the adapter gave it otherwise,
-    `:pump` or `[-1]`, which no configuration writes (decision 443); a device that does
-    not answer a round's write within its own deadline, the
-    idle watchdog and a poll period from the start of its own write (decision 348), in
-    real time, is `:timeout`, and is killed, its outputs left to what it does on losing
-    its master, and named, every device written before it having answered in time and
-    each taking the trip's 0, as every device after it, not written, does; one that
-    answers a round's write after its own deadline on the runner's clock is `:timeout`
-    too, and is written its 0 by the trip, as every device that answers is; so is one
-    hung inside its own read or report,
-    which has not told the runner it is back from its adapter, after a read or a report,
-    at a poll while it waits on the runner or by answering a round's write in time, within
-    the idle watchdog and a poll period, seen as each round begins and at each wait's
-    refresh, at the cost of a message to the runner a device a poll period (decision
-    134), and since decision 461 (RV-6) judged by a runner on time: one that wakes late,
-    its wake past its time by more than the idle watchdog, as a machine that did not run
-    it, and so may not have run its devices either, sees it, judges no device for a poll
-    period, each device's turn, its next poll, and takes a device's word that it is back,
-    from then on, as heard no earlier than that wake, so that only a device still silent
-    after its turn trips the line, a hung one at the first look once the runner is on
-    time, and a device the machine starved beside the runner does not. The lateness is
-    seen at the look itself, against the runner's wake still to come, whatever brought it
-    there, a wake or a device's change, a force or an edit's round taken before its
-    overdue wake (decision 485); a wake late by the idle watchdog or less judges at once.
-    Each late look gives a turn of its own, and a wake that the runner's own long work
-    made late, an edit's step or a host's request of nearly the idle watchdog, gives one
-    too; and since decision 486 (RV-18) so does a round's step that runs past the idle
-    watchdog, from the step's end (decision 492: from its end, not the next round's look),
-    so that a healthy panel the host starved beside a long step is not judged at the next
-    round's look. A turn spares only a device starved for less than a cap: since decision
-    484 (RV-18) a device unheard for four times the idle watchdog and a poll period
-    (decision 491: four idle watchdogs and one poll period, not four of both), counted from
-    when it was last heard, trips the line whatever the runner's lateness, as a Logix
-    connection times out once it hears nothing for its timeout, at least 100 ms and
-    growing with the RPI (decision 134), where while every wake was
-    late by more than the idle watchdog no device was judged and a hung input card tripped
-    only at the first look on time; the trip by the cap reads as any silent device's,
-    `{:io, device, :timeout}`, the device killed and named in `status/1`'s `unzeroed`
-    (decision 489), at a look that comes within the cap of the runner's last, and since
-    decision 490 (RV-19) one that comes more than the cap after it and finds every device
-    unheard past the cap names the runner's lateness, `{:watchdog, {:late, ms}}` (above),
-    so that a host late once by 211 ms at idle 50 and a poll of 10, every card healthy,
-    trips the lateness where it tripped the first device in name order, a hung card
-    beside healthy ones heard within the cap is named however late the look, and a hung
-    card on a host late by 100 ms at every wake still trips naming it, at 220 ms unheard.
-    A device's process that goes down, which the
-    runner traps, is `{:down, reason}`. A device whose own read, report or write again
-    fails tells the runner and
-    latches, its 0 written where its adapter still takes it (decision 135); a round's
-    write that fails trips at once, the devices after it not written;
-  - `{:fault, task, instance, fault}`: since M5-9 (decisions 153 and 160), a major fault,
-    a `%Logex.Fault{severity: :major}`, a bit whose number a tag holds outside its word's
-    bits, `kind: :bit_out_of_range`, with its instance, file, line and the number read,
-    or since M5-12 an element whose subscript a tag holds outside its dimension, `kind:
-    :index_out_of_range`, with the subscripts read, a tuple, `{8}` (decision 233):
-    the round's first, at the end of the step whose run met it, one task's run or the
-    untimed programs', that run having scanned every instance it holds, and before the
-    round's write; no later step of the round runs, so `get/2` reads each later task's
-    instances as the round before left them. The fault's own event, `{:fault, ...}`, is
-    published with the round's, then the trip. A minor fault, a zero divisor or a negative
-    root (decision 164), trips nothing;
-  - `{:clock, {:now_ms, answer}}` or `{:clock, {:wall_ms, answer}}`: since decision 394, the
-    clock gave the runner, or a device, no time it can hold, once the runner runs, a round
-    that read it so stopped there, since decision 441, nothing written after the reading
-    (below);
-  - `{:internal, message}`: an exception out of the core, which the host contract says
-    cannot happen; tripping rather than crashing keeps the state for diagnosis. No host
-    can cause it: a test reaches it through one hidden option of `start_link/1`, which
-    stands a module of the test's in for `Logex.Runtime`'s steps.
+  The runner keeps the last value of each input point from its device. This is the value of
+  the input image until a device gives one. `unforce/2` puts it back, and the next round
+  reads it.
 
-  `restart(runner, :cold | :warm)`, `:warm` keeping what each program retains, since M6-2
-  (`Logex.Runtime.restart/2`, decision 271), in memory, and `:cold`, since M6-5, writing
-  the store first, where one is named, of the resource as it restarts it, before it
-  releases or reads any device (decision 291), a write that fails leaving it tripped as it
-  was, `{:error, {:retain, reason}}`; releases
-  every latch, in device-name order, a device that does not answer within the idle
-  watchdog and a poll period killed, as one that hung while the runner was tripped; reads
-  every device once, in device-name order, as a start does (decision 142), opening again
-  each device that went down, those among them, each read or opened within its own
-  `open:` since decision 439, and checking each value read as a start's first reads are;
-  `{:error, {:io_init, device, reason}}` for the first that cannot be
-  opened or whose read fails, an error, a raise, a throw, an exit, a value that does not
-  fit, an address that is no input point's, no answer in time (the device killed, and
-  opened again at the next restart) or a process gone down, the runner left tripped with
-  its first reason and every device that answers latched again, written 0 once more, as
-  a restart that trips again is (decision 136), so that nothing switches on from a card
-  still at fault; restarts the resource (`Logex.Runtime.restart/2`), which keeps its
-  input image and puts every other global back to its initial value; sends `{:restart,
-  mode}`; and runs the first round at once, on what the devices read, before it returns,
-  the clock not counting the time it was stopped. A runner that crashes, is killed or loses its clock is gone (decision 115):
-  each device traps its exit and writes every output 0 once, where it had not, and closes,
-  and since RV-4 one hung inside its adapter, which cannot take the exit, is killed by a
-  process of its own within the idle watchdog and a poll period of real time of its
-  runner's death, its outputs left to what it does on losing its master and what it held
-  free for the next start (c7-premortem-plant-3); its child spec is `restart: :temporary`,
-  so nothing starts it again, and the host starts a new one. A clock that goes down, or
-  whose callback raises or exits, stops it as a shutdown, `{:shutdown, {:clock, reason}}`,
-  its devices zeroed and closed as at a stop. A clock that answers no time is the host's
-  mistake where the start reads it (c2-runner-persist-6, c3-io-contract-9): a `now_ms/1`
-  that gives no whole number of milliseconds, or since decision 394 one out of the range
-  the runner holds a time in, a signed 64-bit integer, and a `wall_ms/1` whose answer no
-  store's header holds, no whole number of milliseconds since the epoch from year 0 to
-  year 9999. Once the runner runs, since decision 394 such an answer trips it, naming the
-  clock, `{:clock, {:now_ms, answer}}` or `{:clock, {:wall_ms, answer}}`, every output 0,
-  where a bad `now_ms/1` stopped it as a shutdown: since decision 441 a round whose
-  reading of the runner's clock is found so, its start's, which gives the timers their
-  `now`, a step's, a write's, its end's or, with no untimed program, the period's wall
-  clock at its end, stops there, nothing written after the reading, published as far as
-  it ran, its steps' runs kept in the resource, and trips at once, where the round ran on
-  as if no time had passed and wrote its outputs first: a reading found wrong before the
-  round's writes, as it begins, as a step is timed or as the writes are prepared, leaves
-  every output unwritten, so that the trip's 0 is the first the devices are given after
-  it; one found wrong at a device's write, before it or after it, leaves the devices
-  written before it, and that device where its write came first, with the round's
-  outputs, and the rest unwritten; and one found wrong at the round's end, or at the
-  period's wall clock, comes once every device has the round's outputs, the trip's 0
-  following (what such a round keeps, decision 469, and where its rule reaches,
-  decision 470, each as built). Since decision 474 a round cut once its writes have begun,
-  at a device's write, at its end or by a device's write that fails (decision 497, the
-  failing write's), publishes its own event, `{:round, now, outputs}`, with the output
-  points of every device its writes reached, in device-name order up to the cut, each
-  written or holding them already, where it published none though the devices took its
-  outputs, so that a log or an HMI that follows the rounds matches the plant; one cut
-  before any device was reached publishes none, and the period's reading comes after the
-  round's own event, published as ever; out of a round the runner's own read of `now_ms/1`
-  tells it so, the work in hand finished with the last time it refreshed its devices at,
-  and it trips as it next takes a message; a device's read of it takes the device down,
-  every output 0 as it closes, and the runner trips naming the clock, however it finds the
-  device gone, by its exit, by a round's write to it (RV-11's review) or, since decision
-  441, as a round comes to its writes with the device's exit waiting, the round then
-  writing no device, one that goes down while the round writes found so by its write and
-  the devices after it not written; and a period's write whose `wall_ms/1` gives no time
-  fails, reported as any failed write, and trips it so, a trip's, a stop's or a cold
-  restart's write failing so as before. A restart while the clock still answers so is
-  refused, `{:error, {:clock, cause}}`, the runner left tripped, the wall clock asked
-  where a store is named, and once it is mended a restart brings the line back (decision
-  441: the range and the restart's look at both clocks as built).
+  ### Triggers
 
-  **Its own work, and the plant it carries** (decision 352). Between rounds the runner
-  serves its own work, a host's request, an edit's step, the period's hand-off to its
-  writer, while every device waits on the idle watchdog and a poll period from the
-  refresh before it; a round's scan is bounded by its task's watchdog, every device
-  refreshed with that step's deadline. Since RV-6 the runner's own long work is cheaper:
-  a scan of every element of a large array of instances allocates words linear in its
-  elements (`Logex.Runtime`'s "A large array"), where each element's write copied the
-  whole array, its time some 1.6 times that of as many scalar instances at 65,536 in a
-  fresh process, and more in one that holds the state as the runner does (RV-6's
-  review: `ton[n]` 8, 37 and 218 ms at 4,096, 16,384 and 65,536 against 7, 29 and 133
-  ms scalar, and 6, 66 and 401 ms held); an edit's switch reads each element it moves
-  once, and the period's take-out and every write's text are the writer's (decision
-  455). Measured on the real clock with the defaults, `idle: 500`, `poll: 10` and
-  `write_limit: 5000`, a 100 ms task, on a four-core machine that another workload kept
-  busy, a load average of 9: an array of timers run element by element, `ton[n]` and a
-  rung each, scans in 67 ms at 16,384, 166 ms at 32,768 and 367 ms at 65,536, a
-  declaration's most (decision 403), within the 500 ms a task's watchdog is where none is
-  set, the 100 ms task missing periods past some 30,000; not every kind fits a
-  declaration's most, so the bound is some 32,768 elements a plant (RV-6's review, on a
-  quiet machine): an array of counters, `ctu[n]`, in 218 ms at 32,768 and 487 ms at
-  65,536, which tripped `{:watchdog, {:task, "t", 542, 500}}` in the review, and timers
-  in two dimensions, `ton[128,256]`, in 255 ms at 32,768, `ton[128,512]` tripping at
-  504 ms; a user block's instances, each called, in 119 ms at 10,922, 187 ms at 21,844
-  and 348 ms at 32,768; an array of timers retained, with its period of 1000 ms, written
-  every period at 32,768, the period's hand-off a copy of its retained values (above), and
-  at 65,536 past the write limit, the store `unknown` and reported each period, its
-  start's write 5.0 s; since decision 603 (RV-34), measured on that machine at a load
-  average of 12 to 20, a store of 32,768 retained timers, 3.6 MB, is read back in 0.9 to
-  1.5 s and matched in 7.7 to 9.4 s, a warm fresh start of it 7.2 s given the time, past
-  the 5000 ms of the default `write_limit:`, which it then answers `{:error, {:retain,
-  :timeout}}`, and one of 327,680, ten times it, 36 MB, is so answered in 5.6 s, where
-  it was matched in the caller in 171 s, the read and the match each limited to
-  `write_limit:` of its own, so that a warm start waits for its store up to twice the
-  limit before it answers, its read of the forces file before them limited too (RV-34's
-  second host lane's review); a period shorter than a write is stretched to
-  the write, the next write begun only once the one in progress ends (latest wins,
-  above), so that the 32,768 timers' store given a 1000 ms period was replaced every
-  3.5 to 4.4 s; and an edit's test step over an array of timers in 150 ms at
-  32,768 and 355 ms at 65,536, 384 to 412 ms on a quiet machine and once 536 ms, past the
-  idle watchdog, under the review's load, and over a user block's instances, which moves
-  each member, in 255 ms at 10,922 and 576 ms at 21,844, past the idle watchdog some
-  20,000 on. A plant past the bound still trips, its outputs at 0, named by the work
-  it was met in, `{:watchdog, {:idle, 644, {:edit, :test}}}` for an edit's test over
-  32,768 instances of a block; a plant that needs more gives `idle:`, a task's
-  `watchdog` or `write_limit:` more. Each figure is the machine's, and a soak on the
-  target machine gives its own (`status/1`'s `runs`, `latest_wake` and `refresh_gap`).
+  A force or an unforce that changes what the trigger of an event task reads is a change of
+  it. It makes its round at once, before the call returns. Each trigger that it changes has
+  its own round, in the order of the device names and then of the addresses, as the changes of
+  devices have. `unforce_all/1` can change several. A force that changes no trigger makes no
+  round. A change of a forced trigger by its device makes none either.
 
-  **What logex is not.** logex is not a safety controller, and must not implement a
-  safety function: an emergency stop, a guard interlock, a light curtain, two-hand
-  control, burner or pressure protection belong in hardwired circuits or a safety-rated
-  controller designed and validated to the functional-safety standards that apply,
-  against which logex makes no claim. An e-stop a program reads is a signal it records;
-  the e-stop that cuts the power must be wired to work with logex stopped, crashed or never
-  started. logex is not hard real-time, its watchdogs being a backstop, not a guarantee,
-  and it is not certified for any industrial use.
+  ### Arrays
+
+  An element of a located array is an input point of its own. You force it, unforce it and
+  write it in the forces file by its name, such as `temps[3] 37.5`. logex reads its
+  subscripts by their values, however you or the file write them: `temps[03]` and
+  `temps[16#3]` name `temps[3]`. logex keeps and writes it under `temps[3]`, and `status/1`
+  shows it so.
+
+  You can also force an array of input points that you name whole, to a list of its shape.
+  logex then forces each element. It reports each element that does not fit, the first 10 and
+  then a count. You can also unforce such an array whole. Each element then reads the last
+  value of its device again. A line of the forces file for a whole array is its name and 1
+  value for each element, in the order of the elements: `temps 20.0 21.5 …`. logex reads each
+  element as forced, and writes the file back element by element.
+
+  ### The forces file
+
+  `forces:` names the file. Each force and unforce writes the whole set of forces to it
+  before it returns. The file has 1 force on each line, `name value`, in the order of the
+  names. An empty file means no force. logex writes the file to `<path>.tmp` beside it,
+  flushes it to the disk and renames it over the file. So a crash at any moment leaves the old
+  set or the new one.
+
+  ### While a write is out
+
+  The rounds continue while a write of the forces file is out, in a separate process. The
+  force takes effect at the first round after the write lands, and the caller is answered at
+  that time. A trigger that it changes makes its round first. So the logic keeps the plant
+  under control on a slow disk, and no force is in effect before the file holds it.
+
+  Until the write lands, every round reads the old forces. `forces` in `status/1` lists the
+  old forces, without the new one. `forcing` names the set of the write that is out: the
+  forces as they will be when that write lands. It is `nil` when no write is out. So an HMI
+  can show a force that is on its way.
+
+  A request can come while a write is out:
+
+  - A `force/3`, an `unforce/2` or an `unforce_all/1` that comes while a write is out, or
+    while one that was asked then still waits, is served when it comes, as every request of
+    the host is. So a wrong argument in it is raised in its caller at once, whatever write is
+    out.
+  - Its change waits behind the write, in the order of the requests. Every change that waits,
+    also one that waited for the slot of the share, is joined into the next write. logex
+    applies them in the order of the requests, each on the set that the one before left, so
+    the last one applies last. Each caller is answered when that write lands, fails or is cut,
+    and all get the same answer.
+  - So at most 1 write is out at a time. For example, 10 callers that force at the same time
+    on a disk that takes 3 s for a write need 2 writes.
+  - A force is answered after its write lands. So 1 caller that forces 10 points 1 after
+    another waits for each one and makes 10 writes.
+  - A trigger that is forced and then unforced in 1 joined write makes no round. The write
+    takes the set that the last change leaves, which reads the trigger as before, and the
+    forces in effect change only when a write lands. Requests that are asked 1 after another
+    make 1 round for the force and 1 for the unforce.
+  - A trip or a step of an edit in this time does not change the write. The set of the write
+    was built on the forces that the runner held when the write began. It becomes the set of
+    the runner if the write lands.
+
+  A restart, warm or cold, that comes while a write is out waits for the write, up to the
+  limit of that write, before it reads the file. So it reads what the write leaves, and an
+  HMI never shows a force that the write then removes. After logex answers the restart, the
+  requests behind the write are joined into the next one. If the write is cut at its limit,
+  the restart reads the file as it then stands. The set of the cut write stays named in
+  `forces_unknown`, through the read, until a later write of the file ends, because the cut
+  write can still land after the read.
+
+  The wait is off the runner's path. The runner keeps the restart until the write has ended:
+  landed, failed or cut. Meanwhile it answers `status/1` and every other request: the status
+  shows the line tripped and the force on its way in `forcing`. Then the runner makes the
+  restart and answers its caller. While the restart waits, these rules apply:
+
+  - A force or an unforce joins the next write, which is written after the restart. The
+    restart reads the file as the write that it waited for left it.
+  - A second restart is taken after the first one is made. It then finds the runner running
+    and is refused. If the first one was refused, it finds the runner tripped and is made. A
+    second restart that comes before the first round of the first one trips is refused by
+    that trip, as a trip refuses every restart asked before it.
+  - A stop answers the restart as to a runner that is not running, as it answers every
+    request behind the write.
+  - A step of an edit is served at once. The restart is made on the resource that the step
+    leaves, as if the operator pressed Restart a moment later.
+  - A trip notice that comes in this time changes nothing, because the runner is tripped
+    already.
+
+  A stop waits for a write that is out, up to the limit of that write, after its zeros and its
+  closes. It answers the callers of the write as it ends. A force that waits behind the write
+  is answered as to a runner that is not running. A write that a stop cuts at the limit can
+  still land when the disk answers. The stop gives up the file only after the write has ended.
+  So no runner of the VM starts on the file meanwhile and takes, at a later restart, a force
+  that its operator was told had failed.
+
+  ### A write that fails
+
+  A write that fails changes nothing and returns `{:error, {:forces, reason}}`. A write that
+  the disk did not finish within the write limit is killed and returns
+  `{:error, {:forces, :timeout}}`. The force is not taken, and the runner continues to answer.
+  A call that the disk makes after the kill can still bring the file to the new set: the file
+  holds the old set or the new one. A restart, which reads the file as every start does, then
+  takes it, and `status/1` lists it.
+
+  `forces_unknown` in `status/1` names the sets of the writes that were cut. It is a list of
+  every set that a cut write held, newest first and each 1 time, `[]` when no such write
+  stands. The file holds one of them, or the `forces` of the runner. This lasts until a later
+  write of the file lands or fails. A restart's read of the file does not clear it, because a
+  cut write can land after the read. The key is always there.
+
+  ### The forces file at a start
+
+  Every start reads the file: `start_link/1` in the caller, after the configuration and the
+  bindings, and `restart/2` before it releases anything. Each read is raw, off the VM's file
+  server, and limited to the write limit. So a runner that is killed while an input is forced,
+  and is started again with the same file, comes back with the input forced and listed. These
+  rules apply:
+
+  - A file that does not exist means no force.
+  - A file that cannot be read is one that the disk did not read within the write limit, such
+    as a FIFO, or one that the file system refuses, such as a directory or a file that the
+    runner cannot read. A fresh start then starts with no force. A restart keeps the forces
+    that the runner holds. Both continue, and the line comes back.
+  - `status/1` then names the file: `forces_unread: {path, reason}`, the path as the host
+    spelled it and the reason `:timeout` or the error of the file system. It stands until a
+    write of the file by a force or an unforce lands. The key is always there, `nil` while the
+    file reads.
+  - While `forces_unread` stands, no restart reads the file. A restart keeps the forces that
+    the runner holds. The next write puts the set of the runner over the file. So a fresh start
+    that could not read the file, and started with no force, never takes at a later restart the
+    forces that the file held, which no one forced since and `status/1` did not show.
+  - An orderly stop (`stop/2` or a shutdown by the parent) that comes while `forces_unread`
+    stands writes the set of the runner over the file before it ends, within the write limit.
+    So the next fresh start, which reads the file, does not bring back anything that the HMI
+    did not show. A crash writes nothing.
+  - If that write fails or is cut, `stop/2` returns `{:error, {:forces, reason}}`. If the
+    write of the store fails too, it returns both in 1 error:
+    `{:error, [forces: reason, retain: reason]}`.
+  - Every orderly end publishes the failure to the subscribers, `{:forces, {:error, reason}}`,
+    as it publishes a failure of the store. This includes a shutdown, which has no caller to
+    answer.
+
+  logex reads the file as the runner writes it. It reads a last line with no line end, and a
+  line that ends with LF, CRLF or a lone CR the same way. The runner writes LF. So `hz 1.5`
+  saved with CRLF line ends forces 1.5.
+
+  A point's value is any number that the lexer reads as 1 literal and that the type of the
+  point holds: `fan_hz 37.50`, `3.75e1` or `37`, `eye_1 01` or `level 16#ff`. For a real
+  point, logex keeps the value of its type that is nearest, as `force/3` does. The next force
+  or unforce writes the whole file again in the runner's spelling, `fan_hz 37.5` and
+  `level 255`.
+
+  An `unforce/2` of a point that is not forced is accepted and writes the set again. A point
+  that the file of a restart does not force, and that the runner forced before, reads the last
+  value of its device again. With no runner, the host removes every force: delete the file.
+
+  ### A wrong line in the forces file
+
+  These lines are errors of the host:
+
+  - a line that is no force
+  - a point that is forced twice
+  - a force that the configuration cannot take, on a point that is no input point, or with a
+    value that does not fit
+
+  logex reports every one of them in 1 `ArgumentError`, a line each, `<path>: line <n>: ...`.
+  Each problem of a line has its own line. A point that was forced on an earlier line is told
+  so, and then its value that does not fit, or its name that names no input point. The runner
+  is not started, or at a restart it stays tripped.
+
+  ### What cannot be forced
+
+  A runner that is started without `forces:` takes no force. logex refuses a force on an
+  output point or on a name that is no input point, and a value that does not fit its point.
+  Each is an error of the host. logex has no forcing of outputs.
+
+  ## Edits
+
+  Each step of a `Logex.Configuration.Edit` is a call to the runner, served between 2 rounds
+  as any request is. The runner holds the edit, 1 at a time:
+
+  - `accept/2` returns `{:ok, forecast}` or `{:error, diagnostics}`. A second accept
+    supersedes the first. A refused accept leaves the held edit as it was.
+  - `test/1`, `untest/1`, `assemble/1` and `cancel/1` each return `{:ok, report}`. It is the
+    report that the same step gives when you take it on the resource directly at the same
+    time. The next round runs the resource that the step returns.
+
+  The work of an accept grows with the programs. It runs in the caller's process, on the
+  resource that the runner hands it. If another step was taken meanwhile, logex does the work
+  again.
+
+  After each step, the rounds read the configuration that the resource runs: the watchdog of
+  each task, and whether it has untimed programs. An instance that an edit adds with no task
+  runs back to back, and one that it sets aside does not. A step can leave no untimed program.
+  The runner then serves every request that waited for the slot of the share, in order. From
+  then it serves each request at once while no periodic round is due.
+
+  The runner plans the next round again from the last one. So a task whose interval changed is
+  next due where the switch puts it, as `Logex.Configuration.Edit` says. The switch gets the
+  time of the step on the runner's clock, as the time since the last round, 0 while tripped. So
+  with no untimed program, a cut of an interval that is served long after the last round
+  misses no period and adds no round.
+
+  Each step sends `{:edit, step, report}`, and accept sends its forecast. `status/1` gives the
+  stage. A step can be taken while tripped, so that you can fix a program and then restart. A
+  restart keeps the stage. A step taken while tripped that changes the resource writes the
+  store, where one is named ("The store").
+
+  A step with no edit held, and a step that its stage refuses, are errors of the host. The
+  message of the second is that of `Logex.Configuration.Edit`, and so is each error of accept,
+  which is raised in the caller.
+
+  ## Trips
+
+  A trip has 1 path, whatever the cause:
+
+  1. The scheduling stops, and its wake is cancelled.
+  2. logex writes 0 to every output 1 time, through each device that answers, in the order of
+     the device names. Each device latches and writes nothing more until a restart, also not
+     the write of a round or the write again at a poll. But a device whose adapter did not
+     take the 0 writes the 0 again at each poll until the adapter takes it.
+  3. `{:trip, reason}` goes to the subscribers, and `status/1` gives `:tripped` and the
+     reason.
+  4. The requests of the host that waited are answered, and each later one is served at once.
+  5. A change of a device is merged into the inputs of the next round and makes no round.
+
+  The resource stays as the last round computed it, for `get/2`. If the round tripped before
+  its write, `get/2` gives outputs that the plant never got.
+
+  A runner that is tripped keeps its first reason. The notices of devices that waited for it (a
+  latch or a fault of their own) are taken together, in the order of the time at which each was
+  raised, with ties in the order of the device names. So 2 devices that latch in 1 millisecond
+  trip it for the same reason on every run. logex acts on each of them before the trip, so that
+  a restart asked after it finds every device heard as late as its notice says. A notice
+  carries the count of the restarts that its device was released for. A notice that was raised
+  before the release of the last restart, and that comes in behind that restart, trips
+  nothing.
+
+  logex judges a restart when it arrives. A restart asked while the runner runs is refused,
+  whatever is served before it, also a trip that answers it. So a trip stands until a restart
+  that is asked after it.
+
+  ### The reasons
+
+  `{:watchdog, {:task, task, took_ms, limit_ms}}`: a run of a timed task was longer than the
+  watchdog of the task. The run is from the start of the scan of its first instance to the end
+  of the scan of its last. logex checks it after its step and before the write of the round.
+
+  `{:watchdog, {:round, task, took_ms, limit_ms, steps}}`: a round of the continuous task was
+  longer than the watchdog of that task. The round is from the inputs taken to the end of the
+  scan of its last program, with the runs of the timed tasks in it. `task` is its name, or
+  `:none` with a watchdog of 500 ms where none is declared. `steps` is each step that the
+  round ran, in order, `{task, ms}`.
+
+  `{:watchdog, {:idle, ms, work}}`: the runner's own work was longer than the idle watchdog.
+  The trip is made after the work is done. The work is one of these:
+
+  - a request of the host, served whole from its start to its end, named by the function that
+    the host called: `:get`, `:get!`, `:status`, `:subscribe`, `:unsubscribe`, `:force`,
+    `:unforce`, `:unforce_all` or `:accept`
+  - a step of an edit, `{:edit, step}`, such as `{:edit, :test}`
+  - the handoff of the period to the writer, `:period`
+
+  The write of a force is not part of it, because it runs off the runner's path. The image and
+  the text of the store are not part of it either, because the writer makes them.
+
+  `{:watchdog, {:device, device, ms}}`: a device heard nothing from the runner by the deadline
+  that its last refresh carried. `ms` is the time from that refresh to the deadline, the
+  heartbeat that the device was given. The device writes 0 to every output 1 time and latches
+  by itself, and it tells the runner. The runner trips when it next runs, before any round.
+
+  The runner refreshes every device before each step with the deadline of that step: the
+  watchdog of its task plus 1 poll period from its start. Before its own work, a write or a
+  wait, it refreshes with the idle watchdog plus 1 poll period. So a runner that is well never
+  misses one. If the runner is stuck in a step of a task with a 50 ms watchdog, every device
+  that answers is at 0 within 50 ms plus 1 poll period.
+
+  `{:watchdog, {:late, ms}}`: the runner was late. Let the cap be 4 times the idle watchdog
+  plus 1 poll period. The runner looks for a device that it did not hear, and gives this reason
+  when all of these are true:
+
+  - The look comes more than the cap after the runner's last look, or after the end of its last
+    round.
+  - The look finds a device that is unheard past its limit.
+  - It finds every device unheard past the cap, that is, none was heard within the cap.
+
+  The machine did not run what was not heard any more than it ran the runner. `ms` is the time
+  since that look. It is the gap that the rule weighs against the cap. It is not the lateness of
+  the wake, which `latest_wake` in `status/1` shows, and which can be up to 1 poll period
+  less. logex writes 0 to every output through each device that answers. It kills no device for
+  naming this reason. The 0 of the trip kills a device that hangs and does not take it, as it
+  kills any device that does not answer it. So the operator goes to the computer and not to a
+  healthy card.
+
+  Where such a look finds a device heard within the cap (its polls ran while those of the
+  runner did not), the runner names the device that is unheard past its limit,
+  `{:io, device, :timeout}`, as at any other look. A look that finds no device unheard past its
+  limit trips nothing, however late it is. So 1 wake that is 201 ms late, at `idle: 50` and
+  `poll: 10`, trips nothing if every card was heard at the poll before it.
+
+  The runner's own work past the idle watchdog (a request, a step of an edit or the handoff of
+  the period) can make the look late. Such work tripped `{:watchdog, {:idle, ms, work}}` when
+  it was done, and the trip keeps that name. It is no look, so the gap counts across it. A step
+  of a round is timed by the watchdog of its task and is no lateness. So the gap counts from
+  the end of the round, and a device that a long step left unheard past the cap is named.
+
+  `{:io, device, cause}`: an I/O fault. The process of the device calls every callback
+  guarded. These are the causes:
+
+  | What the adapter or the device does | `cause` |
+  |---|---|
+  | A callback gives `{:error, reason, state}` | `{:error, reason}` |
+  | A callback raises | `{:raised, message}` |
+  | A callback throws | `{:thrown, term}` |
+  | A callback exits | `{:exited, term}` |
+  | A callback gives a result of no shape that `Logex.IO` gives | `{:raised, message}`, a message that says so |
+  | A read or a report gives a value that does not fit its point | `{:bad_value, at, value}` |
+  | A read or a report gives an address of no input point | `{:unknown_address, at}` |
+  | A device is too slow, as the list after this table says | `:timeout` |
+  | The process of the device goes down | `{:down, reason}` |
+
+  `at` is the address as the configuration writes it, a text such as `"panel.i.7"`, where the
+  adapter gives a list of whole numbers. Else it is as the adapter gave it, such as `:pump` or
+  `[-1]`, which no configuration writes. A device is too slow in these cases:
+
+  - It does not answer the write of a round within its deadline, the idle watchdog plus 1 poll
+    period from the start of its own write, in real time. logex kills it and names it. Its
+    outputs are left to what it does when it loses its master. Every device written before it
+    answered in time and takes the 0 of the trip. So does every device after it, which was not
+    written.
+  - It answers the write of a round after its deadline on the runner's clock. The trip writes
+    its 0, as to every device that answers.
+  - It hangs inside its own read or report. It does not tell the runner that it is back from
+    its adapter within the idle watchdog plus 1 poll period. It tells this after a read or a
+    report, at a poll while it waits for the runner, or with an answer to the write of a round
+    in time. The runner looks for this as each round begins and at each refresh of a wait. This
+    costs 1 message from each device to the runner in each poll period.
+
+  A device whose own read, report or write again fails tells the runner and latches. It writes
+  its 0 where its adapter still takes it. A write of a round that fails trips at once, and the
+  devices after it are not written.
+
+  `{:fault, task, instance, fault}`: a major fault, a `%Logex.Fault{severity: :major}`. It is
+  one of 2 kinds:
+
+  - `kind: :bit_out_of_range`: a bit whose number a tag holds is outside the bits of its word.
+    It has its instance, file, line and the number that was read.
+  - `kind: :index_out_of_range`: an element whose subscript a tag holds is outside its
+    dimension. It has the subscripts that were read, a tuple such as `{8}`.
+
+  The fault is the first one of the round. The trip comes at the end of the step whose run met
+  it (the run of 1 task, or of the untimed programs), after that run scanned every instance
+  that it holds. It comes before the write of the round. No later step of the round runs, so
+  `get/2` reads the instances of each later task as the round before left them. logex
+  publishes the event of the fault, `{:fault, ...}`, with the events of the round, and then the
+  trip. A minor fault, such as a zero divisor or a negative root, trips nothing.
+
+  `{:clock, {:now_ms, answer}}` or `{:clock, {:wall_ms, answer}}`: the clock gave the runner,
+  or a device, a time that it cannot hold, while the runner runs. A round that read such a time
+  stops there ("A wrong clock").
+
+  `{:internal, message}`: an exception from the core, which the host contract says cannot
+  happen. logex trips and does not crash, so that the state is kept for diagnosis. No host can
+  cause it.
+
+  ### A runner that wakes late
+
+  The runner that judges a device must be on time.
+
+  - A runner that wakes more than the idle watchdog past its time did not get run by the
+    machine, and so possibly did not run its devices either. It then judges no device by its
+    normal limit for 1 poll period, so that each device has its turn, its next poll. Only the
+    cap judges a device in that time.
+  - From that wake on, it takes a device's word that it is back as heard no earlier than the
+    wake. So only a device that is still silent after its turn trips the line. A hung one does
+    so at the first look after the runner is on time. A device that the machine starved beside
+    the runner does not.
+  - The runner sees the lateness at the look itself, against its wake that is still to come,
+    whatever brought it there: a wake, a change of a device, or a round of a force or of an
+    edit that is taken before an overdue wake. A wake that is late by the idle watchdog or less
+    judges at once.
+  - Each late look gives its own turn. A wake that the runner's own long work made late (a
+    step of an edit, or a request of nearly the idle watchdog) gives one too. So does a step of
+    a round that runs past the idle watchdog, from the end of the step. So a healthy panel
+    that the host starved beside a long step is not judged at the look of the next round.
+  - A turn spares only a device that was starved for less than the cap. A device that is
+    unheard for the cap, 4 idle watchdogs plus 1 poll period, counted from when it was last
+    heard, trips the line whatever the lateness of the runner. This trip is
+    `{:io, device, :timeout}`, as for any silent device. logex kills the device, and
+    `unzeroed` in `status/1` names it. This is so at a look that comes within the cap of the
+    runner's last look.
+  - A look that comes more than the cap after the last one, and finds every device unheard
+    past the cap, gives `{:watchdog, {:late, ms}}`.
+
+  For example, at `idle: 50` and `poll: 10`, a host that is late 1 time by 211 ms with every
+  card healthy trips the lateness. A hung card beside healthy ones that were heard within the
+  cap is named however late the look is. A hung card on a host that is late by 100 ms at every
+  wake still trips, and it names the card, at 220 ms unheard.
+
+  ## Restart a tripped runner
+
+  `restart(runner, :cold | :warm)` starts a tripped runner again. `:warm` keeps what each
+  program retains, in memory (`Logex.Runtime.restart/2`). `:cold` first writes the store,
+  where one is named, with the resource as the restart makes it, before it releases or reads
+  any device. If that write fails, the runner stays tripped, and `restart/2` returns
+  `{:error, {:retain, reason}}`. The restart then does these steps:
+
+  1. It releases every latch, in the order of the device names. A device that does not answer
+     within the idle watchdog plus 1 poll period is killed, as one that hung while the runner
+     was tripped.
+  2. It reads every device 1 time, in the order of the names, as a start does. It opens again
+     each device that went down, also one that step 1 killed. Each device is read or opened
+     within its own `open:` limit. It checks each value as the first reads of a start are
+     checked.
+  3. For the first device that cannot be opened or whose read fails, it returns
+     `{:error, {:io_init, device, reason}}`. The cause can be an error, a raise, a throw, an
+     exit, a value that does not fit, an address of no input point, no answer in time or a
+     process that goes down. A device that gives no answer in time is killed and opened again at
+     the next restart. The runner stays tripped with its first reason. logex latches again
+     every device that answers and writes 0 to it 1 more time, as a restart that trips again
+     does. So nothing switches on from a card that still has a fault.
+  4. It restarts the resource with `Logex.Runtime.restart/2`. This keeps the input image and
+     puts every other global back to its initial value. A warm restart also keeps the retained
+     globals.
+  5. It sends `{:restart, mode}`.
+  6. It runs the first round at once, on what the devices read, before it returns. The clock
+     does not count the time during which the runner was stopped.
+
+  ## A runner that ends
+
+  A runner that crashes, is killed or loses its clock is gone. Each device traps its exit,
+  writes 0 to every output 1 time, where it did not already, and closes. A device that hangs
+  inside its adapter cannot take the exit. A separate process kills it within the idle
+  watchdog plus 1 poll period of real time after the death of its runner. Its outputs are left
+  to what it does when it loses its master, and what it held is free for the next start. The
+  child spec is `restart: :temporary`, so nothing starts the runner again. The host starts a new
+  one.
+
+  A clock that goes down, or whose callback raises or exits, stops the runner as a shutdown,
+  `{:shutdown, {:clock, reason}}`. Its devices are zeroed and closed, as at a stop.
+
+  ## A wrong clock
+
+  A clock that answers no time is an error of the host where the start reads it:
+
+  - a `now_ms/1` that gives no whole number of milliseconds, or one outside a signed 64-bit
+    integer
+  - a `wall_ms/1` whose answer no header of a store can hold, which is a whole number of
+    milliseconds since the Unix epoch, from year 0 to year 9999
+
+  While the runner runs, such an answer trips it with `{:clock, ...}`, with every output at 0.
+
+  A round whose reading of the runner's clock is wrong stops there. The readings of a round
+  are these: at its start (it gives the timers their `now`), at a step, at a write, at its end,
+  and, with no untimed program, the read of the wall clock for the period at its end. Nothing is
+  written after the wrong reading. The round is published as far as it ran, the runs of its
+  steps stay in the resource, and the runner trips at once. What the devices got depends on the
+  place of the wrong reading:
+
+  - Before the writes of the round (at its start, as a step is timed, or as the writes are
+    prepared): every output is left unwritten, so the 0 of the trip is the first thing that the
+    devices get after it.
+  - At the write of a device, before or after it: the devices written before it, and that
+    device if its write came first, have the outputs of the round. The rest are not written.
+  - At the end of the round, or at the read of the wall clock for the period: every device
+    already has the outputs of the round, and the 0 of the trip follows.
+
+  A round that is cut after its writes began publishes its own `{:round, now, outputs}`. The
+  cut can be at a write of a device, at the end of the round, or by a write of a device that
+  fails. `outputs` holds the output points of every device that its writes reached, in the
+  order of the names up to the cut, each written now or holding them already. So a log or an
+  HMI that follows the rounds matches the plant. A round that is cut before its writes reached
+  any device publishes no `:round` event. The read of the wall clock for the period comes after
+  the event of the round, which is published as usual.
+
+  Outside a round, these rules apply:
+
+  - If the runner's own read of `now_ms/1` is wrong, the work in hand ends with the last time at
+    which the runner refreshed its devices, and the runner trips at the next message that it
+    takes.
+  - A wrong read of the clock by a device takes the device down, and it writes 0 to every
+    output as it closes. The runner trips and names the clock, however it finds the device
+    gone: by its exit, by the write of a round to it, or as a round comes to its writes while
+    the exit waits. In the last case, the round writes no device. A device that goes down while
+    the round writes is found by its write, and the devices after it are not written.
+  - A period's write whose `wall_ms/1` gives no time fails. logex reports it as any failed
+    write, and it trips the runner. The write of a trip, a stop or a cold restart fails the
+    same way.
+
+  A restart while the clock still answers this way is refused, `{:error, {:clock, cause}}`, and
+  the runner stays tripped. It asks the wall clock too, where a store is named. After the clock
+  is mended, a restart brings the line back.
+
+  ## The runner's own work and the size of the plant
+
+  Between rounds, the runner does its own work: a request of the host, a step of an edit or the
+  handoff of the period. Meanwhile, every device waits on the idle watchdog plus 1 poll period
+  from the refresh before. The watchdog of its task bounds a scan of a round, and every device
+  is refreshed with the deadline of that step.
+
+  A scan of every element of a large array of instances allocates words linear in its
+  elements (`Logex.Runtime`, "A large array"). The switch of an edit reads each element that it
+  moves 1 time. The writer takes the image of the store and makes the text of every write.
+
+  The figures that follow were measured on the real clock with the defaults (`idle: 500`,
+  `poll: 10`, `write_limit: 5000`), a task of 100 ms, on a 4-core machine that another workload
+  kept busy (load average 9). Each figure is that of its machine. A soak on the target machine
+  gives your own figures (`runs`, `latest_wake` and `refresh_gap` in `status/1`).
+
+  The size of an array of instances is bounded by its scan:
+
+  - An array of timers run element by element, `ton[n]` with a rung each, scans in 67 ms at
+    16,384, 166 ms at 32,768 and 367 ms at 65,536, the most that a declaration takes. This is
+    within the 500 ms of a watchdog where none is set. The task of 100 ms misses periods past
+    about 30,000.
+  - Not every kind fits the most of a declaration, so the bound is about 32,768 elements in a
+    plant. These 2 figures are from a quiet machine. An array of counters, `ctu[n]`, scans in
+    218 ms at 32,768 and 487 ms at 65,536, where 1 run tripped
+    `{:watchdog, {:task, "t", 542, 500}}`. Timers in 2 dimensions, `ton[128,256]`, scan in
+    255 ms at 32,768, and `ton[128,512]` trips at 504 ms.
+  - The instances of a user block, each called, scan in 119 ms at 10,922, 187 ms at 21,844 and
+    348 ms at 32,768.
+
+  A retained array is bounded by its store:
+
+  - An array of timers that is retained, with a period of 1000 ms, is written every period at
+    32,768. At 65,536 it is past the write limit: the store is `unknown` and reported each
+    period, and its start's write takes 5.0 s.
+  - A store of 32,768 retained timers, 3.6 MB, is read back in 0.9 to 1.5 s and matched in 7.7
+    to 9.4 s, at a load average of 12 to 20. This is past the 5000 ms of the default
+    `write_limit:`. A warm fresh start then returns `{:error, {:retain, :timeout}}`. A store of
+    327,680 of them, 36 MB, gets the same answer in 5.6 s.
+  - The read and the match each have their own `write_limit:`. So a warm start waits for its
+    store up to 2 times the limit before it answers. Its read of the forces file before them is
+    limited too.
+  - A period that is shorter than a write is stretched to the write. The store of 32,768 timers
+    with a period of 1000 ms was replaced every 3.5 to 4.4 s.
+
+  A step of an edit is bounded by the idle watchdog:
+
+  - A test step over an array of timers takes 150 ms at 32,768 and 355 ms at 65,536. At 65,536
+    it took 384 to 412 ms on a quiet machine, and once 536 ms, past the idle watchdog, under
+    load.
+  - Over the instances of a user block, which moves each member, it takes 255 ms at 10,922 and
+    576 ms at 21,844. It goes past the idle watchdog from about 20,000.
+
+  A plant past the bound still trips, with its outputs at 0, and the reason names the work in
+  which it was met. For example, a test of an edit over 32,768 instances of a block gives
+  `{:watchdog, {:idle, 644, {:edit, :test}}}`. A plant that needs more gives more in `idle:`,
+  in the `watchdog` of a task or in `write_limit:`.
+
+  ## What logex is not
+
+  > #### Warning {: .warning}
+  >
+  > Do not use logex for a safety function: logex is not a safety controller. An emergency
+  > stop, a guard interlock, a light curtain, two-hand control, and burner or pressure
+  > protection belong in hardwired circuits or a safety-rated controller. Such a controller is
+  > designed and validated to the functional-safety standards that apply, and logex makes no
+  > claim against them.
+
+  An e-stop that a program reads is a signal that it records. The e-stop that cuts the power
+  must be wired to work with logex stopped, crashed or never started. logex is not hard
+  real-time: its watchdogs are a backstop, not a guarantee. It is not certified for any
+  industrial use.
   """
 
   use GenServer, restart: :temporary
