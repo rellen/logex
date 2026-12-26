@@ -787,6 +787,22 @@ defmodule Logex.Configuration.TextTest do
       assert Text.read(Text.print(said)) == {:ok, Enum.map(Enum.with_index(said, 1), &lined/1)}
     end
 
+    test "a nil among an array's initial values raises ArgumentError, from entries!/1 and " <>
+           "print/1 alike" do
+      for initial <- [[nil], [1, nil, 2], [1, 2, nil]] do
+        entry = %Global{name: "g", type: {:array, :int, [3]}, initial: initial}
+
+        message =
+          unsaid(
+            "an array global's initial value is nil or a list of its elements' values",
+            entry
+          )
+
+        assert_raise ArgumentError, message, fn -> Text.entries!([entry]) end
+        assert_raise ArgumentError, message, fn -> Text.print([entry]) end
+      end
+    end
+
     # Decision 717: read/1 refuses the line print/1 wrote for each of these.
     test "a connection to an element's instance raises ArgumentError, from entries!/1 and " <>
            "print/1 alike" do

@@ -198,8 +198,11 @@ defmodule Logex.Configuration.Text do
     `read/1` gives an entry for such a line. `entries!/1`, `print/1` and
     `Logex.Configuration.check/1` refuse it.
   - A connection whose instance names an element, as `k1[1]`, and an integer of more than
-    10,000 characters, its `-` among them. `read/1` refuses a line with one of these, so
-    `entries!/1` and `print/1` refuse the entry too.
+    10,000 characters, its `-` among them. `read/1` refuses a line with one of these in
+    decimal, so `entries!/1` and `print/1` refuse the entry too. A hex or binary literal of
+    at most 10,000 characters can give such an integer. `read/1` gives its entry,
+    `entries!/1` and `print/1` refuse it, and `Logex.Configuration.compile/3` refuses it as
+    out of range.
   - A real `-0.0`. `print/1` writes `0.0`.
 
   `read/1` reads back the other entries that `print/1` prints.
@@ -1426,7 +1429,7 @@ defmodule Logex.Configuration.Text do
   - Its initial value is nil or an integer. A real global also takes a float that its type
     holds (`Logex.Declarations.holds?/2`), as `Logex.Configuration.new!/1` does.
   - The initial value of an array is nil, or a non-empty list of the values of its elements.
-    Each value obeys the rules of an initial value of 1 global.
+    No value in the list is nil. Each value obeys the rules of an initial value of 1 global.
   - Its location is nil or 1 name token.
 
   ### A `%Logex.Configuration.Instance{}`
@@ -1650,14 +1653,20 @@ defmodule Logex.Configuration.Text do
 
   defp initial!({:array, _type, _dims}, nil, _entry), do: :ok
 
-  defp initial!({:array, _type, _dims}, _initial, entry),
-    do: unsaid!("an array global's initial value is nil or a list of its elements' values", entry)
+  defp initial!({:array, _type, _dims}, _initial, entry), do: unlisted!(entry)
 
   defp initial!(_type, initial, entry), do: count!(initial, entry)
 
-  defp listed!(true, type, initial, entry), do: Enum.each(initial, &initial!(type, &1, entry))
+  defp listed!(true, type, initial, entry), do: Enum.each(initial, &element!(type, &1, entry))
 
-  defp listed!(false, _type, _initial, entry),
+  defp listed!(false, _type, _initial, entry), do: unlisted!(entry)
+
+  # A line has no word for an element with no value: print/1 wrote nothing for a nil, so
+  # that `[1, nil, 2]` read back as `[1, 2]`.
+  defp element!(_type, nil, entry), do: unlisted!(entry)
+  defp element!(type, value, entry), do: initial!(type, value, entry)
+
+  defp unlisted!(entry),
     do: unsaid!("an array global's initial value is nil or a list of its elements' values", entry)
 
   defp real_value!(true, _entry), do: :ok

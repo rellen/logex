@@ -2397,7 +2397,7 @@ defmodule Logex.InstanceArrayTest do
 
       # Decision 716: the block holds no array of an elementary type, so the two that take a
       # state lacking a timer take this one.
-      assert %{program: "p"} = Runtime.retained(v2, state)
+      assert Runtime.retained(v2, state) == Runtime.retained(v2, Runtime.instance(v2))
 
       for mode <- [:warm, :cold] do
         assert Runtime.restart(v2, state, mode).env["mm"] == Runtime.instance(v2).env["mm"]

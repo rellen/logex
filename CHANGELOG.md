@@ -292,7 +292,8 @@ API".
   and an integer of more than 10,000 characters, an `ArgumentError` that names the entry:
   ``not an entry a configuration file can say: a connection's instance is named whole,
   never by one of its elements, got: ...``. `print/1` wrote a line for each. `-0.0` is
-  still written as `0.0`.
+  still written as `0.0`. They also refuse a `nil` in an array's initial list, for which
+  `print/1` wrote nothing, so that `[1, nil, 2]` read back as `[1, 2]`.
 - **An online edit's `:added` report gives every array as a list** (decision 715), a new
   array tag of a block's, and an array inside the map of an instance the switch starts,
   in `Logex.Edit` and `Logex.Configuration.Edit`, where each was the state's tuple,

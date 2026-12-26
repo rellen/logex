@@ -24563,9 +24563,12 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   (`Logex.Lexer.long_number?/1`), and an instance by the reader's (`Logex.Name.word/1`).
   `new!/1` accepts neither. Each rule was checked by reverting it.
 
-  *Found, not changed.* `entries!/1` takes a `nil` in an array's initial list, and
-  `print/1` writes nothing for it: `[nil]` reads back as no initial value, and `[1, nil, 2]`
-  as `[1, 2]`. `read/1` refuses neither line, so it is neither of decision 717's kinds.
+  *Found by the build, mended by the review.* `entries!/1` took a `nil` in an array's
+  initial list, and `print/1` wrote nothing for it: `[nil]` read back as no initial value,
+  and `[1, nil, 2]` as `[1, 2]`, where `check/1` refuses both. `entries!/1` refuses them
+  now, as an initial list that is no list of values. The review also had the text say that
+  `read/1` can give an integer over 10,000 characters from a hex or binary literal, and the
+  online edit page say that an array of blocks that hold an elementary array is refused.
 
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run
