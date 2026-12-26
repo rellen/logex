@@ -1,115 +1,206 @@
 defmodule Logex.Configuration.Text do
+  # Published text: M2-2, M2-3, M2-6, M4-2, M5-3, M5-11 and M6-3, and fix B8;
+  # docs/organisation.md §4.4, §4.8, §4.9, §4.10 and §4.13, and Ed 2 Annex B.1.7; decisions 5,
+  # 10, 13, 35, 109 to 111, 237, 267, 268, 294, 298, 301, 514 and 713.
   @moduledoc """
-  A configuration file's text (`.logex`, decision 35; `docs/organisation.md` §4.4), read
-  into the elements of a `%Logex.Configuration{}` and printed back. By hand, like
-  `Logex.Parser`: `Logex.Lexer`'s tokens, one line at a time, by recursive descent.
+  The text of a configuration file, a `.logex` file: its reader and its printer.
 
-      file        -> line*                     the lexer drops blank lines and comments
-      line        -> task | global | program | connection
-      task        -> 'task' NAME ['continuous'] ['single' NAME] ['interval' INT]
-                     ['priority' INT] ['watchdog' INT]
-      global      -> 'var_global' [QUALIFIER] NAME TYPE [INT] ['at' NAME]
-                   | 'var_global' [QUALIFIER] NAME ARRAY INT* ['at' NAME]
-      program     -> 'program' NAME NAME ['with' NAME]
-      connection  -> PATH (NAME | INT)         PATH: a name with `.` parts, as `m1.start`,
-                                               or an element's, `m1.temps[3]` (M5-11)
-      TYPE        -> 'bool' | 'dint' | each of Logex.Declarations.type_words/0 (M5-3)
-      ARRAY       -> a TYPE with its sizes, one NAME token, `int[8]` or `real[4,8]` (M5-11)
-      QUALIFIER   -> 'retain' | 'non_retain'                                    (M6-3)
+  The reader makes the elements of a `%Logex.Configuration{}` from the text, and the printer
+  writes them back. logex wrote the reader by hand, as it wrote `Logex.Parser`. It reads the
+  tokens of `Logex.Lexer`, 1 line at a time, by recursive descent.
 
-  `line/1` reads `line` by its first token; `task/3` reads `task`, with `inputs/2` its
-  words, `order/4` their order and `value/5` each one's number, for `single` its name and
-  for `continuous` nothing; `global/3` reads `global`, with `typed/3` its type, `initial/2` its initial value
-  and `located/2` its location; `program/3`, `typed_program/3`, `program_type/4`,
-  `scheduled/2` and `with_task/4` read `program`; and `connection/4` and `wire/3` read
-  `connection`. Every decision is made on the next token alone.
+  ## The grammar
 
-  Everything the lexer settles is reused whole: positions, `//` comments, a run of
-  newlines as one line end, a line ended by LF, CRLF or a lone CR alike (B8), and the `.`
-  rule that makes `m1.start` and `panel.q.0` one name token. `Logex.Parser` is not used: a
-  configuration has no rungs and no branch groups, so `(`, `|` and `)` are refused here,
-  and the `.ld` grammar, `test/fixtures/frontend_golden.txt` and `printer_test.exs`'s
-  `@required_shapes` do not change.
+  ```text
+  file        -> line*                     the lexer drops blank lines and comments
+  line        -> task | global | program | connection
+  task        -> 'task' NAME ['continuous'] ['single' NAME] ['interval' INT]
+                 ['priority' INT] ['watchdog' INT]
+  global      -> 'var_global' [QUALIFIER] NAME TYPE [LITERAL] ['at' NAME]
+               | 'var_global' [QUALIFIER] NAME ARRAY LITERAL* ['at' NAME]
+  program     -> 'program' NAME NAME ['with' NAME]
+  connection  -> PATH (NAME | LITERAL)
+  PATH           a name with `.` parts, as `m1.start`, or an element's, `m1.temps[3]`
+  TYPE        -> a word of Logex.Declarations.type_words/0
+  ARRAY       -> a TYPE with its sizes, 1 NAME token, `int[8]` or `real[4,8]`
+  QUALIFIER   -> 'retain' | 'non_retain'
+  LITERAL        a number, integer or real
+  ```
 
-  **What it reads into.** `read/1` gives the elements a `%Logex.Configuration{}` holds, in
-  line order, each with the line that declares it:
+  ## How the reader works
 
-  - `task <name> [continuous] [single <global>] [interval <ms>] [priority <p>] [watchdog
-    <ms>]`, a `%Logex.Configuration.Task{}`, its inputs in IEC's order, `single` before
-    `interval` before `priority`, each once (Ed 2 Annex B.1.7, `task_initialization`),
-    and since M4-2 (decisions 109 to 111) `continuous` before them all, a word with no
-    value that makes the task the continuous one, and `watchdog` after them, IEC having
-    neither, each once too. A single is a name, whatever it names, a dotted one among
-    them, for `Logex.Configuration.check/1` to read (M2-6). An interval and a watchdog
-    are whole numbers of milliseconds, as a timer's preset is (decision 13): `10ms`,
-    `t#10ms` and `1.5` do not lex. An input left out reads as nil, `continuous` as false,
-    and a timed task with neither a single nor an interval, or no priority, or a
-    continuous one with any of the three, is refused by `Logex.Configuration.check/1`,
-    as it is from Elixir;
-  - `var_global <name> <type> [<initial>] [at <location>]`, a
-    `%Logex.Configuration.Global{}`, and since M6-3 (`docs/organisation.md` §4.13,
-    decisions 267, 268 and 298) `var_global retain <name> …` or `var_global non_retain
-    <name> …`, its `retain` `:retain` or `:non_retain`, the qualifier straight after
-    `var_global` as on a `.ld` declaration line; one given twice, both, or one anywhere
-    else on the line, after the name, the type, the initial value or the location, is a
-    broken line told where it goes, and a line that starts with one is told the line it
-    belongs on;
-  - `program <instance> <type> [with <task>]`, a `%Logex.Configuration.Instance{}`, with
-    no task where the line names none: IEC's `PROGRAM inst WITH task : type`, the type
-    always the third word;
-  - `<instance>.<member> <global or constant>`, a `%Logex.Configuration.Connection{}`, its
-    path split at its first `.`, so `m1.t1.pre` is the instance `m1` and the member
-    `t1.pre`, connected `to` a global's name or a constant. The member's section gives
-    the direction, so the line carries no arrow (decision 5). The instance is named
-    whole: a path whose first part has brackets, `k1[1].a`, is a broken line, told so.
+  `line/1` reads a line by its first token. These functions of the module read the rest:
 
-  This is the grammar only, and a mistake in it is a `:configure` diagnostic at its token,
-  with a column. What the words mean, a name declared once and a location that is one, a
-  task's interval and priority in range, a member that connects and an initial value that
-  fits, is not the reader's to check: that is `Logex.Configuration.check/1`'s, the one
-  validator, which a configuration built in Elixir meets too.
+  - `task/3` reads `task`. `inputs/2` reads its words, `order/4` checks their order, and
+    `value/5` reads the number of each. For `single` it reads a name, and for `continuous`
+    nothing.
+  - `global/3` reads `var_global`. `typed/3` reads its type, `initial/2` its initial value and
+    `located/2` its location.
+  - `program/3`, `typed_program/3`, `program_type/4`, `scheduled/2` and `with_task/4` read
+    `program`.
+  - `connection/4` and `wire/3` read a connection.
 
-  **A broken line** is one diagnostic, the rest of its line skipped, and a lex error stops
-  the read and is the only diagnostic. A broken line still names what its words name: for
-  each whose name could be read, `read/1` gives a placeholder, `{:declared, line, %{kind:
-  :task | :global | :instance, name: name}}`, or `{:declared, line, %{kind: :connection,
-  instance: instance, member: member}}` for a connection, so that what checks the rest
-  need not report that name undeclared, or that var_input unconnected: one mistake, one
-  message. A line broken by `(`, `|` or `)` is read up to the delimiter for this. A
-  `program` line broken before its instance's name, its delimiters aside, gives
-  `{:declared, line, %{kind: :instance, name: nil}}`, which names nothing, so that a
-  configuration is not also told it declares no `program`. Since decision 301
-  (2026-10-29) a `var_global` line broken for its qualifiers alone, given twice, both or
-  out of their place, is read on past them and gives its global itself, with no
-  qualifier, among the entries, so that its declaration and its uses are checked as a
-  `.ld` line's are (decision 294); one broken another way too gives the placeholder.
+  The reader decides on the next token alone, with these exceptions:
 
-  **Keywords**, `keywords/0`, are matched in any case, and names are not folded. Each
-  Milestone 2 item brings its own words (`docs/organisation.md` §4.10). M2-2's are
-  `var_global` and `program`, which start their lines, and `at`, `bool` and `dint`, which
-  belong on a `var_global` line, so no line starts with one of those three and no global
-  is named by one; since M5-3 the seven other integer type words belong there too, as
-  every word of the one table of types does (`Logex.Declarations.type_words/0`). M2-3's are `task`, which starts its line, `interval` and `priority`,
-  which belong on a `task` line, so no line starts with one and no task is named by one,
-  and `with`, which belongs on a `program` line after the type, so no line starts with it
-  and no program type is named by it. M2-6's is `single`, which belongs on a `task` line,
-  so no line starts with it and no task is named by it, and M4-2's are `continuous` and
-  `watchdog`, which belong there too. M6-3's are `retain` and `non_retain`, which belong
-  on a `var_global` line straight after `var_global`, so no line starts with one and, by
-  decision 298, nothing in a configuration file is named by one, a global, an instance, a
-  task, a program type or a device, as no `.ld` tag is; they are the one pair a
-  configuration file shares with a `.ld` file's reserved words. A configuration file
-  reserves its other words in that
-  file kind only (§4.8, decision 10): a `.ld` program may name a tag `program`, `task`,
-  `single` or `watchdog`. A message names a word only once a line reads it, so
-  none offers a line this reader refuses.
+  - It looks at the whole line for `(`, `|` and `)` first.
+  - After `at`, a qualifier word with a name after it is not the location.
+  - A `program` line can have a qualifier before the name of the instance. The reader looks at
+    the 2 words after it.
 
-  **What a line can say.** `entries!/1` is the text's own definition of its data, as
-  `Logex.Parser.well_formed!/1` is a program's: exactly the entries a line can say, and so
-  exactly those `print/1` can print and `read/1` read back. Data from Elixir is not held
-  to it until it is printed: `Logex.Configuration.check/1` refuses a global named `at`,
-  which no line can declare, as it refuses one named `program`, which a line can, since a
-  configuration file's keyword names nothing in one.
+  ## What the lexer settles
+
+  The reader uses all that the lexer settles:
+
+  - positions
+  - `//` comments
+  - a run of newlines as 1 line end
+  - a line that ends with LF, CRLF or a CR alone
+  - the `.` rule that makes `m1.start` and `panel.q.0` 1 name token
+
+  It does not use the grammar of `Logex.Parser`. A configuration has no rungs and no branch
+  groups, so the reader refuses `(`, `|` and `)`.
+
+  ## What the reader makes
+
+  `read/1` gives the elements that a `%Logex.Configuration{}` holds, in line order. Each has
+  the line that declares it.
+
+  ### Tasks
+
+  `task <name> [continuous] [single <global>] [interval <ms>] [priority <p>] [watchdog <ms>]`
+  gives a `%Logex.Configuration.Task{}`.
+
+  - The inputs come in the order of IEC: `single`, then `interval`, then `priority`.
+  - `continuous` comes before them all. It is a word with no value, and it makes the task the
+    continuous task.
+  - `watchdog` comes after them all. IEC has no `continuous` and no `watchdog`.
+  - Each word comes 1 time at most.
+  - A single is a name, whatever it names, also a name with `.` parts.
+    `Logex.Configuration.check/1` reads it.
+  - An interval, a priority and a watchdog are whole numbers. The interval and the watchdog
+    are in ms, as the preset of a timer is.
+  - `10ms` and `t#10ms` do not lex. `1.5` lexes, and the line refuses it.
+  - An input that you leave out is nil, and `continuous` is false.
+
+  `Logex.Configuration.check/1` refuses a timed task with no single and no interval, or with no
+  priority. It also refuses a continuous task with a single, interval or priority. It does the
+  same for a task from Elixir.
+
+  ### Globals
+
+  `var_global <name> <type> [<initial>] [at <location>]` gives a
+  `%Logex.Configuration.Global{}`. An array type can have a list of initial values.
+
+  `var_global retain <name> …` and `var_global non_retain <name> …` set `retain` to `:retain`
+  or `:non_retain`. The qualifier comes straight after `var_global`, as on a declaration line
+  of a `.ld` file.
+
+  A qualifier that is given 2 times, or both qualifiers, make a broken line. So does a
+  qualifier at another place: after the name, the type, the initial value or the location. The
+  message says where it goes. A line that starts with a qualifier gets a message that names the
+  line it goes on. 1 case is not broken: `at retain` at the end of a line reads `retain` as the
+  location, which `check/1` judges.
+
+  ### Program instances
+
+  `program <instance> <type> [with <task>]` gives a `%Logex.Configuration.Instance{}`. With no
+  `with`, the task is nil. This is the line `PROGRAM inst WITH task : type` of IEC. The type is
+  always the third word.
+
+  ### Connections
+
+  `<instance>.<member> <global or constant>` gives a `%Logex.Configuration.Connection{}`.
+
+  - logex splits the path at its first `.`. So `m1.t1.pre` is the instance `m1` and the member
+    `t1.pre`.
+  - The member connects `to` the name of a global, or to a constant.
+  - The section of the member gives the direction, so the line has no arrow.
+  - The instance is named whole. A path whose first part has brackets, such as `k1[1].a`, is a
+    broken line, and the message says this.
+
+  ## What the reader does not check
+
+  The reader checks the grammar only. An error in the grammar is a `:configure` diagnostic at
+  its token, with a column. The reader does not check what the words mean:
+
+  - that a name is declared 1 time
+  - that a location is a location
+  - that the interval and the priority of a task are in range
+  - that a member connects
+  - that an initial value fits
+
+  `Logex.Configuration.check/1`, the only validator, checks these. A configuration from Elixir
+  gets the same check.
+
+  ## Broken lines
+
+  A broken line gives 1 diagnostic, and the reader skips the rest of the line. A lex error
+  stops the read, and it is the only diagnostic.
+
+  A broken line still declares what its words name. For each name that the reader can read,
+  `read/1` gives a placeholder:
+
+  - `{:declared, line, %{kind: :task | :global | :instance, name: name}}`
+  - `{:declared, line, %{kind: :connection, instance: instance, member: member}}` for a
+    connection
+
+  So the checks after it do not report that name as undeclared, or that `var_input` as
+  unconnected. 1 error gives 1 message. For a line that `(`, `|` or `)` breaks, the reader
+  reads the words before the delimiter.
+
+  A `program` line that is broken before the name of its instance, delimiters aside, gives
+  `{:declared, line, %{kind: :instance, name: nil}}`. It names nothing. So logex does not also
+  report that the configuration declares no `program`.
+
+  2 kinds of broken line give the element itself, not a placeholder, when the reader can read
+  the rest of the line:
+
+  - A `var_global` line whose only error is its qualifiers: 2 times, both, or at another place.
+    The entries hold the global with no qualifier. So logex checks its declaration and its
+    uses, as for a `.ld` line.
+  - A `program` line with a qualifier before the name of the instance. The entries hold the
+    instance.
+
+  A line with another error too gives the placeholder.
+
+  ## Keywords
+
+  `keywords/0` gives the keywords. logex matches them in any case. It does not fold the case of
+  names.
+
+  - `task`, `var_global` and `program` start a line.
+  - `continuous`, `single`, `interval`, `priority` and `watchdog` go on a `task` line. So no
+    line starts with one of them, and no task has one of them as its name.
+  - `with` goes on a `program` line after the type. So no line starts with it, and no program
+    type has it as its name.
+  - `at` and the type words (`Logex.Declarations.type_words/0`) go on a `var_global` line. So
+    no line starts with one of them, and no global has one of them as its name.
+  - `retain` and `non_retain` go on a `var_global` line, straight after `var_global`. So no line
+    starts with one of them.
+
+  No keyword names a global, an instance, a task, a program type or a device in a
+  configuration, in any case. `Logex.Configuration.check/1` refuses it.
+
+  A `.ld` file also reserves the type words, `retain` and `non_retain`. It does not reserve the
+  other keywords of a configuration file. So a `.ld` program can name a tag `program`, `task`,
+  `single` or `watchdog`.
+
+  A message names a keyword only if a line reads it. So no message shows a line that this
+  reader refuses.
+
+  ## What a line can say
+
+  `entries!/1` is the definition of the data of the text, as `Logex.Parser.well_formed!/1` is
+  for a program. It takes the entries that a line can say for a value that its type holds.
+  `print/1` prints these entries, and `read/1` reads them back.
+
+  `read/1` also gives an entry for a real literal that the type of its global does not hold,
+  as in `var_global g dint 1.5`. `entries!/1` and `print/1` refuse such an entry, and
+  `Logex.Configuration.check/1` refuses it too.
+
+  logex does not check data from Elixir against these rules until you print it.
+  `Logex.Configuration.check/1` refuses a global named `at`, which no line can declare. It also
+  refuses one named `program`, which a line can declare, because a keyword names nothing.
 
   Outside the host contract, this module takes logex's own data unguarded, and anything
   else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
@@ -186,12 +277,22 @@ defmodule Logex.Configuration.Text do
   @doc "The words of a configuration file's lines, lowercase."
   def keywords, do: Map.keys(@keywords)
 
+  # Published text: decisions 301 and 713.
   @doc """
-  Reads a configuration's source: `{:ok, entries}`, the elements of its lines in line
-  order, or `{:error, diagnostics, entries}` with one diagnostic for each line that could
-  not be read, at its token and column, in line order, and the entries of the lines that
-  could be, among them a placeholder for each broken line's name. A lex error stops the
-  read and is the only diagnostic, at stage `:lex`.
+  Reads the source of a configuration file.
+
+  It returns `{:ok, entries}`, the elements of the lines in line order. Or it returns
+  `{:error, diagnostics, entries}`:
+
+  - `diagnostics` has 1 diagnostic for each line that the reader cannot read, at its token and
+    column, in line order.
+  - `entries` has the entries of the lines that it can read, and a placeholder for the name of
+    each broken line. `Logex.Configuration.Text` gives the exceptions.
+
+  A lex error stops the read. It is the only diagnostic, at stage `:lex`, and `entries` is
+  empty. A real literal that is too near 0.0 for a real is such an error.
+
+  A source that is not a binary raises `ArgumentError`.
   """
   def read(source) when is_binary(source), do: lexed(underflowed(Logex.Lexer.tokenize(source)))
 
@@ -1120,36 +1221,59 @@ defmodule Logex.Configuration.Text do
   defp add([], lines), do: lines
   defp add(line, lines), do: [Enum.reverse(line) | lines]
 
+  # Published text: docs/organisation.md §4.9 and §4.10; decisions 227 and 601; RV-34.
   @doc """
-  The canonical text of a configuration, or of `entries`, one line each, in their order:
-  lowercase keywords, one space between words, no indentation and no comments. An entry
-  with a line is printed on that line, the lines between left empty; entries with no line,
-  from Elixir, are printed on lines 1, 2, 3 and on. `read/1` reads the text back to the
-  same entries, each on the line it was printed on, which is how data is held to what the
-  text can say (`docs/organisation.md` §4.9).
+  Gives the canonical text of a configuration, or of a list of entries.
 
-  A `%Logex.Configuration{}` is printed as its elements, merged in line order, as the file
-  that declared them held them, or, built in Elixir with no lines, its tasks, then its
-  globals, then its program instances, then its connections. The round trip is exact
-  (§4.10): what `Logex.Configuration.compile/3` gives, `compile(config.name,
-  print(config), config.programs)` gives back, each element on its line, its warnings
-  included but one: a real initial value its `var_global` line wrote with more digits
-  than its real keeps, warned of by decision 227, is held as the value its real keeps and
-  printed as the shortest text that reads back to it, which earns no warning, so the
-  configuration comes back without that warning and is otherwise the same; a connection's
-  real constant, held as the double its text writes and printed as that double's shortest
-  text, comes back warned again, quoted as printed, only where that text holds more digits
-  than its member's real keeps. A configuration from
-  `Logex.Configuration.new!/1` comes back with its elements numbered from line 1. Since
-  decision 601 (RV-34) every configuration `new!/1` accepts prints: a real global's
-  initial value that is no value of its type, `initial: 0.1` on a `real`, is printed as the
-  shortest text that reads back to the value the global holds, `0.1`, its nearest real, and
-  comes back holding that value, its `initial` the nearest real, `0.10000000149011612`. Its name and its programs are `compile/3`'s arguments,
-  which no line says, and its warnings `compile/3`'s to give, so none of them is printed.
+  - Each entry is 1 line, in the sequence of the entries.
+  - Keywords are lowercase, with 1 space between words, no indentation and no comments.
+  - An entry with a line is printed on that line, and the lines between are empty.
+  - Entries with no line, from Elixir, are printed on lines 1, 2, 3 and so on.
 
-  Entries no configuration line could say raise `ArgumentError`, as `entries!/1` does, and
-  so does a configuration whose parts are not each a proper list of them, their lines nil
-  or rising, a line two of its lists share among them.
+  `read/1` reads the text back to the same entries. Each is on the line on which it was
+  printed. This is how logex makes sure that data is what the text can say. [The round
+  trip](#print/1-the-round-trip) gives the real values that come back changed.
+
+  logex prints a `%Logex.Configuration{}` as its elements, merged in line order, as the file
+  that declared them has them. A configuration from Elixir has no lines. logex prints its
+  tasks, then its globals, its program instances and its connections.
+
+  ## The round trip
+
+  The round trip is exact. For what `Logex.Configuration.compile/3` gives,
+  `compile(config.name, print(config), config.programs)` gives it back, each element on its
+  line, with its warnings. There are 2 exceptions.
+
+  A real initial value of a `var_global` line with more digits than its real keeps gets a
+  warning. The global holds the value that its real keeps. `print/1` writes the shortest text
+  that reads back to that value. That text gets no warning. So the configuration comes back
+  without this warning, and is otherwise the same.
+
+  A connection holds the real constant as the double that its text writes. `print/1` writes the
+  shortest text of that double. The warning comes back, and quotes the printed text, only if
+  that text has more digits than the real of the member keeps.
+
+  A configuration from `Logex.Configuration.new!/1` comes back with its elements numbered from
+  line 1.
+
+  Every configuration that `new!/1` accepts prints. A real global can have an initial value
+  that is no value of its type, such as `initial: 0.1` on a `real`. `print/1` writes the
+  shortest text that reads back to the value that the global holds, `0.1`, the nearest real.
+  It comes back with that value as its `initial`: `0.10000000149011612`.
+
+  The name and the programs of a configuration are arguments of
+  `Logex.Configuration.compile/3`, which no line says. Its warnings are what `compile/3` gives.
+  `print/1` prints none of these.
+
+  ## Errors
+
+  `print/1` raises `ArgumentError` in these cases:
+
+  - Entries that no configuration line can say, as `entries!/1` does.
+  - A configuration whose parts are not each a proper list of its elements.
+  - A configuration whose lines are not all nil and do not rise.
+  - A configuration with a line that 2 of its lists share.
+  - An argument that is not a `%Logex.Configuration{}` or a list.
   """
   def print(%Logex.Configuration{
         tasks: tasks,
@@ -1266,37 +1390,54 @@ defmodule Logex.Configuration.Text do
   defp given(nil, value), do: ["#{value}"]
   defp given(word, value), do: [word, value]
 
+  # Published text: M2-6, M3-3, M4-2, M5-3, M5-11 and M6-3; decisions 97 and 601.
   @doc """
-  `entries`, if a configuration file's lines can say them; otherwise an `ArgumentError`
-  that names the first entry, in order, they cannot. The text's own definition of its
-  data, as `Logex.Parser.well_formed!/1` is a program's: `print/1` checks its entries with
-  it. A line can say a proper list of:
+  Returns `entries` if the lines of a configuration file can say them. If not, it raises
+  `ArgumentError`.
 
-  - a `%Logex.Configuration.Task{}`, its name one name token to the lexer and none of
-    `continuous`, `single`, `interval`, `priority` and `watchdog` in any case, which a line
-    reads as that keyword; its single nil or one name token, none of those five in any case
-    either (M2-6, M4-2); its interval, its priority and its watchdog each nil or an
-    integer; and whether it is continuous true or false (M4-2);
-  - a `%Logex.Configuration.Global{}`, its name one name token to the lexer and none of
-    `at`, a type word or since M6-3 a qualifier in any case, which a line reads as that
-    keyword; its `retain` nil, `:retain` or `:non_retain` (M6-3); its type an
-    elementary type, `:bool`, `:dint` or since M5-3 any integer type, or since M5-11 an
-    array of one, `{:array, :int, [4, 8]}`, its sizes a non-empty list of integers; its
-    initial value nil or an integer, a real's any float its type holds too, as `new!/1`
-    takes it (`Logex.Declarations.holds?/2`, decision 601), and an array's
-    nil or a non-empty list of its elements' values, each as a global's own; its location
-    nil or one name token;
-  - a `%Logex.Configuration.Instance{}`, its name, its type and its task, if it has one,
-    each one name token, its type not `with` in any case, which a line reads as that
-    keyword;
-  - a `%Logex.Configuration.Connection{}`, its instance a name with no `.`, since its first
-    `.` begins the member, and the two one name token, as in `m1.start`; connected to a
-    global's name, one name token, or to a constant;
+  It is the definition of the data of the text, as `Logex.Parser.well_formed!/1` is for a
+  program. `print/1` checks its entries with it. It checks that the argument is a proper list,
+  then each entry in order, then the lines. The message names the first entry that fails.
 
-  each with the keys of its struct and no others, and their lines all nil, as from Elixir,
-  or positive and rising from entry to entry, one entry a line, as `read/1` gives them. A
-  number may be negative, since a negative literal lexes (M3-3, decision 97), `-5`, and
-  prints as it reads.
+  A line can say a proper list of these entries.
+
+  ### A `%Logex.Configuration.Task{}`
+
+  - Its name is 1 name token to the lexer. It is not `continuous`, `single`, `interval`,
+    `priority` or `watchdog` in any case, which a line reads as that keyword.
+  - Its single is nil or 1 name token, and none of those 5 words in any case.
+  - Its interval, priority and watchdog are each nil or an integer.
+  - Its `continuous` is true or false.
+
+  ### A `%Logex.Configuration.Global{}`
+
+  - Its name is 1 name token to the lexer. It is not `at`, a type word or a qualifier in any
+    case, which a line reads as that keyword.
+  - Its `retain` is nil, `:retain` or `:non_retain`.
+  - Its type is an elementary type, or an array of one, such as `{:array, :int, [4, 8]}`. The
+    sizes are a non-empty list of integers.
+  - Its initial value is nil or an integer. A real global also takes a float that its type
+    holds (`Logex.Declarations.holds?/2`), as `Logex.Configuration.new!/1` does.
+  - The initial value of an array is nil, or a non-empty list of the values of its elements.
+    Each value obeys the rules of an initial value of 1 global.
+  - Its location is nil or 1 name token.
+
+  ### A `%Logex.Configuration.Instance{}`
+
+  - Its name, its type and its task, if it has one, are each 1 name token.
+  - Its type is not `with` in any case, which a line reads as that keyword.
+
+  ### A `%Logex.Configuration.Connection{}`
+
+  - Its instance is a name with no `.`, because the first `.` begins the member.
+  - The instance and the member together are 1 name token, as in `m1.start`.
+  - It is connected to the name of a global, which is 1 name token, or to a constant.
+
+  ## The rules for all entries
+
+  Each entry has the keys of its struct and no others. The lines are all nil, as from Elixir, or
+  positive and rise from entry to entry, with 1 entry a line, as `read/1` gives them. A number
+  can be negative, because a negative literal such as `-5` lexes, and it prints as it reads.
   """
   def entries!(entries) do
     proper!(entries, entries)
