@@ -17895,6 +17895,23 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      **Taken: all kept** (the maintainer, 2026-12-25). Their marks made the number with
      this record.
 
+714. **A tripped edit step that stops retaining a value (RV-42),** found by the review of
+     decision 705: a box count is marked `retain`, the runner stands tripped, and an edit
+     that drops the mark is tested: the step writes the store without the count, and the
+     runner dies before the test is undone.
+
+     **Taken: copy first** (the maintainer, 2026-12-25): logex keeps a `.dropped.<n>` copy
+     of the store before such a step's write, as it does before it loses a value at a
+     fresh start (decisions 360 and 418). Not taken: document it alone. RV-42 builds it.
+
+715. **Two flaws of a message and of a report (RV-42),** found by RV-23's trace: the
+     storage-bit warning says "`ote` writes `w.0`" of `ote w.[n]`, which only may; and an
+     `:added` report gives a block's new array of an elementary type, and an array inside
+     an added instance's map, as a tuple, where a report gives a list.
+
+     **Taken: both fixed** (the maintainer, 2026-12-25): the warning says may write, and a
+     report gives lists everywhere, in both kinds of edit. RV-42 builds them.
+
 ---
 
 ## 8. Sources, and what is unverified
