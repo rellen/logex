@@ -49,10 +49,10 @@ conveyors: belt_1 = 1
 
 ## The result
 
-`Logex.compile/2` returns only the [warnings](../reference/glossary.md#warning) of the
-program. To see the warnings of a function block, compile the program with
-`Logex.compile_file/1`. It returns the warnings of the program, then the warnings of each
-function block. A warning of a function block names its file.
+`Logex.compile/2` returns the [warnings](../reference/glossary.md#warning) of the
+program, then the warnings of each function block in `types:`.
+`Logex.compile_file/1` does the same for the function blocks that it loads. A warning of
+a function block from a file names its file.
 
 ## If it does not work
 

@@ -186,7 +186,7 @@ the other values that each function refuses with an `ArgumentError`.
 
 | Call | Returns |
 |---|---|
-| `compile(source, opts)` | `{:ok, program}`, `{:ok, fb_type}` for the text of a function block, or `{:error, diagnostics}`. A function block type holds no warnings: a program that uses it gives them after its own, from `compile_file/1` or from `types:` |
+| `compile(source, opts)` | `{:ok, program}`, `{:ok, fb_type}` for the text of a function block, or `{:error, diagnostics}`. A function block type keeps its warnings in its body, `type.body.warnings`. A program that holds it gives them after its own, from `compile_file/1` or from `types:` |
 | `compile_file(path)` | The same results as `compile/2`. The name of the program is the name of the file |
 | `compile_files(paths)` | 1 result for each path, in the sequence of the paths |
 

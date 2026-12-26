@@ -60,8 +60,8 @@ The loader is private code of `Logex.Compiler`:
    - A block whose name is not the name of its file.
 6. It keeps each file that it compiled in a memo, by its expanded path. In 1 call of
    `Logex.compile_files/1`, each block compiles 1 time.
-7. It gives the warnings of a block to the first program that holds it. Each warning has
-   the file of the block.
+7. It gives the warnings of a block to each program of the call that holds it. Each
+   warning has the file of the block.
 
 The loader trusts each block that it compiled in the same call. It does not check that
 block a second time.

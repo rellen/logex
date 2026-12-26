@@ -163,7 +163,7 @@ IR what `Logex.Parser.well_formed!/1` is to the parse tree.
 | `reals` | The type of each real tag and each array of reals |
 | `arrays` | The type of each array of an elementary type: `{:array, type, sizes}`. An array of timers, counters or blocks is not in it: its tag holds its type |
 | `retained` | Each path that a [warm restart](../../guides/reference/glossary.md#warm-restart) keeps |
-| `warnings` | Each warning in line order, then the warnings of each block that the loader read |
+| `warnings` | Each warning in line order, then the warnings of each block that it holds, from the loader or from `types:` |
 
 `units`, `reals`, `arrays` and `retained` are nil where the program has none.
 `Logex.Program.initial_env/1` gives the first values of an
