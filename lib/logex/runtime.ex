@@ -480,7 +480,9 @@ defmodule Logex.Runtime do
   event of the controller. An error in a source text is a diagnostic from
   `Logex.compile/2`.
 
-  A refusal of this module lists its problems, 1 line each, with these limits:
+  For inputs, 1 `ArgumentError` lists every problem of 1 call, 1 line each, in key order.
+  `Logex` gives the rules of how a refusal quotes a value. These limits apply to every
+  refusal of this module that has 1 line for each problem:
 
   - It lists the first 100 problems. Then 1 line counts the rest, as
     `and 99900 more mistakes, not listed`. logex does not build those lines.
