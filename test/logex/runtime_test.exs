@@ -2623,7 +2623,7 @@ add e i y",
                "## Cost A compile grows linearly in the length of its text"
 
       assert doc.(Logex.Configuration, :compile, 3) =~
-               "## Its cost **Its cost.** A compile grows linearly in the length of its text"
+               "## Cost A compile grows linearly in the length of its text"
     end
 
     # DOC-1's close (decision 596): `Logex.IO.Point` says that it is inside the host

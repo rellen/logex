@@ -26,9 +26,9 @@ defmodule Logex.Configuration do
     from Elixir.
   - The `line` of each element is its line in the file, or nil from Elixir. `new!/1` refuses
     an element that has a line.
-  - `warnings` is a list of `%Logex.Diagnostic{severity: :warning}`. A warning is about a
-    configuration that runs, but that possibly holds an error. Warnings stop nothing.
-    `new!/1`, `compile/3` and `compile_file/1` give them.
+  - `warnings` is a list of `%Logex.Diagnostic{severity: :warning}`. A warning reports a
+    possible error in a configuration that runs. Warnings stop nothing. `new!/1`, `compile/3`
+    and `compile_file/1` give them.
 
   ## Validation
 
@@ -48,7 +48,7 @@ defmodule Logex.Configuration do
   `check/1`.
 
   A problem that the text of a configuration file can also make is a `%Logex.Diagnostic{}` at
-  stage `:configure`. logex puts it at the line of its element, so it points into the text.
+  stage `:configure`. logex puts it at the line of its element, as the reader of a text does.
   The message uses the words of the configuration file, also for an element from Elixir.
   Each rule has 1 message.
 
@@ -85,8 +85,9 @@ defmodule Logex.Configuration do
   A task has an interval, a single, or both. A timed task also has a priority.
 
   - The interval is 1 to 2147483647 ms. IEC reads an interval of 0 as no periodic
-    scheduling, and logex refuses it. An instance that runs in every cycle has no task. An
-    event task has no interval.
+    scheduling, and logex refuses it.
+  - For an instance that runs in every cycle, declare no task. For an event task, give no
+    interval.
   - The priority is 0 to 65535. 0 is the highest.
   - The single names a `bool` global, located or not. Its rising edge makes the task due.
   - logex reads the single where a global is wanted, as it reads the global of a connection.
@@ -126,8 +127,8 @@ defmodule Logex.Configuration do
   - A program instance names a program type that the configuration has. The name of the type
     is not a keyword.
   - If an instance names a task, the configuration declares that task.
-  - A name with `.` parts in the place of a task gets 1 reading: the name of a task has no
-    `.`.
+  - A name with `.` parts in the place of a task gets only this reading: the name of a task
+    has no `.`.
 
   ## Connections
 
@@ -214,8 +215,8 @@ defmodule Logex.Configuration do
 
   ### The warnings of program types
 
-  A configuration holds its own warnings first, and then each warning of each program type
-  that its instances run. Each type appears 1 time, in the sequence in which the instances
+  A configuration holds its own warnings first, in line order. Then it holds each warning of
+  each program type that its instances run. Each type appears 1 time, in the sequence in which the instances
   first name the types. The message names the type, as in ``program type `conveyor`: ...``.
   Its line and its `file` are those of the program.
 
@@ -228,7 +229,7 @@ defmodule Logex.Configuration do
     is a point at the next address, in the sequence of the elements.
   - The last field of the address counts up: `temps[0]` is at `card.i.0`, and `temps[7]` at
     `card.i.7`.
-  - A located array overlaps no other point. Where it does, the message names both.
+  - logex refuses a located array that overlaps another point, and the message names both.
   - A located array takes no initial list.
   - For an array of output points, logex warns about the elements that nothing drives, which
     stay at 0. The warning names at most 10 of them and counts the others.
@@ -245,7 +246,7 @@ defmodule Logex.Configuration do
   The other end of a connection can be an element of a global array, as in
   `m2.speed speeds[1]`. logex reads or drives it as a global of the type of the elements, and
   it widens as a global does. 1 connection at most drives each element. A connection that
-  drives the array whole drives all of them. logex judges the warnings about 2 writers element
+  drives the array whole drives all of them. logex judges the warnings about writers element
   by element.
 
   logex warns about a real initial value that a `var_global` line writes with more digits than
@@ -348,8 +349,8 @@ defmodule Logex.Configuration do
   A list of names that a diagnostic ends with appears 1 time, in the first diagnostic in line
   order that needs it. So the size of a refusal grows linearly with the configuration.
 
-  Only the first 100 names that logex cannot find get a suggestion, each from all the names
-  that it can be. logex looks for no suggestion for the names after them.
+  logex looks for a suggestion only for the first 100 names that it cannot find. It looks
+  among all the names that each can be.
   See [the cost of `compile/3`](`compile/3`). Only a configuration with errors pays this.
   """
 
@@ -398,7 +399,7 @@ defmodule Logex.Configuration do
       event task.
     - `interval` is a time in ms. The task is due every `interval` ms from the start.
 
-    A timed task has 1 or both, and the other is nil. Its instances run 1 time in each cycle in
+    A timed task has 1 of them or both, and a field that it does not have is nil. Its instances run 1 time in each cycle in
     which it is due, in the sequence of the `instances` of the configuration. With both, they run
     at most 1 time a cycle: on an edge, or periodically while the trigger is 0.
     `Logex.Runtime` gives the rules.
@@ -487,9 +488,9 @@ defmodule Logex.Configuration do
 
     ## The options
 
-    `new!/3` reads the options first, as `Logex.Tag.new!/5` reads the qualifier, and in its
-    words. It reads nothing else before them. It refuses these with 1 `ArgumentError`, with a
-    line for each:
+    `new!/3` reads the options first. The qualifier is an option, as for `Logex.Tag.new!/5`,
+    and `new!/3` refuses it in the words of that function. Before it reads anything else, it
+    refuses these with 1 `ArgumentError`, with a line for each:
 
     - options that are not a keyword list
     - an option with another name
@@ -507,8 +508,8 @@ defmodule Logex.Configuration do
 
     ### What no `var_global` line can say
 
-    These are errors of the host, which `check/1` raises, a line for each: the name, the type,
-    the value, the location.
+    These are errors of the host. `check/1` raises them, with a line for each, in this order:
+    name, type, value, location.
 
     - A name that is not 1 name token, also an empty name and a name that is not text. For
       example, `new!("conveyor speed", :dint)` raises
@@ -721,7 +722,7 @@ defmodule Logex.Configuration do
     - `to` is the other end. It is the name of a global, or an element of a global array, such as
       `speeds[1]`. For a `var_input`, it can also be a constant, which is a number.
 
-    A connection has no direction: the section of the member gives it. logex copies a
+    A connection holds no direction. The section of the member gives it. logex copies a
     `var_input` in from the other end before each scan of the instance. It copies a `var_output`
     out to it after each scan.
     """
@@ -1470,18 +1471,19 @@ defmodule Logex.Configuration do
     warning quotes the printed text, or does not come back.
     `Logex.Configuration.Text.print/1` gives the rule.
 
-  ## Its cost
+  ## Cost
 
-  **Its cost.** A compile grows linearly in the length of its text. It runs in the caller and
+  A compile grows linearly in the length of its text. It runs in the caller and
   holds no source text over its work. A refusal costs near the number of its errors.
 
-  The first 100 names that the compile cannot find, in line order, each get a suggestion. It is
-  the nearest of every name that the name can be. Such a name is a global, an instance, a task,
-  a member or a program type. A name that differs only in case is always the suggestion.
+  logex looks for a suggestion for each of the first 100 names that the compile cannot find,
+  in line order. Such a name is a global, an instance, a task, a member or a program type. The
+  suggestion is the nearest of every name that it can be. A name that differs only in case is
+  always the suggestion.
 
-  Each name after the first 100 gets no suggestion, and logex looks for none. This is as for
-  `Logex.compile/2`. The program types that the loader reports as absent count among the 100.
-  A diagnostic gives a list of names 1 time.
+  logex looks for no suggestion for a name after the first 100. This is as for
+  `Logex.compile/2`. The program types that `compile_file/1` cannot find beside the file
+  count among the 100. logex gives each list of names 1 time.
 
   Connections that name a renamed button among 2 times as many globals cost this much:
 
@@ -2917,6 +2919,7 @@ defmodule Logex.Configuration do
   - an array with bad sizes
   - an initial value or list that the type does not hold
   - a type that a global cannot have
+
   It does not check the name, the location or the qualifier. The resource holds only checked
   globals, and applies the same rule without these checks.
 
@@ -3078,9 +3081,9 @@ defmodule Logex.Configuration do
   A location is `<device>.i.<address>` or `<device>.q.<address>`, and the lexer reads it as 1
   token, as `panel.q.0` is.
 
-  The device is a name. The `i` or `q` is lowercase. The address is
-  1 or more whole numbers with no leading 0. The leftmost number is the highest level. So an
-  address has 1 spelling. A runner routes a point by these parts.
+  The device is a name. The `i` or `q` is lowercase. The address is 1 or more whole numbers
+  with no leading 0. The leftmost number is the highest level. So an address has 1 spelling.
+  A runner routes a point by these parts.
 
       iex> Logex.Configuration.location("panel.q.0")
       {:ok, {"panel", "q", [0]}}

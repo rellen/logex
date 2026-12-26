@@ -6,7 +6,7 @@ defmodule Logex.Configuration.Text do
   The text of a configuration file, a `.logex` file: its reader and its printer.
 
   The reader makes the elements of a `%Logex.Configuration{}` from the text, and the printer
-  writes them back. logex wrote the reader by hand, as it wrote `Logex.Parser`. It reads the
+  writes them back. The reader is hand-written, as `Logex.Parser` is. It reads the
   tokens of `Logex.Lexer`, 1 line at a time, by recursive descent.
 
   ## The grammar
@@ -43,7 +43,8 @@ defmodule Logex.Configuration.Text do
   The reader decides on the next token alone, with these exceptions:
 
   - It looks at the whole line for `(`, `|` and `)` first.
-  - After `at`, a qualifier word with a name after it is not the location.
+  - After `at`, it looks at 2 words. A qualifier word with a name after it is not the
+    location.
   - A `program` line can have a qualifier before the name of the instance. The reader looks at
     the 2 words after it.
 
@@ -98,8 +99,8 @@ defmodule Logex.Configuration.Text do
   A qualifier that is given 2 times, or both qualifiers, make a broken line. So does a
   qualifier at another place: after the name, the type, the initial value or the location. The
   message says where it goes. A line that starts with a qualifier gets a message that names the
-  line it goes on. 1 case is not broken: `at retain` at the end of a line reads `retain` as the
-  location, which `check/1` judges.
+  line it goes on. 1 case is not broken: `at retain` or `at non_retain` at the end of a line
+  reads the word as the location, which `check/1` judges.
 
   ### Program instances
 
@@ -191,12 +192,12 @@ defmodule Logex.Configuration.Text do
   ## What a line can say
 
   `entries!/1` is the definition of the data of the text, as `Logex.Parser.well_formed!/1` is
-  for a program. It takes the entries that a line can say for a value that its type holds.
-  `print/1` prints these entries, and `read/1` reads them back.
+  for a program. It takes the entries that a line can say, with 1 exception.
 
-  `read/1` also gives an entry for a real literal that the type of its global does not hold,
-  as in `var_global g dint 1.5`. `entries!/1` and `print/1` refuse such an entry, and
-  `Logex.Configuration.check/1` refuses it too.
+  The exception is a real literal that the type of its global does not hold, as in
+  `var_global g dint 1.5`. `read/1` gives an entry for such a line. `entries!/1` and `print/1`
+  refuse that entry, and `Logex.Configuration.check/1` refuses it too. `print/1` prints the
+  entries that `entries!/1` takes, and `read/1` reads them back.
 
   logex does not check data from Elixir against these rules until you print it.
   `Logex.Configuration.check/1` refuses a global named `at`, which no line can declare. It also
@@ -1231,8 +1232,8 @@ defmodule Logex.Configuration.Text do
   - Entries with no line, from Elixir, are printed on lines 1, 2, 3 and so on.
 
   `read/1` reads the text back to the same entries. Each is on the line on which it was
-  printed. This is how logex makes sure that data is what the text can say. [The round
-  trip](#print/1-the-round-trip) gives the real values that come back changed.
+  printed. This is how logex makes sure that data is what the text can say. The section about
+  the round trip gives the real values that come back changed.
 
   logex prints a `%Logex.Configuration{}` as its elements, merged in line order, as the file
   that declared them has them. A configuration from Elixir has no lines. logex prints its
