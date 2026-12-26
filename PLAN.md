@@ -24354,6 +24354,15 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   - `start/2`'s trigger takes a task's own sample only beside a different one of its
     `single`, as `start/2`'s doc had it and the moduledoc did not.
 
+  A meaning review found places where the pronoun "one" had become the numeral 1, which
+  reads as a value or a length, and `start/2` left out of the checks of a program edited
+  by hand. All are mended.
+
+  *Found, not changed, a question for the maintainer.* After a plain swap of a program's
+  type, a state that lacks an added array of timers or counters is refused by
+  `restart/3`, so no restart gives a way on, where it takes a state that lacks one added
+  timer or counter (decisions 654 and 689). Only a new instance does.
+
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run
 by hand and in CI (549); `-Wunmatched_returns` on beside the flags as built, the 24 sites
@@ -27442,10 +27451,6 @@ Still in the backlog, without a milestone: a real I/O adapter beside `Logex.IO.S
 online edit that changes a tag's type or an array's size.
 
 ---
-
-  A meaning review found places where the pronoun "one" had become the numeral 1, which
-  reads as a value or a length, and `start/2` left out of the checks of a program edited
-  by hand. All are mended.
 
 ## 4. Backlog
 
