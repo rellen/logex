@@ -2037,8 +2037,7 @@ defmodule Logex.Runner do
     reason, and every device that answers is written 0 once more.
   - `{:error, {:clock, cause}}` while the clock of the runner still answers no time. The runner
     stays tripped.
-  - `{:error, {:retain, reason}}` when the write of a cold restart fails (see "The store"
-    below).
+  - `{:error, {:retain, reason}}` when the write of a cold restart fails ("The store").
 
   A restart of a runner that is running is an error of the host. logex decides this when the
   restart arrives. So a restart that is asked while the runner runs is refused, whatever is
