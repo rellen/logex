@@ -24315,6 +24315,12 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
     write of its array is warned only for a coil, or two `cal`s: two `move`s, or a latch
     and its reset, are not.
 
+  A meaning review against the base text and the code found six sentences of the new text
+  that did not say what the code does: the `_` in a number, the zero that did not
+  underflow, what `parse/1` raises, the coil of a write through a tag subscript, the
+  table of writes through the same tags and the elements `bit_writes/1` gives. All six
+  are mended.
+
   *For a later piece*, beside piece 1's: a `"""` text is not raw, so `\r` is written
   `\\r`, and a backtick inside a code span keeps its two backslashes. A claim of the old
   text is run before it is kept: several that read well were wrong.

@@ -105,7 +105,8 @@ defmodule Logex.Parser do
 
   It returns `{:ok, {:routine, {:rungs, rungs}}}` or
   `{:error, {loc, Logex.Parser, reason}}`, where `loc` is `{line, column}`. An argument
-  that is not a list of tokens raises `ArgumentError`.
+  that is not a list raises `ArgumentError`. A token that the parser reads and that is not
+  a tuple of a kind and a location raises it also.
 
   A leaf of the AST holds only the line, `{:name, line, value}`, because the test suite
   compares this shape. The column is for diagnostics only.
@@ -171,8 +172,8 @@ defmodule Logex.Parser do
                   elem(term, 2) == 0.0
 
   @doc """
-  Returns `true` for a real literal that underflowed: its value is 0.0 and the digits of
-  its spelling are not all 0.
+  Returns `true` for a real literal that underflowed: its value is 0.0, and the digits
+  before the exponent of its spelling are not all 0.
 
   `1.0e-400` is such a literal. It is nearer to 0.0 than each double other than 0.0. An
   operand that takes a real refuses it as too near 0.0 for its type. Its leaf is the

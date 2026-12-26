@@ -72,7 +72,8 @@ defmodule Logex.Lexer do
 
   The lexer does not judge these values. The operand that reads each one judges it.
 
-  A number can have 1 `_` between 2 digits, such as `1_000_000` or `2#1010_0000`.
+  A number can have a `_` between any 2 digits, never 2 together, such as `1_000_000` or
+  `2#1010_0000`.
 
   ### The spelling of a literal
 

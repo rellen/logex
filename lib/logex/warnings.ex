@@ -77,16 +77,16 @@ defmodule Logex.Warnings do
   ## Writes through a tag subscript
 
   A write through a tag subscript, `ote lamps[slot]`, can write any element of its array.
-  1 of 2 writes of an array can be through a tag subscript. Then a coil beside a different
-  write gets the warning of a second `ote`. The message gives the array that the write can
-  reach through a tag subscript.
+  If 1 of 2 writes of an array, or each of them, goes through a tag subscript, a coil
+  beside a write that it can meet gets the warning of a second `ote`. The message gives
+  the array that the write can reach through a tag subscript.
 
   This warning is for a coil. So 2 `move`s, or a latch and its reset, do not get it. 2
   `cal`s that write get it.
 
   2 writes of 1 array whose literal subscripts differ in any place never share an element,
-  so they get no warning. 2 coils that can meet get the warning. A write is reported
-  against the earliest write that can meet it.
+  so they get no warning. 2 writes that can meet, 1 of them a coil, get the warning. A
+  write is reported against the earliest write that can meet it.
 
   | Writes | Warning |
   |---|---|
@@ -145,7 +145,7 @@ defmodule Logex.Warnings do
   | Writes | Warning |
   |---|---|
   | 2 coils | The bit already has 1 |
-  | A coil and a different write | No |
+  | A coil and a different write | No, except as in the next row |
   | A bit that a tag numbers, beside a full write of its word | Yes, as for a word array |
   | A literal bit beside a full write of its word | No |
 

@@ -340,8 +340,8 @@ defmodule Logex.Walk do
 
   Each bit that an operand in a `:write` slot names maps, by its path, to the lines of its
   writes. An example of a path is `status.3`. The lines are in rung order, with 1 line for
-  each write. An element of an array that such a slot names is in the result also, such as
-  `g[1]`. `writes/1` counts the write of a bit as the write of its word, `status`.
+  each write. An element that such a slot names with literal subscripts is in the result also,
+  such as `g[1]`. `writes/1` counts the write of a bit as the write of its word, `status`.
 
   The function goes into each block that a `cal` runs, as `writes/1` does: `s1.status.3`
   for the `status.3` of the body. `Logex.Edit` reads it, for a storage bit of a word that
