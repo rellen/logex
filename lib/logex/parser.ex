@@ -1,73 +1,98 @@
 defmodule Logex.Parser do
+  # Published text: decisions 28 (a tree built as data, OE-1), 97 (negative literals,
+  # M3-3), 149 and 150 (reals, based numbers, no -0.0; M5-7 and M5-10), 202 (spellings),
+  # 228 and 231 (doubles near 0.0) and 514 (the host contract). This parser replaced the
+  # one yecc generated; test/fixtures/frontend_golden.txt was first written by that one.
   @moduledoc """
-  Tokens to the parse AST, by recursive descent over the grammar yecc used to generate
-  from, which this replaced.
+  The parser of logex: it reads tokens and returns the parse AST.
 
-      routine  -> rungs                       (empty rungs filtered out)
-      rungs    -> rung | rung rnd rungs
-      rung     -> branch
-      branch   -> elems | '$empty'            (an empty leg is a jumper)
-      elems    -> elem | elem elems
-      elem     -> int_lit | real_lit | name | bst branches bnd
-      branches -> branch | branch nxb branches
+  It is a recursive descent parser of this grammar:
 
-  `rungs/2` and `line_end/3` parse `routine`, `rungs` and `rung`; `branch/2` parses
-  `branch`, `elems` and `elem`, and hands a group's legs to `legs/3`, which parses
-  `branches` and the `bnd` that closes the group.
+  ```text
+  routine  -> rungs                       (empty rungs filtered out)
+  rungs    -> rung | rung rnd rungs
+  rung     -> branch
+  branch   -> elems | '$empty'            (an empty leg is a jumper)
+  elems    -> elem | elem elems
+  elem     -> int_lit | real_lit | name | bst branches bnd
+  branches -> branch | branch nxb branches
+  ```
 
-  As written the grammar is not left-factored; the parser implements its left-factored
-  form, which is LL(1): every decision is made on the next token alone. `branch` is the
-  only production with an empty alternative, and it ends at whatever cannot start an
-  `elem`. yecc used to report a conflict if that stopped being true; nothing does now.
-  What stands in for it is `test/fixtures/frontend_golden.txt`, first written by the yecc
-  front end and matched exactly by this one; `printer_test.exs`'s round-trip properties
-  over every production; and the jumper and unbalanced-delimiter tests in
-  `end_to_end_test.exs`. A new production goes into the printer test's generator and its
-  `@required_shapes` before it lands.
+  | Functions | Rules that they parse |
+  |---|---|
+  | `rungs/2` and `line_end/3` | `routine`, `rungs` and `rung` |
+  | `branch/2` | `branch`, `elems` and `elem`. It gives the legs of a group to `legs/3`. |
+  | `legs/3` | `branches` and the `bnd` that closes the group |
 
-  **A well-formed tree.** `well_formed!/1` is the definition of a well-formed parse tree:
-  exactly the trees `parse/1` can produce, stated once, as data rather than as tokens.
-  `Logex.Compiler.instructionize/2` checks its routine with it on entry, so a tree built
-  as data that no text could have said is a host mistake, an `ArgumentError`, before any
-  stage reads it (OE-1; `docs/organisation.md` §4.9, decision 28):
+  The grammar as this page shows it is not left-factored. The parser uses its
+  left-factored form, which is LL(1): each decision uses the next token only. `branch` is
+  the only rule with an empty alternative. It ends at a token that cannot start an `elem`.
 
-      routine  = {:routine, {:rungs, [rung, ...]}}     the list may be empty
-      rung     = {:rung, [element, ...]}               one element or more
-      element  = {:name, line, word}                   word lexes as one name token
-               | {:int_lit, line, n}                   n an integer, negative too,
-                                                       written as its plain decimal
-               | {:int_lit, line, n, spelling}         spelling lexes as one literal
-                                                       token of n, and is not n's
-                                                       plain decimal
-               | {:real_lit, line, x}                  x a float, written as its plain
-                                                       text, Float.to_string(x)
-               | {:real_lit, line, x, spelling}        spelling lexes as one real
-                                                       token of x, and is not x's
-                                                       plain text
-               | {:branches, [leg, ...]}               one leg or more
-      leg      = [element, ...]                        possibly empty: a jumper
+  No tool checks the grammar for a conflict. These 3 checks do that job:
 
-  Every line is a positive integer. Every name and literal of one rung, inside its groups
-  too, is on one line, the rung's, and each rung is on a line after the rung before it.
-  A rung of nothing but empty groups, `( )`, carries no line, but stands on a line of its
-  own, so the next rung's line is past that one too. It widened when `PLAN.md` §5's
-  negative literals landed (M3-3, decision 97), as `-5` lexes, and widens when its line
-  continuations land, and not before. Decision 149's based literals and `_` separators
-  (M5-7) did not widen it, a literal's leaf holding the value it spells; decision 202 did,
-  a rung keeping a literal's spelling: a literal written other than as the plain decimal
-  of its value, `16#ff`, `1_000`, `007` or `-0`, is the four-element leaf, its spelling
-  last, and one written so, `255` or `-5`, the three-element leaf it always was, so a
-  spelling is held exactly where the text differs from what the value prints as. M5-10
-  (decision 149) widened it by the real literal, `37.5` or `1.5e3`, its leaf
-  `{:real_lit, line, x}` where it is written as the plain text of its float,
-  `Float.to_string/1`'s, the shortest that reads back to it, and `{:real_lit, line, x,
-  spelling}` otherwise, `37.50`, `1.5E3` or `-0.0`, whose value is 0.0, so no leaf holds
-  −0.0 (decision 150). A leaf may hold a subnormal double, `{:real_lit, line, 1.0e-310}`
-  as written or `{:real_lit, line, 5.0e-324, "4.9e-324"}` (decision 228), and a literal no
-  double holds but 0.0 is 0.0 spelled, `{:real_lit, line, 0.0, "1.0e-400"}` (decision
-  231): the parser takes each, and the compiler's slot refuses it. No text yet puts an
-  element on a line other than its rung's, which line continuations will; the compiler
-  already cites an element at its own line, ready for them, but nothing reaches that.
+  - `test/fixtures/frontend_golden.txt`, which this parser matches exactly.
+  - The round-trip properties of `printer_test.exs`, over each rule.
+  - The jumper and unbalanced-delimiter tests in `end_to_end_test.exs`.
+
+  Put a new rule into the generator of the printer test and into its `@required_shapes`
+  before you add it to the parser.
+
+  ## A well-formed tree
+
+  `well_formed!/1` defines a well-formed parse tree: the trees that `parse/1` can return,
+  and no other tree. It states them 1 time, as data and not as tokens.
+  `Logex.Compiler.instructionize/3` checks its routine with it at the start. A tree that
+  no text can give is a wrong argument of the host. It raises `ArgumentError` before a
+  stage reads the tree.
+
+  ```text
+  routine  = {:routine, {:rungs, [rung, ...]}}     the list may be empty
+  rung     = {:rung, [element, ...]}               one element or more
+  element  = {:name, line, word}                   word lexes as one name token
+           | {:int_lit, line, n}                   n an integer, negative too,
+                                                   written as its plain decimal
+           | {:int_lit, line, n, spelling}         spelling lexes as one literal
+                                                   token of n, and is not n's
+                                                   plain decimal
+           | {:real_lit, line, x}                  x a float, written as its plain
+                                                   text, Float.to_string(x)
+           | {:real_lit, line, x, spelling}        spelling lexes as one real
+                                                   token of x, and is not x's
+                                                   plain text
+           | {:branches, [leg, ...]}               one leg or more
+  leg      = [element, ...]                        possibly empty: a jumper
+  ```
+
+  The rules of lines:
+
+  - Each line is a positive integer.
+  - All names and literals of a rung are on 1 line, the line of the rung. That includes
+    the names and literals in its groups.
+  - Each rung is on a line after the line of the rung before it.
+  - A rung of empty groups only, `( )`, holds no line. It still counts as 1 line. The line
+    of the next rung is after that line.
+
+  No source text puts an element on a line other than the line of its rung, because logex
+  has no line continuation. The compiler cites each element at its own line.
+
+  ### The leaf of a literal
+
+  A leaf holds a spelling only if the source text is not the text that the value prints as.
+
+  | Source | Leaf |
+  |---|---|
+  | An integer written as its plain decimal, `255` or `-5` | 3 elements |
+  | An integer written in a different way, `16#ff`, `1_000`, `007` or `-0` | 4 elements, the spelling last |
+  | A real written as the plain text of its float, `37.5` or `1.5e3` | `{:real_lit, line, x}` |
+  | A real written in a different way, `37.50`, `1.5E3` or `-0.0` | `{:real_lit, line, x, spelling}` |
+
+  The plain text of a float is the text that `Float.to_string/1` gives: the shortest text
+  that reads back to the float. The value of `-0.0` is 0.0, so no leaf holds −0.0.
+
+  A leaf can hold a subnormal double, `{:real_lit, line, 1.0e-310}` or
+  `{:real_lit, line, 5.0e-324, "4.9e-324"}`. A literal that no double holds other than 0.0
+  is 0.0 with its spelling, `{:real_lit, line, 0.0, "1.0e-400"}`. The parser accepts each
+  of them. An operand that takes a real refuses them in the compiler.
 
   Outside the host contract, this module takes logex's own data unguarded, and anything
   else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
@@ -76,11 +101,14 @@ defmodule Logex.Parser do
   """
 
   @doc """
-  Returns `{:ok, {:routine, {:rungs, rungs}}}` or `{:error, {loc, Logex.Parser, reason}}`,
-  the shapes yecc returned, with a `{line, column}` location.
+  Reads tokens into a parse tree.
 
-  AST leaves keep only the line, `{:name, line, value}`, because the suite pins that
-  shape; the column is used for diagnostics only.
+  It returns `{:ok, {:routine, {:rungs, rungs}}}` or
+  `{:error, {loc, Logex.Parser, reason}}`, where `loc` is `{line, column}`. An argument
+  that is not a list of tokens raises `ArgumentError`.
+
+  A leaf of the AST holds only the line, `{:name, line, value}`, because the test suite
+  compares this shape. The column is for diagnostics only.
   """
   def parse(tokens) when is_list(tokens), do: rungs(tokens, [])
 
@@ -98,10 +126,12 @@ defmodule Logex.Parser do
       )
 
   @doc """
-  The tree, if `parse/1` could have produced it; otherwise an `ArgumentError` that names
-  the first node, in reading order, that it could not have. The moduledoc gives the
-  shape. One walk of the tree, which lexes each name once, so it is linear in the tree's
-  size and in its depth of nesting.
+  Returns the tree if `parse/1` can return it. If not, it raises `ArgumentError`. The
+  message names the first node, in reading order, that `parse/1` cannot return.
+
+  The documentation of the module gives the shape of a tree. The function walks the tree
+  1 time and lexes each name 1 time. Its cost is linear in the size of the tree and in its
+  depth of nesting.
   """
   def well_formed!({:routine, {:rungs, rungs}} = tree) when is_list(rungs) do
     rungs!(rungs, 0)
@@ -111,43 +141,45 @@ defmodule Logex.Parser do
   def well_formed!(tree), do: refuse!("a tree is {:routine, {:rungs, rungs}}", tree)
 
   @doc """
-  Whether a term is an integer literal, a lexer token, a parse tree's leaf or an IR
-  operand, plain, `{:int_lit, _, value}`, or spelled, `{:int_lit, _, value, spelling}`
-  (decision 202). A guard.
+  A guard: the term is an integer literal. It accepts a lexer token, a leaf of a parse
+  tree or an IR operand, plain, `{:int_lit, _, value}`, or with a spelling,
+  `{:int_lit, _, value, spelling}`.
   """
   defguard is_int_lit(term)
            when is_tuple(term) and tuple_size(term) in 3..4 and elem(term, 0) == :int_lit
 
   @doc """
-  Whether a term is a real literal (M5-10), a lexer token, a parse tree's leaf or an IR
-  operand, plain, `{:real_lit, _, value}`, or spelled, `{:real_lit, _, value, spelling}`.
-  A guard.
+  A guard: the term is a real literal. It accepts a lexer token, a leaf of a parse tree
+  or an IR operand, plain, `{:real_lit, _, value}`, or with a spelling,
+  `{:real_lit, _, value, spelling}`.
   """
   defguard is_real_lit(term)
            when is_tuple(term) and tuple_size(term) in 3..4 and elem(term, 0) == :real_lit
 
   @doc """
-  Whether a term is a literal of either kind, an integer's or, since M5-10, a real's. A
-  guard.
+  A guard: the term is a literal, an integer literal or a real literal.
   """
   defguard is_literal(term) when is_int_lit(term) or is_real_lit(term)
 
   @doc """
-  Whether a term is a spelled real literal of 0.0, `{:real_lit, _, 0.0, spelling}`, which
-  `underflowed?/1` then reads (decision 231). A guard, so that a clause for it costs a
-  literal of any other shape nothing.
+  A guard: the term is a real literal of 0.0 with a spelling,
+  `{:real_lit, _, 0.0, spelling}`. `underflowed?/1` then reads the spelling. Because it is
+  a guard, a clause that uses it adds no cost to a literal of a different shape.
   """
   defguard is_zero_real(term)
            when is_tuple(term) and tuple_size(term) == 4 and elem(term, 0) == :real_lit and
                   elem(term, 2) == 0.0
 
   @doc """
-  Whether a real literal underflowed (decision 231): its value 0.0 and its spelling not a
-  zero, `1.0e-400`, a number nearer 0.0 than any double holds but 0.0 itself, which every
-  slot the literal rules judge refuses as too near 0.0 for its real. Its leaf is the
-  ordinary spelled leaf of 0.0, `{:real_lit, line, 0.0, "1.0e-400"}`, so `well_formed!/1`
-  states it as it states every spelled literal, and the spelling is the flag: a zero is
-  written with its digits before the exponent all 0, `0.0e-400`, `-0.0` or `0_0.0`.
+  Returns `true` for a real literal that underflowed: its value is 0.0 and the digits of
+  its spelling are not all 0.
+
+  `1.0e-400` is such a literal. It is nearer to 0.0 than each double other than 0.0. An
+  operand that takes a real refuses it as too near 0.0 for its type. Its leaf is the
+  usual leaf of 0.0 with a spelling, `{:real_lit, line, 0.0, "1.0e-400"}`, so
+  `well_formed!/1` states it with the other literals. The spelling is the flag. A spelling
+  of the number 0 has only the digit 0 before its exponent, such as `0.0e-400`, `-0.0` or
+  `0_0.0`.
 
       iex> Logex.Parser.underflowed?({:real_lit, 1, 0.0, "1.0e-400"})
       true
@@ -166,8 +198,8 @@ defmodule Logex.Parser do
   defp zero_spelled?(_nonzero), do: false
 
   @doc """
-  A literal's value, whichever its shape: `255` for `16#ff`, and since M5-10 a real's
-  float, `1500.0` for `1.5e3`.
+  Returns the value of a literal of each shape: `255` for `16#ff`, and the float `1500.0`
+  for `1.5e3`.
   """
   def value({:int_lit, _at, value}), do: value
   def value({:int_lit, _at, value, _spelling}), do: value
@@ -175,9 +207,11 @@ defmodule Logex.Parser do
   def value({:real_lit, _at, value, _spelling}), do: value
 
   @doc """
-  An integer literal as it was written, whichever its shape (decision 202): its spelling,
-  `16#ff`, `1_000` or `007`, or for a plain literal the decimal of its value, so that every
-  message that quotes a literal quotes it as written.
+  Returns the text of a literal as the source has it.
+
+  It is the spelling of the literal, such as `16#ff`, `1_000` or `007`. For a plain literal
+  it is the decimal form of the value. Each message that quotes a literal uses this
+  function.
 
       iex> Logex.Parser.spelling({:int_lit, 3, 255, "16#ff"})
       "16#ff"
@@ -190,10 +224,12 @@ defmodule Logex.Parser do
   def spelling({:real_lit, _at, _value, spelling}), do: spelling
 
   @doc """
-  Whether `spelling` is a spelling a literal of value `n` keeps (decision 202): a text the
-  lexer reads as one literal token of `n` that holds it, so one other than `n`'s plain
-  decimal. The one rule for a spelled leaf, of a parse tree (`well_formed!/1`) and of a
-  compiled body (`Logex.Compiler.lowered?/1`).
+  Returns `true` if a literal of the value `n` keeps `spelling`. The lexer must read the
+  text as 1 literal token of `n` that holds it. Such a text is not the plain decimal of
+  `n`.
+
+  This is the only rule for a leaf with a spelling, for a parse tree (`well_formed!/1`)
+  and for a compiled body (`Logex.Compiler.lowered?/1`).
   """
   def spelled?(n, spelling) when is_integer(n) and is_binary(spelling),
     do:
@@ -214,10 +250,11 @@ defmodule Logex.Parser do
   def spelled?(_n, _spelling), do: false
 
   @doc """
-  Whether a float is a real literal written as its plain text (M5-10): the text
-  `Float.to_string/1` gives, the shortest that reads back to it, lexes as the plain token
-  of that very float. −0.0 never is, its text `-0.0` the spelling of 0.0. The one rule for
-  a plain real leaf, of a parse tree and of a compiled body.
+  Returns `true` if a float is a real literal in its plain text: the text that
+  `Float.to_string/1` gives lexes as the plain token of the same float.
+
+  −0.0 is never such a float, because its text `-0.0` is a spelling of 0.0. This is the
+  only rule for a plain real leaf, for a parse tree and for a compiled body.
   """
   def plain_real?(x) when is_float(x),
     do:
