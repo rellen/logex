@@ -77,9 +77,9 @@ defmodule Logex.Warnings do
   ## Writes through a tag subscript
 
   A write through a tag subscript, `ote lamps[slot]`, can write any element of its array.
-  So a coil beside a different write of the array gets the warning of a second `ote`, where
-  1 of the 2 writes is through a tag subscript. The message gives the array that the write
-  can reach through a tag subscript.
+  1 of 2 writes of an array can be through a tag subscript. Then a coil beside a different
+  write gets the warning of a second `ote`. The message gives the array that the write can
+  reach through a tag subscript.
 
   2 writes get no warning if neither is a coil, such as 2 `move`s or a latch and its
   reset. 2 `cal`s that write get the warning.
