@@ -585,9 +585,10 @@ defmodule Logex.Runner do
     process also takes the retained image out of the resource and makes the text, within the
     same limit. So a store that is too large to make and write within the limit is cut off at
     it and reported `:timeout`, and the runner continues to answer.
-  - A write that the disk did not finish in time is killed and fails with `:timeout`. So a
-    stalled disk leaves the runner able to answer, with its outputs at 0 after a trip as
-    usual. But a write that is killed during its rename can still land when the disk answers.
+  - A write at an event that the disk did not finish in time is killed and reported
+    `:timeout`. So a stalled disk leaves the runner able to answer, with its outputs at 0
+    after a trip as usual. But a write that is killed during its rename can still land when
+    the disk answers.
   - The write process is linked to the runner. So a runner that is killed while it writes
     kills the write too. The write does nothing after the file system call that it was in.
   - Each write makes its own `.tmp`, new and exclusively. It deletes what stands at
@@ -775,9 +776,9 @@ defmodule Logex.Runner do
 
   ### A store that cannot be used
 
-  A warm start refuses the store with 1 `ArgumentError`, a line for each problem,
-  `<path>: line <n>: ...`. The runner is not started, and no device is opened. These are the
-  cases:
+  A warm start refuses the store with 1 `ArgumentError`. Each problem of its text has its
+  own line, `<path>: line <n>: ...`. The runner is not started, and no device is opened.
+  These are the cases:
 
   - a file that cannot be read
   - a text that is no store, or a line in no shape of a store
