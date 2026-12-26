@@ -2601,7 +2601,8 @@ add e i y",
 
       for {module, arity, heading} <- [
             {Logex.Edit, 3, "**Its cost.** An accept walks what both programs write."},
-            {Logex.Configuration.Edit, 3, "**Its cost** (decision 513)"},
+            {Logex.Configuration.Edit, 3,
+             "**Its cost.** An accept plans each program type 1 time, and walks what both"},
             {Logex.Runner, 2, "**Its cost** (decision 513)"}
           ] do
         assert doc.(module, :accept, arity) =~ heading
