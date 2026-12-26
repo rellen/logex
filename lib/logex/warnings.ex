@@ -2465,8 +2465,13 @@ defmodule Logex.Warnings do
         {name, shown} <- storage_names(operand, {words, arrays}),
         {:ok, first} <- [Map.fetch(owners, name)],
         from_source?(tags, word_of(name)),
-        do: storage_write(symbol, shown(shown, first), first, line)
+        do: storage_write({symbol, verb(operand)}, shown(shown, first), first, line)
   end
+
+  # Decision 715: a write of a bit whose number a tag holds, `ote w.[n]`, writes the
+  # storage bit only where the tag names it, so it is told that it may.
+  defp verb({:bit_at, _, _, _, _, _}), do: "may write"
+  defp verb(_operand), do: "writes"
 
   # Each storage bit that is a bit of a word, with its spelling as its one-shot writes it.
   defp written_bits(owners, instructions),
@@ -2648,14 +2653,14 @@ defmodule Logex.Warnings do
   defp container_of(name),
     do: binary_part(name, 0, elem(List.last(:binary.matches(name, ".")), 0))
 
-  defp storage_write(symbol, name, {first, owner, _shown}, line),
-    do: storage_write(symbol, name, {first, owner}, line)
+  defp storage_write(by, name, {first, owner, _shown}, line),
+    do: storage_write(by, name, {first, owner}, line)
 
-  defp storage_write(symbol, name, {first, owner}, line),
+  defp storage_write({symbol, verb}, name, {first, owner}, line),
     do:
       warning(
         line,
-        "`#{symbol}` writes `#{name}`, the storage bit of the `#{owner}` " <>
+        "`#{symbol}` #{verb} `#{name}`, the storage bit of the `#{owner}` " <>
           "#{where(first, line)}: the one-shot then fires on the wrong scans"
       )
 

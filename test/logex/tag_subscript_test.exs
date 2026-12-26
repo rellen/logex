@@ -1358,6 +1358,14 @@ defmodule Logex.TagSubscriptTest do
            @wrong}
       ]
 
+    # Decision 715: a bit a tag numbers may be the storage bit, and is told so.
+    defp may_stored(line, symbol, bit, one_shot, at),
+      do:
+        for(
+          {line, message} <- stored(line, symbol, bit, one_shot, at),
+          do: {line, String.replace(message, "` writes `", "` may write `")}
+        )
+
     test "two bits whose literal numbers differ never meet, in one, two and three dimensions" do
       for {apart, twin, told} <- [
             {"xic a ote w[i].3\nxic a ote w[j].4", "xic a ote w[i].3\nxic a ote w[j].3",
@@ -1440,7 +1448,7 @@ defmodule Logex.TagSubscriptTest do
              "xic a ons w[1].3 ote p\nxic a ote w[i].3", stored(19, "ote", "w[1].3", "ons", 18)},
             {"xic a ons w[1].3 ote p\nxic a ote w[i].04",
              "xic a ons w[1].3 ote p\nxic a ote w[i].[n]",
-             stored(19, "ote", "w[1].3", "ons", 18)},
+             may_stored(19, "ote", "w[1].3", "ons", 18)},
             {"xic a ons g[1,1].3 ote p\nxic a ote g[i,1].4",
              "xic a ons g[1,1].3 ote p\nxic a ote g[i,1].3",
              stored(19, "ote", "g[1,1].3", "ons", 18)},

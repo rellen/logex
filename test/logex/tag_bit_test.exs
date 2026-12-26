@@ -696,7 +696,7 @@ defmodule Logex.TagBitTest do
                  "xic a ons w.3 ote p\nxic a ote w.[n]"
              ) == [
                {6,
-                "`ote` writes `w.3`, the storage bit of the `ons` on line 5: the one-shot then " <>
+                "`ote` may write `w.3`, the storage bit of the `ons` on line 5: the one-shot then " <>
                   "fires on the wrong scans"}
              ]
     end

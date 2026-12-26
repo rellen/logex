@@ -1927,7 +1927,7 @@ $ mix run instructions-bitwise-warnings.exs
     var_output p bool
     xic eye ons out.3 ote p
     xic eye ote out.[sel]
-      line 6: warning: `ote` writes `out.3`, the storage bit of the `ons` on
+      line 6: warning: `ote` may write `out.3`, the storage bit of the `ons` on
       line 5: the one-shot then fires on the wrong scans
 14  var_input eye bool
     var_output out word

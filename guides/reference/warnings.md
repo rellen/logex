@@ -383,7 +383,7 @@ changes the scan of the next pulse.
 
 | Part | Rule |
 |---|---|
-| Message | `` `<mnemonic>` writes `<bit>`, the storage bit of the `<one-shot>` on line <n>: the one-shot then fires on the wrong scans ``, or `in this rung` in place of `on line <n>` |
+| Message | `` `<mnemonic>` writes `<bit>`, the storage bit of the `<one-shot>` on line <n>: the one-shot then fires on the wrong scans ``, or `in this rung` in place of `on line <n>`. For a write of a bit with its number in a tag, `may write` is in place of `writes`. |
 | Cause | An instruction that is not the one-shot, and that can write its storage bit. That is a write of any kind: an `ote`, an `otl`, an `otu`, or a write of the word of the bit. It is also a write through a tag that can write the storage bit. |
 | `<one-shot>` | `ons`, `osr` or `osf` |
 | Order | Each such write gets the warning, before the one-shot in the text or after it. |
@@ -997,7 +997,7 @@ $ mix run warnings-writes.exs
       22  xic stop move panel status
       23  xic jog otl status.[n]
     line 22: warning: `move` writes `status.3`, the storage bit of the `ons` on line 21: the one-shot then fires on the wrong scans
-    line 23: warning: `otl` writes `status.3`, the storage bit of the `ons` on line 21: the one-shot then fires on the wrong scans
+    line 23: warning: `otl` may write `status.3`, the storage bit of the `ons` on line 21: the one-shot then fires on the wrong scans
 28  writes with tags as subscripts to a storage bit in an array
       21  xic start ons edges[1,1] ote kick
       22  xic stop ote edges[i,1]
