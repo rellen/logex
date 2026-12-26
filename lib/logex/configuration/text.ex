@@ -1646,6 +1646,8 @@ defmodule Logex.Configuration.Text do
   defp initial!(type, initial, entry) when type in @reals and is_float(initial),
     do: real_value!(Declarations.holds?(type, initial), entry)
 
+  @unlisted "an array global's initial value is nil or a list of its elements' values"
+
   # M5-11: an array's initial list, a literal an element, each as a global's own value is,
   # and never empty, since a line with no initial value says nil.
   defp initial!({:array, type, _dims}, [_ | _] = initial, entry),
@@ -1653,21 +1655,18 @@ defmodule Logex.Configuration.Text do
 
   defp initial!({:array, _type, _dims}, nil, _entry), do: :ok
 
-  defp initial!({:array, _type, _dims}, _initial, entry), do: unlisted!(entry)
+  defp initial!({:array, _type, _dims}, _initial, entry), do: unsaid!(@unlisted, entry)
 
   defp initial!(_type, initial, entry), do: count!(initial, entry)
 
   defp listed!(true, type, initial, entry), do: Enum.each(initial, &element!(type, &1, entry))
 
-  defp listed!(false, _type, _initial, entry), do: unlisted!(entry)
+  defp listed!(false, _type, _initial, entry), do: unsaid!(@unlisted, entry)
 
   # A line has no word for an element with no value: print/1 wrote nothing for a nil, so
   # that `[1, nil, 2]` read back as `[1, 2]`.
-  defp element!(_type, nil, entry), do: unlisted!(entry)
+  defp element!(_type, nil, entry), do: unsaid!(@unlisted, entry)
   defp element!(type, value, entry), do: initial!(type, value, entry)
-
-  defp unlisted!(entry),
-    do: unsaid!("an array global's initial value is nil or a list of its elements' values", entry)
 
   defp real_value!(true, _entry), do: :ok
 
