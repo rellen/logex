@@ -808,15 +808,15 @@ defmodule Logex.DocsTest do
                {"site: no page in doc/: the site was not built\n", 1}
     end
 
-    test "the repository's list names the five warnings and five dead links of the module " <>
-           "text, and nothing of a page" do
+    test "the repository's list names the three warnings of the module text, no dead link, " <>
+           "and nothing of a page" do
       listed =
         for line <- String.split(File.read!(Path.join(@root, "docs/site-warnings.txt")), "\n"),
             line != "" and not String.starts_with?(line, "#"),
             do: line
 
       {dead, warnings} = Enum.split_with(listed, &String.starts_with?(&1, "api-reference.html: "))
-      assert {length(warnings), length(dead)} == {5, 5}
+      assert {length(warnings), length(dead)} == {3, 0}
       assert Enum.all?(warnings, &String.starts_with?(&1, "Logex."))
     end
 

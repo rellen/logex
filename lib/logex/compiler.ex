@@ -312,7 +312,7 @@ defmodule Logex.Compiler do
   operand signature. `cal` maps to the marker `:block`, because its signature is the
   signature of the block (`signature/2`).
 
-  Each key must have a `### \`mnemonic\`` stanza in `docs/naming.md`.
+  Each key must have a `### \\`mnemonic\\`` stanza in `docs/naming.md`.
   `Logex.NamingTest` makes sure of this.
   """
   def instructions, do: @instructions

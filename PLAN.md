@@ -24283,6 +24283,42 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
     no warnings, and `docs/architecture/loader-and-compiler.md` that a block's warnings go
     to the first program that holds it.
 
+  **DOC-2 as built, piece 2** (2026-12-26, branch `rv43` over `ea45427`). The
+  `@moduledoc`, `@doc` and `@typedoc` text of the lexer, the parser, the printer, the
+  compiler, the declarations, the walk and the warnings, rewritten; no code and no code
+  comment changed but a comment above each text naming the decisions it cited. About
+  11,500 words before and 13,800 after, as compiled. `scripts/prose.exs --kind reference`
+  passes each module but for the contract sentence. `docs/site-warnings.txt` lost two
+  warnings (`Logex.Declarations` names two hidden functions by their files) and five dead
+  links (`Logex.Walk`'s first paragraph), and `docs_test.exs`'s counts with them, 5 and 5
+  to 3 and 0. No other pin changed.
+
+  Text that was wrong or stale, mended:
+
+  - The lexer's: a `\r` in the text was a carriage return in the published page;
+    `tokenize/1` gave "the three shapes" and listed two; the history of the leex lexer,
+    whose "nine things differ" left out the reals and the subscripts, dropped.
+  - The printer's: not every node that is no parse tree raises, names, spellings and
+    lines not being checked, so `{:name, 1, "a b"}` prints; `instructionize/2` for
+    `instructionize/3`, in the parser's too; a quotation of a vendor's guide with no
+    source, dropped.
+  - The compiler's: `lowered?/1` is no check of a type given, `recompiled/4` alone being
+    one; `instructionize/3` returns a `%Logex.FbType{}` too; `lowered?/1` compares
+    `reals` and `arrays` too, and takes an instance of any built-in type, not `ton`'s.
+  - The declarations': `table/0`'s kinds left out `:real` and `:bit_string`;
+    `conversion/2` the real conversions; `literal_misfit/4` quoted words that no message
+    has; `either/1`'s example ended in `:ulint` for `:lword`.
+  - The walk's: a preset is in nanoseconds for a long timer, not milliseconds;
+    `bit_writes/1` and `element_writes/1` reach into a `cal`'s block too.
+  - The warnings': the list left out an array of instances' elements no instruction runs
+    and a comparison at a real's limit; a write through a tag subscript beside another
+    write of its array is warned only for a coil, or two `cal`s: two `move`s, or a latch
+    and its reset, are not.
+
+  *For a later piece*, beside piece 1's: a `"""` text is not raw, so `\r` is written
+  `\\r`, and a backtick inside a code span keeps its two backslashes. A claim of the old
+  text is run before it is kept: several that read well were wrong.
+
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run
 by hand and in CI (549); `-Wunmatched_returns` on beside the flags as built, the 24 sites
