@@ -1,522 +1,311 @@
 defmodule Logex.Configuration.Edit do
-  # Published text: OE-1, OE-2, M4-2, M5-13, M6-7, RV-3 and RV-10; docs/organisation.md §4.9;
-  # fixes F5, F11 and F15; decisions 20, 25, 27, 40, 43 to 45, 49, 55 to 66, 96, 129, 139, 157,
-  # 188, 200, 232, 244, 278, 302, 315, 339 to 341, 343, 347, 374, 386 to 388, 422 to 424 and
-  # 428, and the review after Milestone 6.
   @moduledoc """
-  Changes a configuration that runs, as a staged online edit of the whole plant.
+  A staged edit of a running configuration (OE-2, `docs/organisation.md` §4.9, "OE-2's
+  design"): a candidate configuration is accepted against the resource that runs the
+  original, `%Logex.Runtime{}`, tested in it, untested, and assembled or cancelled, with
+  `Logex.Edit`'s steps and report over a whole plant (decision 59). Every step is taken
+  between two cycles and returns a report.
 
-  This module is part of the [host contract](host-contract.md).
+      {:ok, edit, forecast}     = Logex.Configuration.Edit.accept(runtime, candidate)
+      {edit, runtime, report}   = Logex.Configuration.Edit.test(edit, runtime)   # the candidate runs
+      {edit, runtime, report}   = Logex.Configuration.Edit.untest(edit, runtime) # the original again
+      {edit, runtime, report}   = Logex.Configuration.Edit.test(edit, runtime)
+      {config, runtime, report} = Logex.Configuration.Edit.assemble(edit, runtime)
 
-  ## The steps
-
-  You give a [candidate](glossary.md#candidate) configuration to take the place of the
-  original, the configuration that a resource (`%Logex.Runtime{}`) runs. You accept the
-  candidate against that resource, test it in the resource, untest it, and assemble or cancel
-  the edit. The steps and the [report](glossary.md#report) are those of `Logex.Edit`, over a
-  whole plant. Each step runs between 2 cycles and returns a report.
-
-  ```elixir
-  {:ok, edit, forecast}     = Logex.Configuration.Edit.accept(runtime, candidate)
-  {edit, runtime, report}   = Logex.Configuration.Edit.test(edit, runtime)   # the candidate runs
-  {edit, runtime, report}   = Logex.Configuration.Edit.untest(edit, runtime) # the original again
-  {edit, runtime, report}   = Logex.Configuration.Edit.test(edit, runtime)
-  {config, runtime, report} = Logex.Configuration.Edit.assemble(edit, runtime)
-  ```
-
-  | Step | Taken from | `Logex.Runtime.cycle/3` then runs | What the step does to the resource |
+  | Step | Taken from | `Logex.Runtime.cycle/3` then runs | The resource |
   |---|---|---|---|
-  | `accept/2` | no edit | the original | reads it for the forecast, and does not change it |
-  | `test/2` | accepted, untested | the candidate | switches it to the candidate |
-  | `untest/2` | testing | the original | switches it back |
-  | `assemble/2` | testing | the candidate, and the edit ends | prunes it to the candidate |
-  | `cancel/2` | accepted | the original, and the edit ends | changes only its generation, and the report is `[]` |
-  | `cancel/2` | untested | the original, and the edit ends | prunes it to the original |
-
-  The resource carries the configuration that it runs, so the host chooses nothing to scan.
-  `running/1` gives the configuration that a cycle runs, and the host keeps the runtime that
-  each step returns. A `Logex.Runtime.restart/2` during an edit keeps the stage of the edit.
-
-  ## Accept
-
-  `accept/2` reads the running configuration from the resource. It checks the candidate
-  against that configuration and the resource, and changes nothing.
-
-  Its [forecast](glossary.md#forecast) is the report that a test at that moment gives. logex
-  computes the switch over the resource as it is, and discards the result. A later test reads
-  the resource as it is at that later time.
-
-  ### What accept refuses
-
-  The accept returns `{:error, diagnostics}` at stage `:edit` for what can change only with a
-  restart:
-
-  - A task that is added or removed, the line of the continuous task included.
-  - A task that becomes continuous, or a continuous task that becomes timed, with the same
-    name. This is the only refusal for that task, so no instance that names it is reported as
-    moved.
-  - A task whose `single` is added, removed or changed.
-  - An event task whose interval is added or removed.
-  - An instance that both configurations run as 1 type, and that moves to a different task,
-    or to or from no task.
-  - A global whose type changes.
-  - A change of located I/O.
-  - In each program type that an instance runs as that type in both configurations, every
-    change of type that `Logex.Edit` refuses. A member is named by its path.
-
-  For the move of an instance, an instance with no task and an instance `with` the continuous
-  task are in 1 place. So you can add or remove `with main` on such an instance, and it does
-  not move. A refusal names the continuous task where the configuration declares it.
-
-  For located I/O, a located global that is added, removed or moved is refused. So is a
-  global that gets a location, or loses it. A device is only the prefix of the names of its
-  points.
-
-  A located array is compared by the range that its elements occupy, `card.i.0` to
-  `card.i.7`. So an array that grows or shrinks is refused for its range, and only for its
-  range. An unlocated array that grows is refused for its type.
-
-  ### The sequence of the refusals
-
-  - The refusals of the configuration come first. They are in the `file` of the candidate, in
-    the sequence of the lines of their elements.
-  - An element that only the running configuration has comes last, with no line. Its message
-    names its line in the running configuration. The removed tasks come before the removed
-    located globals, both in the sequence of that configuration.
-  - Then come the refusals of the program types. The types are in the sequence of their first
-    such instance in the candidate. The refusals of a type are in its `file`.
-
-  A warning in the candidate does not stop the accept.
-
-  The accept also refuses some connections with a held point. The section
-  [A held point stays held](#module-a-held-point-stays-held) gives these rules:
-
-  - A hold sets a `var_output` whose type is not the type of the point.
-  - A hold sets a `var_output` that a rung of its program reads.
-  - A hold sets a `var_output` that the configuration that starts also wires to a different
-    point.
-
-  A refusal of a connection of the candidate is at its line, among the other refusals. A
-  refusal of a connection of the running configuration, which an untest holds, comes later.
-  It comes after the other refusals of the configuration and before those of the program
-  types. Its message
-  names its line in the running configuration.
-
-  ## A switch
-
-  A [switch](glossary.md#switch) is a `test/2` or an `untest/2`. It moves the resource from
-  the configuration that stops to the configuration that starts, and writes that
-  configuration into the resource, which then runs it. It prunes nothing, with 1
-  exception: see [The first test](#module-the-first-test).
-
-  ### The first test
-
-  At the first test of an edit, the resource runs the original, and it holds no data of this
-  edit. So an instance that is set aside, or a global that the original does not declare, is
-  from an earlier edit. That edit was accepted over the same resource with a different
-  candidate, and it never ended.
-
-  The switch drops these before it starts anything, as a prune does:
-  `{:instance_pruned, name, type}` and `{:pruned, name, value}`. So no instance comes back,
-  and no global keeps a value, that the programs of this edit never ran. A candidate that
-  runs or declares it again starts it as `Logex.Runtime.start/1` does.
-
-  ### A kept instance
-
-  A kept instance is an instance that both configurations run as 1 program type. It moves by
-  the switch of `Logex.Edit` for 1 instance, with 1 plan for each program type and direction,
-  built at accept. Its reports are named by its path, as in `m1.t1`.
-
-  - The switch merges each global into the state of the instance by the `var_external` tags
-    of the program that stops.
-  - After the switch, it splits off each `var_external` of the program that starts. It also
-    splits off each `var_external` of the program that stops that the other program does not
-    declare. So the state of no instance holds a global.
-  - The plan knows the `var_external` tags. So no start rule starts one, and no
-    `:initial_changed` names one.
-
-  No switch writes a global:
-
-  - A `var_external` of the program that starts can be an ordinary tag of the program that
-    stops, or a tag that it does not declare. The switch drops that value of the instance, as
-    `{:joined, path, {own, global}}`, where `own` is nil if it had none. The instance reads
-    the shared global from its next scan.
-  - A `var_external` of the program that stops can be an ordinary tag of the program that
-    starts. That tag then keeps the value of the global, as `{:left, path, value}`.
-
-  ### The timers of a kept instance
-
-  A timer resumes from the clock of the resource. The switch gives the instance that clock as
-  its `now`, and it reads the `now` of the instance first. The rules are those of
-  `Logex.Edit`. The time of a timer runs only while a program that runs it holds the
-  instance. It does not run while the instance is set aside.
-
-  - A switch with no scan of the instance and no time since the last switch of this edit only
-    gives the instance back. It goes back to the program that held it before. The switch
-    gives back what the last switch moved, and resumes nothing more.
-  - Each other switch ends the hold of the program that stops, with or without a scan,
-    whichever program scanned last. A timer can be one that the program that stops does not
-    run and the program that starts runs. That hold alone resumes it, and the time before the
-    hold is caught up. So a timer comes back with exactly the time that it had, by the clock of the
-    resource.
-  - The `elapsed_ms` of a step moves no clock. So each switch occurs at the `now` of the
-    resource, which is the time of its last cycle. The time from that cycle to the step goes
-    to the program that holds the instance after the step. The `last` of a timer is never
-    past the `now` of its instance.
-
-  ### An instance that a switch adds or brings back
-
-  This rule is for an instance that only the configuration that starts runs. It is also for
-  an instance that the started configuration runs as a different program type, which can run
-  on a different task.
-
-  - If an earlier switch of this edit set the instance aside, it comes back as it was, as
-    `{:instance_back, name, type}`. Its `now` is that of the resource.
-  - If not, logex starts it as `Logex.Runtime.instance/1` does, and drops its `var_external`
-    tags as `Logex.Runtime.start/1` does, as `{:instance_added, name, type}`.
-
-  In an instance that comes back, a timer that timed when the instance was set aside resumes.
-  It resumes by the time for which the instance was aside, and only by that time. This is so
-  at any depth. It is so for an element of an array of timers or of instances of a user block
-  too, such as `c1.lube[1]` or `c1.oil[1].lube`. The report gives `:resumed` by the path of
-  the timer, because the edit stopped the instance, not its logic. The timer catches up the
-  time for which the program that held the instance before held it.
-
-  ### What a switch sets aside
-
-  An instance that only the configuration that stops runs is set aside, as is the old state
-  of a retyped instance. It stays unused and is never scanned:
-  `{:instance_stopped, name, type}`.
-
-  ### Globals
-
-  - A global that only the configuration that starts declares starts at
-    `Logex.Configuration.initial/1`, as `{:added, name, value}`. This occurs at the switch
-    that first finds it missing.
-  - A global that only the configuration that stops declares stays unused. So an instance
-    that is set aside and reads it finds it if it comes back.
-  - A kept global whose initial value changed keeps its value until a restart
-    (`Logex.Runtime.restart/2`) starts it. The report is
-    `{:initial_changed, name, {old, new}}`.
-  - A kept global can get `retain`, or lose it, by the edit. It keeps its value, and nothing
-    is written. The report is `{:retain_added, name, value}` or
-    `{:retain_removed, name, value}`, with the value that it holds. The next warm restart
-    keeps that value, or puts back the initial value. `non_retain` and no qualifier are the
-    same.
-
-  ### Tasks
-
-  A task whose interval changed is next due at `min(next_due, now + new interval)`, as
-  `{:interval, task, {old, new}}`. The report also gives `{:next_due, task, {from, to}}` if
-  this moves it. Here, `now` is the time of the step:
-
-  - It is the `now` of the resource plus the `elapsed_ms` since its last cycle. `test/3` and
-    `untest/3` take `elapsed_ms`, and `accept/3` takes it for its forecast. It is 0 if you do
-    not give it.
-  - So a host whose clock moved on since the last cycle, as that of `Logex.Runner` does,
-    counts the new interval from the edit.
-  - The step moves no clock. The `now` of the resource and that of a resumed timer stay the
-    time of the resource.
-  - The last sample of the trigger stays, so no switch fires an event.
-
-  A task whose priority changed is reported as `{:priority, task, {old, new}}`. The sort of
-  the next cycle reads it, so it needs no state.
-
-  A task whose watchdog changed is reported as `{:watchdog, task, {old, new}}`, in ms, with
-  500 for no watchdog. So a line that had none and that gets `watchdog 500` reports nothing.
-  The runner reads the watchdog at each step that it times, and the resource holds no state
-  for it.
-
-  ### The sequence of the instances and the tasks
-
-  The sequence of the instances on each task, and of the tasks, is configuration, not state.
-  So you can change it. A change is reported if the names that both configurations have there
-  change their sequence among themselves: `{:order, task, names}`.
-
-  - For the instances of a timed task, `task` is the name of that task.
-  - For the instances with no task, `task` is `:none`, or the name of the continuous task if
-    one is declared. Under that name, those instances and the instances `with` it are 1
-    sequence.
-  - `:tasks` is the sequence of the timed tasks. The place of the continuous task among them
-    is no sequence, because it is never due and takes part in no tie.
-  - `names` is every name there, in its new sequence.
-
-  The switch derives the wiring again from the configuration that starts. So an instance
-  reads a new connection of a `var_input` at its next scan.
-
-  ## Held outputs
-
-  A configuration drives a global if a connection copies out a `var_output` that its program
-  writes (`Logex.Walk.writes/1`). It also drives it if a program writes it through a
-  `var_external`.
-
-  A step can stop a configuration that drives a global, and start one that declares it and
-  does not drive it. The global then holds its value. Every step of that direction reports
-  it: `{:held, global, value}`. The value is its value in the resource. For an output point,
-  the outputs of the next cycle give it.
-
-  A program that stops can write a `var_output` that the program that starts does not. A
-  connection can copy it out, and it then copies out a frozen value. So its point holds too.
-
-  Each `var_output` of a kept instance is also reported by its path, as
-  `Logex.Edit` reports it. So a held point is named 2 times: as the point that the operator
-  sees, and as the output that the programmer changed.
-
-  A test, its forecast and an assemble report what the original drives and the candidate does
-  not. An untest, and a cancel after an untest, report the reverse. logex reads both from the
-  2 configurations alone, 1 time at accept.
-
-  ## A held point stays held
-
-  A connection can copy out a `var_output` that no rung of its program writes. It copies its
-  frozen value out at every cycle. Such a connection of the configuration that a switch
-  starts can drive a held global, or an element of an array held whole. Then the `var_output`
-  starts at the value of the global, as `{:holds, "m2.aux", 0}`, by the path of the instance.
-  So the point holds, as the forecast and every report say, until a rung writes the
-  `var_output`.
-
-  This applies to these:
-
-  - A `var_output` that the candidate wires for the first time, in a kept instance.
-  - A `var_output` in an instance that the switch adds or retypes.
-  - An element of an array `var_output`, as in `{:holds, "m2.o[1]", 0}`.
-
-  In a kept instance, logex writes the `var_output` before the switch of the plan if the state
-  holds it. Then the reports of the switch are of the value after the write. If only the
-  program that starts declares it, logex writes it after the switch of the plan.
-
-  A `var_output` that already holds the value is not written.
-
-  ### An array wired whole
-
-  In the configuration that a switch starts, an array `var_output` wired whole drives only
-  the elements that its program writes. If the program writes any element through a tag
-  subscript, it drives the whole array. So each element that it copies out frozen is held, as
-  in `{:holds, "m1.o[2]", 0}`.
-
-  In the configuration that a switch stops, it drives the array whole if its program writes
-  any element of it. But take an element that a kept instance copies out frozen through the
-  same connection in both configurations. Neither direction holds it, because it does not
-  change.
-
-  ### A point that a new connection copies out
-
-  A point also holds in this case. The configuration that a switch starts copies it out
-  frozen and does not otherwise drive it, and 1 of these is true:
-
-  - The configuration that stops does not make that connection.
-  - It makes the connection, but of an instance that it runs as a different type.
-
-  The report is `{:held, global, value}`, as for other held points. These are examples:
-
-  - A point rewired from a `var_output` that no rung writes to a different one: `m1.aux k2`
-    becomes `m1.aux2 k2`.
-  - A point that no connection drove, newly wired from such a `var_output`.
-  - A point that a retyped instance copies out through the same connection in both, where the
-    `var_output` of the new type is a different one.
-
-  This applies to a scalar, to an element, and to each element of an array wired whole that
-  its program does not write. It applies in both directions, an untest included. So the point
-  keeps its value until a rung writes the `var_output`.
-
-  ### A `var_output` of a different type
-
-  A `var_output` whose type is not the type of its point cannot hold every value of the
-  point. So accept refuses its connection. This includes a connection of a point of the
-  [previous kind](#module-a-point-that-a-new-connection-copies-out). The message says that
-  the candidate holds the global, or that an untest holds it.
-
-  A connection of a kept instance that both configurations make is excepted. It copied the
-  value of the point out, so it holds that value from the first run of the instance on.
-  Before that run, a `var_output` whose type does not hold the value of the point stays as it
-  is.
-
-  ### A `var_output` that a rung reads
-
-  The accept refuses a connection for which a hold sets a `var_output` that a rung of its
-  program reads, as in `xic aux ote lamp`. These are reads of the `var_output`:
-
-  - A read of the tag in any slot that reads, for example by a compare, an add or a move.
-  - For an element of an array: a read of `o[1]`, of `o[i]`, or of any element through a tag
-    subscript. A read of a bit of it, such as `w.3`, counts too.
-  - A read of the tag as a tag subscript or a bit number in any slot, a slot that writes
-    included: `xic a[idx]`, `ote o[idx]` or `xic w.[n]`.
-  - For an array `var_output` held whole: a read of any element of it.
-
-  The reason is that the hold turns the lamp off, and the report says only that `aux` holds:
-
-  ```text
-  `m1.aux` is a var_output no rung of `motor` writes and line 9 of `motor` reads, wired to `k2`, a global the candidate holds: ...
-  ```
-
-  A connection of a kept instance that both configurations make is excepted. It holds the
-  value of the point from the first run of the instance on.
-
-  - The accept still refuses it if the `var_output` that a rung reads holds a value that is
-    not the value of its point. Only a start or a restart before that first run leaves such a
-    value.
-  - The accept takes it after the instance ran.
-  - No switch starts such a `var_output` at the value of its point. So a restart after accept
-    leaves it as it is.
-
-  The message of the first of these is like this:
-
-  ```text
-  ... and holds 0 where `k2` holds 1 until `m1` first runs after a start or a restart: ...
-  ```
-
-  ### A `var_output` wired to 2 points
-
-  The accept refuses a connection whose `var_output`, or an element of it, the configuration
-  that starts also wires to a different point. For example, `m1.aux` is held at the 0 of
-  `k3` and wired to `k2` at 1. Such a hold moves `k2` while every report says only that `k3`
-  holds, so the accept refuses it:
-
-  ```text
-  `m1.aux` is a var_output no rung of `motor` writes, wired to `k3`, a global the candidate holds, and to `k2`: holding it would move `k2`, so a held point is wired to a var_output that drives another point only with a restart
-  ```
-
-  This includes an element that is wired alone and also in its array wired whole, in both
-  directions. The connections of a kept instance that both configurations make are excepted,
-  because they hold 1 value, that of the `var_output`.
-
-  ### The next switch gives holds back
-
-  The next switch of the same edit first gives back each write of a hold, in an instance that
-  both configurations run as 1 type. It does so only where the `var_output` still holds what
-  the hold wrote, with no restart since. The report is `{:hold_undone, "m1.aux", 1}`, as a
-  resume is given back. So a test and an untest with no cycle between them leave the state as
-  it was. No copy-out of the configuration that starts meets the hold of the other.
-
-  The next switch sets aside an instance that this switch adds or brings back. The switch
-  after that takes its hold again.
-
-  logex reads a restart from the restart count of the resource. Each
-  `Logex.Runtime.restart/2` increases that count by 1. So no cycle after the restart, and no switch before the
-  first scan of the instance, makes a give-back overwrite what the restart left.
-
-  Assemble and cancel report each held point too. They start each such `var_output` of the
-  configuration that they keep at the value of its point again, if it holds a different
-  value. Only a restart since the last switch leaves a different value. The report is
-  `{:holds, "m1.aux", 0}`, so the point holds as they report.
-
-  ## Assemble and cancel
-
-  Assemble (from test) and cancel (after an untest) are not switches. Each prunes the
-  resource to the configuration that it keeps:
-
-  - Each kept instance is pruned by the plan of its type, by path, as `Logex.Edit` prunes an
-    instance.
-  - Every instance that is set aside is pruned: `{:instance_pruned, name, type}`.
-  - Every global that the kept configuration does not declare is pruned:
-    `{:pruned, name, value}`.
-
-  Each prune also drops whatever an instance of the kept configuration holds that its running
-  program does not declare. This is so at any depth, and whatever put it there, for example a
-  tag that a superseded edit switched in: `{:pruned, "m1.spare", 4}`. The report names it by
-  its path, with the kind of `Logex.Edit`.
-
-  A cancel from accept changes only the generation of the resource, which it increases by 1,
-  and reports `[]`. So what a superseded edit left stays, unused. The first test of the next
-  edit, its next prune or a restart drops it.
-
-  ## A restart during an edit
-
-  A restart restarts the instances of the configuration that the resource runs. It drops the
-  instances that are set aside, and the globals that only the other configuration declares.
-  It keeps the generation and the stage of the edit. The next switch starts again what the
-  restart dropped, with `:instance_added` and `:added`.
-
-  The restart increases the restart count of the resource. So the next switch gives back none
-  of the holds of the last switch. The next assemble or cancel holds each held point again.
-
-  ## The report
-
-  A report is a sorted list of `{kind, name, detail}`, with at most 1
-  [entry](glossary.md#entry) for each kind and name. The set of kinds is open: a host must
-  accept a kind that it does not know. A global, a task or an instance is named by its name,
-  because they share 1 namespace. Anything inside an instance is named by its path.
-
-  The switch and the prune of each kept instance give the kinds of `Logex.Edit`, by path, as
-  in `{:preset, "m1.t1", {5000, 6000}}`. The table of that module gives them, for example:
-
-  - A member input that no logic of the program of the instance writes after the edit:
-    `{:unwritten, "m1.lube.r", 1}`.
-  - A path of the instance whose retention the edit changes:
-    `{:retain_added, "t1.boxes", %{...}}`. A global whose retention changes is reported by
-    its name.
-
-  The configuration gives these kinds:
+  | `accept/2` | — | the original | read for the forecast, unchanged |
+  | `test/2` | accepted, untested | the candidate | switched to the candidate |
+  | `untest/2` | testing | the original | switched back |
+  | `assemble/2` | testing | the candidate; the edit ends | pruned to the candidate |
+  | `cancel/2` | accepted | the original; the edit ends | unchanged but for its generation; the report is `[]` |
+  | `cancel/2` | untested | the original; the edit ends | pruned to the original |
+
+  The resource carries the configuration it runs, so the host chooses nothing to scan:
+  `running/1` says what a cycle runs, and the host keeps the runtime each step returns. A
+  `Logex.Runtime.restart/2` during an edit keeps its stage (decision 65).
+
+  **Accept** reads the running configuration from the resource: `accept/2` checks the
+  candidate against it and the resource, and changes nothing. Its forecast is the report a
+  test taken now would give, the switch computed over the resource as it is and thrown
+  away (decision 27); a test taken later reads the resource as it is then.
+
+  It refuses, as `{:error, diagnostics}` at stage `:edit`, what may change only with a
+  restart: a task added or removed, the continuous task's line among them; a task made
+  continuous, or a continuous one made timed, keeping its name, which is that task's one
+  refusal, so no instance that names it is told it moved (decision 129); a task's `single`
+  added, removed or changed; an event task's interval added or removed; an instance both
+  configurations run as one type moved to another task, or to or from none, an instance
+  with no task and one `with` the continuous task being in one place, so that `with main`
+  added or taken away moves nothing, and the continuous task named where it is declared; a global's type; located I/O, a located global
+  added, removed or moved, or a location added to or taken from a global, a device being
+  only its points' prefix, since M5-13 a located array's by the range its elements occupy,
+  `card.i.0` to `card.i.7`, so that one grown or shrunk is refused for its range, and since
+  decision 244 for its range alone, an unlocated array grown for its type (decision 157);
+  and, in each program type an instance runs as that type in
+  both, every type change `Logex.Edit` refuses, a member's by its path. The configuration's
+  own refusals come first, each in the candidate's `file` at its element's line, in line
+  order, an element only the running configuration has last, with no line, its line in the
+  running configuration named in its text, its removed tasks before its removed located
+  globals, each in its order there; then each program type's, in the order of its first
+  such instance in the candidate, each in that type's own `file` (fix F15). A candidate's
+  warnings stop nothing. Since RV-3's review it refuses too a connection that would hold a
+  point from a var_output of another type than the point's (decision 347's hold, below,
+  decision 374), and since decision 388 one that would hold a var_output a rung of its
+  program reads, naming that rung's line, since the hold would change what the rung
+  gives, and since the review of RV-10 one whose var_output the configuration started
+  wires to another point too, naming that point, since the hold would move it
+  (decision 428): a candidate's at its line, among the others, and one of the running
+  configuration that an untest would hold after them, its line there named.
+
+  **A switch**, `test/2` or `untest/2`, moves the resource from the configuration it stops
+  to the one it starts, writes it in the resource, which then runs the latter, and prunes
+  nothing but, at the first test, what an edit this one superseded left (decision 66):
+  - at an edit's first test, the resource runs the original and holds nothing of this
+    edit's, so an instance set aside, or a global the original does not declare, was left
+    by an earlier edit, accepted over the same resource and never ended, under another
+    candidate. It is dropped before the switch, as a prune drops it, `{:instance_pruned,
+    name, type}` and `{:pruned, name, value}`, so that no instance comes back, and no
+    global keeps a value, that this edit's programs never ran: a candidate that runs or
+    declares it again starts it as `Logex.Runtime.start/1` would;
+  - an instance both configurations run as one program type, a *kept* instance, moves
+    through `Logex.Edit`'s per-instance switch, by one plan per program type and
+    direction built at accept (fix F5), its reports named by its path, `m1.t1`. Each
+    global is merged into its state by the var_externals of the program the switch stops,
+    and each var_external of the program started is split off again after, with any of
+    the program stopped's that the one started does not declare, so no instance's state
+    holds one (decisions 45 and 49), and the plan knows them, so no start rule starts one
+    and none is reported as a changed initial value. No switch writes a global: a
+    var_external of the program started that the program stopped declares as its own tag,
+    or not at all, has that own value dropped, `{:joined, path, {own, global}}`, `own` nil
+    where it had none, and reads the shared global from its next scan (decision 55); one of
+    the program stopped that the one started declares as its own tag keeps the global's
+    value as its own, `{:left, path, value}` (decision 25). A timer resumes from the
+    resource's clock, and the switch gives the instance that clock as its `now`, reading
+    the instance's own `now` first (decision 56), by one rule (decisions 339 to 341,
+    `Logex.Edit`'s rules): a timer's time runs only while a program that runs it holds
+    the instance, and not while the instance is set aside. A switch with no scan of the
+    instance and no time since this edit's last one only gives it back to the program
+    that held it before, giving back what that switch moved (fix F11) and resuming
+    nothing more; any other ends the hold of the program it stops, scanned or not,
+    whoever scanned last, and a timer that program does not run and the one started
+    does is resumed by that hold alone, the time before it caught up, so a timer comes
+    back with exactly the time it had, by the resource's clock: a step's `elapsed_ms`
+    moves no clock, so each switch is taken at the resource's `now`, its last cycle's,
+    and the time from that cycle to the step goes to the program the step leaves holding
+    the instance, a timer's `last` never past its instance's `now` (decisions 188 and
+    343);
+  - an instance only the configuration started runs, or one it runs as another program
+    type (decision 43), which may run on another task (decision 61), comes back from
+    aside where an earlier switch of this edit set it aside, as it was, its `now` the
+    resource's and each timer that was timing resumed by the time it was aside alone,
+    at any depth, an element of an array of timers or of a user block's instances among
+    them, `c1.lube[1]` or `c1.oil[1].lube` (since decision 340's review), `:resumed` by
+    its path, since the edit stopped it, not its logic (decision 57), and
+    the time the program that held it before held it is the timer's (decision 340),
+    `{:instance_back, name, type}`; or is started as `Logex.Runtime.instance/1` starts it,
+    its var_externals dropped as `start/1` drops them, `{:instance_added, name, type}`;
+  - an instance only the configuration stopped runs, or the old state of one retyped, is
+    set aside, kept unused and never scanned, `{:instance_stopped, name, type}`;
+  - a global only the configuration started declares starts at
+    `Logex.Configuration.initial/1`, `{:added, name, value}`, at the switch that first
+    finds it missing; one only the configuration stopped declares is kept unused, so an
+    instance set aside that reads it finds it if it comes back; and a kept global whose
+    initial value changed keeps its running value until `Logex.Runtime.restart/2`,
+    `{:initial_changed, name, {old, new}}` (decision 44); and since decision 302 a kept
+    global whose `retain` the edit adds or takes away keeps its value, nothing written,
+    `{:retain_added, name, value}` or `{:retain_removed, name, value}`, the value it holds,
+    which the next warm restart keeps or puts back (decision 278), `non_retain` and no
+    qualifier one;
+  - a task whose interval changed is next due at `min(next_due, now + new interval)`
+    (decision 40), `{:interval, task, {old, new}}`, and `{:next_due, task, {from, to}}`
+    where that moves it, `now` the step's time: the resource's, plus the `elapsed_ms`
+    since its last cycle that `test/3` and `untest/3` take, and `accept/3` for its
+    forecast, 0 unless given, so that a host whose clock has moved on since the last
+    cycle, as `Logex.Runner`'s has, counts the new interval from the edit (decision 139);
+    the step moves no clock, the resource's `now` and a resumed timer's staying the
+    resource's; its trigger's last sample is kept, so no switch fires an event;
+  - a task whose priority changed is reported, `{:priority, task, {old, new}}`: the next
+    cycle's sort reads it, so it needs no state;
+  - a task whose watchdog changed is reported, `{:watchdog, task, {old, new}}`, in ms, 500
+    for none, so `watchdog 500` written where a line had none reports nothing: the runner
+    reads it at each step it times, and the resource holds no state for it (M4-2,
+    decision 129);
+  - the order of the instances on each task, and of the tasks, is configuration, not
+    state, so a reorder is allowed (decision 62) and reported where the names both
+    configurations have there change their order among themselves: `{:order, task,
+    names}`, `task` `:none` for the task-less instances, or the continuous task's name,
+    under which they and the instances `with` it are one order (decision 129), and `:tasks`
+    for the timed tasks, the continuous task's place among them no order, since it is
+    never due and takes part in no tie (decision 129), `names` every name there in its
+    new order;
+  - the wiring is derived again from the configuration started, so a var_input's new
+    connection is read at its instance's next scan.
+
+  **Held outputs** (decisions 20 and 58). A global the configuration a step stops drives,
+  where a connection copies out a var_output its program writes (`Logex.Walk.writes/1`) or
+  a program writes it through a var_external, and the configuration it starts declares
+  and does not drive, holds its value, and every step of that direction reports it,
+  `{:held, global, value}`, its value in the resource, which is what the next cycle's
+  outputs give for an output point. A connection whose var_output the program no longer
+  writes copies out a frozen value, so its point holds too. Each kept instance's own
+  var_outputs come by path beside it, as `Logex.Edit` reports them, so a held point is
+  named both as the point the operator sees and as the output the programmer changed.
+  Test, its forecast and assemble report what the original drives and the candidate
+  does not; untest, and cancel after an untest, the reverse. Both are read from the two
+  configurations alone, once at accept.
+
+  **A held point stays held** (decision 347, the maintainer, 2026-11-01). A connection of
+  the configuration a switch starts whose var_output no rung of its program writes copies
+  that var_output's frozen value out at every cycle, so where it drives a global the
+  switch holds, or an element of an array held whole, the var_output starts at the
+  global's value, `{:holds, "m2.aux", 0}`, by the instance's path, and the point holds as
+  the forecast and every report say until a rung writes it: one the candidate wires for
+  the first time, in a kept instance (written before the plan's switch where the state
+  holds it, so that the switch's own reports of it are of the value after, and after the
+  plan's where only the program started declares it), in an instance it adds or retypes,
+  and an element of an array var_output, `{:holds, "m2.o[1]", 0}`. Since RV-3's review an
+  array var_output wired whole drives, in the configuration a switch starts, only the
+  elements its program writes, unless it writes any through a tag subscript, so that
+  each element it copies out frozen is held so too, `{:holds,
+  "m1.o[2]", 0}`, where until then one element written drove the whole array; in the
+  configuration a switch stops it drives the array whole, as decision 232 has it, but an
+  element a kept instance copies out frozen through that same connection in both is held
+  by neither, since nothing of it changes. Since decisions 386 and 387 (the maintainer,
+  2026-11-01) a point the configuration a switch starts copies out frozen through a
+  connection the one it stops does not make, or makes of an instance it runs as another
+  type, holds too, and is reported `{:held, global, value}` as one decision 347 holds: a
+  point rewired from one var_output no rung writes to another, `m1.aux k2` made `m1.aux2
+  k2`, a point no connection drove that is newly wired from one, and a point an instance
+  the edit retypes copies out through the same connection in both, whose new type's
+  var_output is another (decision 423), a scalar, an element and each element of an
+  array wired whole its program does not write, both ways, an untest's among them
+  (decision 422), so that the point keeps its value until a rung writes the var_output,
+  where until RV-10 it moved at the first cycle with an empty forecast. A var_output that
+  holds the value already is not written. One of another type than its point's cannot
+  hold every value the point may, so accept refuses its connection (decision 374), one
+  decisions 386 and 387 hold among them, told as the one the candidate holds or an untest
+  holds, but a kept instance's own connection that both configurations make, which copied
+  the point's value out and so holds it from the instance's first run on; before that
+  run, one whose type does not hold the point's value is left as it is (decision 374).
+  And since decision 388 accept refuses a connection that would hold a var_output a rung
+  of its program reads, `xic aux ote lamp`, its element `o[1]` or `o[i]`, any element
+  through a tag subscript, or a bit of it, `w.3` (decision 424), and since the review of
+  RV-10 a read in any slot that reads, a compare's, an add's or a move's value among
+  them, and of the var_output as a tag subscript or a bit number in any slot, a write's
+  among them, `xic a[idx]`, `ote o[idx]` or `xic w.[n]`, and of any element of an array
+  var_output held whole, since the hold would turn the lamp off while the report said only
+  that `aux` holds: `` `m1.aux` is a var_output no rung of `motor` writes and line 9 of
+  `motor` reads, wired to `k2`, a global the candidate holds: ... ``. A kept instance's own
+  connection both configurations make is excepted, since it holds the point's value from
+  the instance's first run on; since the review of RV-10 accept refuses it where the
+  var_output a rung reads holds another value than its point now, as only a start or a
+  restart before that first run leaves it, `` ... and holds 0 where `k2` holds 1 until `m1`
+  first runs after a start or a restart: ... ``, takes it once the instance has run, and
+  no switch starts such a var_output at its point's value, so a restart after accept
+  leaves it as it is, as decision 374 leaves its own (decision 424). And since the review of
+  RV-10 accept refuses a connection whose var_output, or an element of one, the
+  configuration started wires to another point too, `m1.aux` held at `k3`'s 0 and wired
+  to `k2` at 1 as well, since the hold would move that other point while every report
+  said only that the first held: `` `m1.aux` is a var_output no rung of `motor` writes,
+  wired to `k3`, a global the candidate holds, and to `k2`: holding it would move `k2`, so
+  a held point is wired to a var_output that drives another point only with a restart
+  ``, an element wired alone and in its array wired whole among them, both ways, a kept
+  instance's own connections both configurations make, which hold one value, the
+  var_output's, excepted (decision 428). The next switch of the same edit
+  first gives back each such write in an instance both configurations run as one type,
+  where the var_output still holds what it wrote and no restart came since, `{:hold_undone,
+  "m1.aux", 1}`, as fix F11 gives back a resume, so that a test and an untest with no
+  cycle between leave the state as it was and no copy-out of the configuration it starts
+  meets the other's hold; an instance the switch adds or brings back is set aside by the
+  next one, and its hold taken again at the one after. A restart is read from the
+  resource's restart count, which each `Logex.Runtime.restart/2` moves on by one, so that
+  no cycle after it, and no switch before the instance's first scan, makes a give-back
+  overwrite what the restart left, where until RV-3's review the instance's `first` stood
+  for it. Assemble and cancel, which report each held point too, start each such
+  var_output of the configuration they keep at its point's value again where it holds
+  another, which only a restart since the last switch leaves, `{:holds, "m1.aux", 0}`, so
+  that the point holds as they report, where until RV-3's review they wrote nothing and
+  the point moved at the var_output's next copy-out.
+
+  **Assemble** (from test) and **cancel** (after an untest) are not switches: each prunes
+  the resource to the configuration it keeps, each kept instance by its type's plan, by
+  path, as `Logex.Edit` prunes one; every instance set aside, `{:instance_pruned, name,
+  type}`; and every global the kept configuration does not declare, `{:pruned, name,
+  value}`. Since decision 315 each prune drops, besides, whatever a kept instance holds
+  that its running program does not declare, at any depth, whatever left it there, a
+  tag an edit this one superseded switched in among it, `{:pruned, "m1.spare", 4}`, by
+  its path as `Logex.Edit`'s kind, where until then only the type's plan pruned it, so an
+  instance the edit retyped kept such a tag until a restart. Cancel from accept changes
+  nothing but the resource's generation, which it moves on by one (decision 64), and
+  reports `[]`, so what a superseded edit left stays, unused, for the next edit's first
+  test, its next prune, or a restart, to drop.
+
+  **A restart during an edit** (decision 65) restarts the instances of the configuration
+  the resource runs, drops those set aside and the globals only the other configuration
+  declares, and keeps the generation and the edit's stage: the next switch starts again
+  what it dropped, `:instance_added` and `:added`. It moves the resource's restart count
+  on, so the next switch gives back none of the last one's holds, and the next assemble or
+  cancel holds each held point again (decision 347, since RV-3's review).
+
+  **The report** is a list of `{kind, name, detail}`, sorted, at most one entry per kind
+  and name, the kinds an open set a host must tolerate. A global, task or instance is
+  named by its own name, since they share one namespace, and anything inside an instance
+  by its path. Each kept instance's switch and prune give `Logex.Edit`'s kinds, by path,
+  `{:preset, "m1.t1", {5000, 6000}}`, as its moduledoc's table says, among them a member
+  input no logic of the instance's program writes any more, `{:unwritten, "m1.lube.r", 1}`
+  (decision 96), and since M6-7 a path of the instance whose retention the edit changes,
+  `{:retain_added, "t1.boxes", %{...}}`, beside a global's by its name (decision 302).
+  The configuration's:
 
   | Kind | Name | Detail | Given by |
   |---|---|---|---|
-  | `:instance_added` | instance | its program type: started as `Logex.Runtime.instance/1` starts it, with no `var_external` | a switch |
+  | `:instance_added` | instance | its program type: started as `Logex.Runtime.instance/1` starts it, holding no var_external | a switch |
   | `:instance_stopped` | instance | its program type: set aside, its state kept unused | a switch |
   | `:instance_back` | instance | its program type: back from aside as it was set aside, its timers resumed | a switch |
-  | `:instance_pruned` | instance | its program type: its state dropped | assemble, cancel, and a first test for what a superseded edit set aside |
-  | `:added` | global | the initial value at which it starts | a switch |
-  | `:initial_changed` | global | `{old, new}`: the running value stays until a restart | a switch |
-  | `:retain_added` | global | the value that it holds, which a warm restart then keeps. Nothing is written | a switch |
-  | `:retain_removed` | global | the value that it holds, which a warm restart then does not keep. Nothing is written | a switch |
-  | `:pruned` | global | the value that it had | assemble, cancel, and a first test for what a superseded edit kept unused |
-  | `:held` | global | its value, which nothing drives, an array's as a list | every step but a cancel from accept |
-  | `:holds` | `instance.member` | the value of the held global, at which a `var_output` that no rung writes, wired to it, starts | a switch, and assemble and cancel where a restart since the switch left it a different value |
-  | `:hold_undone` | `instance.member` | the value that it had before the last switch of the edit started it at the value of a held global | a switch |
+  | `:instance_pruned` | instance | its program type: its state dropped | assemble, cancel; a first test, what a superseded edit set aside |
+  | `:added` | global | the initial value it starts at | a switch |
+  | `:initial_changed` | global | `{old, new}`: the running value is kept until a restart | a switch |
+  | `:retain_added` | global | the value it holds, which a warm restart now keeps; nothing is written (decision 302) | a switch |
+  | `:retain_removed` | global | the value it holds, which a warm restart no longer keeps; nothing is written (decision 302) | a switch |
+  | `:pruned` | global | the value it had | assemble, cancel; a first test, what a superseded edit kept unused |
+  | `:held` | global | its value, which nothing drives any more, an array's as a list | every step |
+  | `:holds` | `instance.member` | the held global's value, which a var_output no rung writes, wired to it, starts at (decision 347) | a switch; assemble and cancel, where a restart since the switch left it another |
+  | `:hold_undone` | `instance.member` | the value it had before the edit's last switch started it at a held global's (decision 347) | a switch |
   | `:interval` | task | `{old, new}`, in ms | a switch |
-  | `:next_due` | task | `{from, to}`, in ms: the move of the next due time | a switch |
+  | `:next_due` | task | `{from, to}`, in ms: decision 40's move | a switch |
   | `:priority` | task | `{old, new}` | a switch |
-  | `:watchdog` | task | `{old, new}`, in ms, 500 for none, which the runner reads | a switch |
-  | `:joined` | `instance.tag` | `{own, global}`: the value of the instance that is dropped, nil for none, and the global that it reads | a switch |
-  | `:left` | `instance.tag` | the value of the global, which the instance then has as its value | a switch |
-  | `:order` | task, `:none` or `:tasks` | the names there in their new sequence | a switch |
+  | `:watchdog` | task | `{old, new}`, in ms, 500 for none: the runner's to read (decision 129) | a switch |
+  | `:joined` | `instance.tag` | `{own, global}`: the own value dropped, nil for none, and the global it reads | a switch |
+  | `:left` | `instance.tag` | the global's value, now the instance's own | a switch |
+  | `:order` | task, `:none` or `:tasks` | the names there in their new order | a switch |
 
-  Apply the writes that a report lists to the resource before its step, and you get the
-  resource after it. These are the writes:
+  The writes a report lists, applied to the resource before its step, give the resource
+  after it: OE-1's by path, as `Logex.Edit`'s moduledoc lists them, and `:instance_added`,
+  `:instance_stopped`, `:instance_back`, `:instance_pruned`, `:added`, `:pruned`,
+  `:next_due`, `:joined`, `:left`, `:holds` and `:hold_undone`, with each kept instance's
+  `switched` and block list as OE-1 states them, and the `now` of a kept instance and of
+  one back from aside the resource's (decisions 56 and 57). A first test's
+  `:instance_pruned` and `:pruned` are written before the rest, since what they drop is gone
+  before the switch, which may start it again under the same name (decision 66), and an
+  instance's `:hold_undone` and `:holds` in the report's order, after its `:added` and an
+  added instance's `:instance_added`. The other kinds state facts. A value is given as a
+  report gives one to a host, an array's, a global's among them, as a list.
 
-  - those of `Logex.Edit`, by path, as its moduledoc lists them
-  - `:instance_added`, `:instance_stopped`, `:instance_back` and `:instance_pruned`
-  - `:added`, `:pruned`, `:next_due`, `:joined`, `:left`, `:holds` and `:hold_undone`
-  - the `switched` and the block list of each kept instance, as `Logex.Edit` states them
-  - the `now` of a kept instance, and of an instance back from aside, which is that of the
-    resource
-
-  Apply the `:instance_pruned` and `:pruned` of a first test before the rest. The switch
-  removes what they name before it starts anything, and it can start it again with the same
-  name. Apply the `:hold_undone` and `:holds` of an instance in the sequence of the report,
-  after its `:added` and after the `:instance_added` of an added instance.
-
-  The other kinds give facts. A report gives a value to a host in one form: an array, the
-  array of a global included, is a list.
-
-  ## Errors
-
-  A wrong argument from the host raises `ArgumentError`. The accept checks these, in this
-  sequence:
-
-  1. The runtime, with the message of `Logex.Runtime`.
-  2. Each program type that the resource runs, in the sequence of their names. The check is
-     that of `Logex.Configuration.check/1` for a program that was edited by hand after it
-     compiled (`Logex.Program.edited_by_hand/1`).
-  3. Its `elapsed_ms`, a non-negative integer, with the words of `Logex.Runtime.cycle/3`.
-  4. The candidate, as `Logex.Runtime.start/1` checks a configuration, with its messages.
-  5. The name of the candidate, which must be the name of the running configuration.
-
-  The check of the candidate includes a candidate that `Logex.Configuration.check/1` refuses.
-
-  A step checks these, in this sequence:
-
-  1. The edit.
-  2. The runtime.
-  3. For a switch, its `elapsed_ms`, as the accept does.
-  4. That the edit is current: its generation, then the configuration that the resource runs.
-  5. The stage, in the words of `Logex.Edit`.
-
-  Every step but accept increases the generation. So logex refuses a step on an edit that
-  ended, or that another edit stepped past.
-
-  2 resources that started from 1 configuration are equal, plain data. So you can do a step
-  of an edit on 1 resource after you accepted it on the other, while their generations agree.
-  This is outside the host contract, as is an edit that you built or changed by hand.
+  **Host mistakes** raise `ArgumentError`, each with a message a test pins. Accept checks
+  the runtime, with `Logex.Runtime`'s own message, and since decision 200 each program
+  type it runs, as `Logex.Configuration.check/1` checks a program edited by hand after it
+  compiled (`Logex.Program.edited_by_hand/1`), in name order; then its `elapsed_ms`, a non-negative
+  integer, in `Logex.Runtime.cycle/3`'s words; then the candidate, as
+  `Logex.Runtime.start/1` checks a configuration, with its messages, a candidate that
+  `Logex.Configuration.check/1` refuses among them (decision 63); then that the candidate
+  keeps the running configuration's name. A step checks the edit, then the runtime, then
+  a switch's `elapsed_ms`, as accept does, then that the edit is current, its generation and then the configuration the resource runs,
+  then the stage, in OE-1's words. The generation (decision 60) is moved on by every step
+  but accept, so a step on an edit that has ended, or one another edit has stepped past,
+  is refused. Two resources started from one configuration are equal, plain data, so an
+  edit accepted on one may be stepped on the other while their generations agree: that is
+  outside the contract, as is an edit built or changed by hand.
   """
 
   alias Logex.{
@@ -557,41 +346,36 @@ defmodule Logex.Configuration.Edit do
     holds: %{}
   ]
 
-  # Published text: OE-2.
   @typedoc """
-  A staged edit of a running configuration. It is opaque: the host holds it between the steps,
-  and gives it to the next step with the resource that each step returns.
+  A staged edit of a running configuration (OE-2): opaque, the host's to hold between its
+  steps and hand back to the next, with the resource each step returns.
   """
   @opaque t :: %__MODULE__{}
 
-  @typedoc "The stage of an edit: accepted, under test, or untested."
+  @typedoc "Where an edit stands: accepted, under test, or untested."
   @type stage :: :accepted | :testing | :untested
 
   @typedoc """
-  What a step did, as a sorted list. Each entry has a kind of the table of
-  [The report](#module-the-report), with those of `Logex.Edit` by path among them. Then it
-  has what it names: an instance, a global, a task or a path, or `:none` or `:tasks` for an
-  `:order`. Then it has its detail. The set of kinds is open: a host must accept a kind that
-  it does not know.
+  What a step did, sorted: each entry a kind of the moduledoc's table, `Logex.Edit`'s by
+  path among them, what it names, an instance, a global, a task, a path, or `:none` or
+  `:tasks` for an `:order`, and its detail. An open set: a host tolerates a kind it does
+  not know.
   """
   @type report :: [{kind :: atom, name :: String.t() | :none | :tasks, detail :: term}]
 
-  # Published text: decisions 139 and 513, whose figures are RV-20's.
   @doc """
-  Accepts `candidate` against `runtime`, the resource that runs the original. It returns
-  `{:ok, edit, forecast}`, where the forecast is the report that a test `elapsed_ms` after
-  the last cycle of the resource gives. It returns `{:error, diagnostics}` if the candidate
-  changes what can change only with a restart. Nothing is changed.
+  Accepts `candidate` against `runtime`, the resource that runs the original:
+  `{:ok, edit, forecast}`, the forecast being the report a test taken `elapsed_ms` after
+  the resource's last cycle would give (decision 139), or
+  `{:error, diagnostics}` when the candidate changes what may change only with a restart.
+  Nothing is changed.
 
-  **Its cost.** An accept plans each program type 1 time, and walks what both versions write.
-  It counts a write through a tag subscript, `move x lane_t[i].pre`, as a write of every
-  element that the subscript can reach. So its cost grows as the number of such writes times
-  the number of elements of the array.
-
-  For example, a sorter's `var lane_t ton[4096]` with 40 such rungs takes about 0.5 s to
-  accept. A sorter with `ton[65536]` and 10 such rungs takes about 4.1 s. Each figure is the
-  least of 3 runs on 1 machine. The caller does the work of the accept, for example the HMI
-  that asked for it.
+  **Its cost** (decision 513). An accept plans each program type once, walking what both
+  versions write, and counts a write through a tag subscript, `move x lane_t[i].pre`, as
+  a write of every element the subscript may reach, so its cost grows as such writes
+  times the array's elements: a sorter's `var lane_t ton[4096]` with 40 such rungs takes
+  some 0.5 s to accept, and one of `ton[65536]` with 10 some 4.1 s (RV-20's figures, the
+  least of three on one machine). The accept is the caller's work, the HMI's that asked.
   """
   @spec accept(Runtime.t(), Configuration.t()) ::
           {:ok, t, report} | {:error, [Logex.Diagnostic.t(), ...]}
@@ -643,11 +427,9 @@ defmodule Logex.Configuration.Edit do
 
   defp accepted(diagnostics, _runtime, _candidate), do: {:error, diagnostics}
 
-  # Published text: decision 139.
   @doc """
-  Runs the candidate in the resource, from accept or after an untest. The time of the step is
-  `elapsed_ms` after the last cycle of the resource. A new interval of a task counts from
-  that time.
+  Runs the candidate in the resource, from accept or after an untest, `elapsed_ms` after
+  the resource's last cycle, the step's time for decision 139.
   """
   @spec test(t, Runtime.t()) :: {t, Runtime.t(), report}
   @spec test(t, Runtime.t(), non_neg_integer) :: {t, Runtime.t(), report}
@@ -664,7 +446,8 @@ defmodule Logex.Configuration.Edit do
   defp tested(edit, _timed), do: stage!(edit, "test", "accepted or untested")
 
   @doc """
-  Runs the original in the resource again, from test. It takes `elapsed_ms` as `test/3` does.
+  Runs the original in the resource again, from test, `elapsed_ms` after the resource's
+  last cycle, as `test/3` takes it.
   """
   @spec untest(t, Runtime.t()) :: {t, Runtime.t(), report}
   @spec untest(t, Runtime.t(), non_neg_integer) :: {t, Runtime.t(), report}
@@ -702,8 +485,8 @@ defmodule Logex.Configuration.Edit do
   end
 
   @doc """
-  Keeps the candidate, from test, and ends the edit. It prunes what only the original has. It
-  returns the candidate, the configuration that the resource runs from then on.
+  Keeps the candidate, from test, and ends the edit: what only the original has is pruned.
+  Returns the candidate, the configuration the resource runs from now on.
   """
   @spec assemble(t, Runtime.t()) :: {Configuration.t(), Runtime.t(), report}
   def assemble(edit, runtime) do
@@ -719,9 +502,9 @@ defmodule Logex.Configuration.Edit do
   defp assembled(edit, _runtime), do: stage!(edit, "assemble", "under test")
 
   @doc """
-  Keeps the original and ends the edit. From accept, it changes only the generation of the
-  resource, and the report is `[]`. After an untest, it prunes what only the candidate has.
-  It returns the original.
+  Keeps the original and ends the edit: from accept, the resource unchanged but for its
+  generation, and the report `[]`; after an untest, what only the candidate has pruned.
+  Returns the original.
   """
   @spec cancel(t, Runtime.t()) :: {Configuration.t(), Runtime.t(), report}
   def cancel(edit, runtime) do
@@ -739,17 +522,14 @@ defmodule Logex.Configuration.Edit do
 
   defp cancelled(edit, _runtime), do: stage!(edit, "cancel", "accepted or untested")
 
-  @doc """
-  The configuration that the resource runs: the candidate under test, and the original in
-  each other stage.
-  """
+  @doc "The configuration the resource runs now: the candidate under test, the original otherwise."
   @spec running(t) :: Configuration.t()
   def running(edit), do: run(edit!(edit))
 
   defp run(%__MODULE__{stage: :testing, candidate: candidate}), do: candidate
   defp run(%__MODULE__{original: original}), do: original
 
-  @doc "The stage of the edit: `:accepted`, `:testing` or `:untested`."
+  @doc "Where the edit stands: `:accepted`, `:testing` or `:untested`."
   @spec stage(t) :: stage
   def stage(edit), do: edit!(edit).stage
 

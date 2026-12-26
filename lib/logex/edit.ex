@@ -89,8 +89,8 @@ defmodule Logex.Edit do
     lacks, starts at its initial value (`Logex.Program.initial_env/1`). This is a tag that
     the candidate adds, or a tag that a restart during the edit dropped.
   - **The first test starts what the candidate adds.** At the first test only, every tag
-    that the candidate adds starts so too, over the value that a plain swap left under its
-    name.
+    that the candidate adds starts at its initial value. This replaces the value that a plain
+    swap left under its name.
   - **The first test restarts what does not fit.** At the first test only, a tag of the
     candidate whose value does not fit its declared type also starts.
     `Logex.Declarations.fits?/2` decides this. For a timer or a counter, the keys of its
@@ -145,7 +145,7 @@ defmodule Logex.Edit do
   The time of a timer runs only while a program that runs it holds the instance. It does not
   run while the instance is set aside (`Logex.Configuration.Edit`).
 
-  The record of the edit keeps 2 times for the instance. 1 is the time from which the program
+  The record of the edit keeps 2 times for the instance. One is the time from which the program
   that holds it holds it. The other is the time from which the other program held it before.
 
   Some switches only give the instance back. Such a switch occurs when no scan ran and no
@@ -223,8 +223,7 @@ defmodule Logex.Edit do
 
   ### The other timers
 
-  The `tof`, `tp` and `rto` timers follow every rule of timers, and its type decides how each
-  rule applies. A change of the type of a timer, for example a `ton` that becomes a `tof`,
+  Each of the `tof`, `tp` and `rto` timers follows every rule of timers, by its type. A change of the type of a timer, for example a `ton` that becomes a `tof`,
   needs a restart.
 
   A `tof`:
@@ -375,8 +374,8 @@ defmodule Logex.Edit do
   and the host holds its point. Every step reports it with a value, but a cancel from accept.
   The value is one of these:
 
-  - The program that runs next can still show the output: it is a `var_output` of that
-    program that no logic of it writes. Then the value is the value of the state, which the
+  - The program that runs next shows the output: it is a `var_output` of that program that
+    no logic of it writes. Then the value is the value of the state, which the
     next scan of that program gives the host. It can differ from the value that the point
     holds until that scan. This occurs after a restart, or if the program that stops wrote
     the tag as a `var`.
@@ -423,8 +422,8 @@ defmodule Logex.Edit do
   The paths are the leaves of the state that both programs declare:
 
   - A tag, an array of an elementary type and a built-in instance are 1 leaf each.
-  - An instance of a user block gives its members, at any depth.
-  - An array of instances of a user block gives its members by `[*]`.
+  - An instance of a user block is taken member by member, at any depth.
+  - An array of instances of a user block is taken by `[*]`.
 
   A leaf whose retention differs is in the change. A leaf that only 1 program declares is not
   in the change: `:added` and `:pruned` report it.
@@ -464,7 +463,7 @@ defmodule Logex.Edit do
   ## Assemble and cancel
 
   Assemble (from test) and cancel (after an untest) are not switches. Each prunes the state
-  to the tags of the program that it keeps, and reports the held outputs of that program.
+  to the tags of the program that it keeps, and reports the held outputs.
   They block no one-shot. So a one-shot that the last switch blocked stays blocked until a
   scan runs it.
 
@@ -563,7 +562,7 @@ defmodule Logex.Edit do
 
   - A member that the state lacks starts at its initial value.
   - At the first test, a member that the version of the candidate adds, or whose value does
-    not fit, starts so too.
+    not fit, starts at its initial value too.
   - A kept member of any elementary type, or of an array of one, whose initial value changed
     keeps its value, and the switch reports it.
   - A timer follows the rules of timers.
