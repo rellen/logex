@@ -672,10 +672,10 @@ defmodule Logex.Program do
   A whole path needs a mark on its line or outside it. An instance that no line
   outside marks lists what the `retained` of its body lists, with a prefix. So:
 
-  | The block marks each of its members | The line of the instance | The list |
+  | The block | The line of the instance | The list |
   |---|---|---|
-  | Yes | No mark | `s1.count` and `s1.t` |
-  | Any | `retain` | `s1` |
+  | Marks each member `retain` | No mark | `s1.count` and `s1.t` |
+  | Marks each member `retain` | `retain` | `s1` |
 
   The 2 lists name the same leaves. Every reader of `retained` takes both: a warm restart,
   the retained image and the report of an edit compare the leaves under them. The list

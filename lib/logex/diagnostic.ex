@@ -52,8 +52,8 @@ defmodule Logex.Diagnostic do
   `line` is `nil` only in these cases:
 
   - A `:file` problem that no line holds, such as a file that cannot be read.
-  - An `:edit` problem with a tag from Elixir, which has no line, or with a part that only
-    the running configuration has.
+  - An `:edit` problem with a tag or another part from Elixir, which has no line.
+  - An `:edit` problem with a part that only the running configuration has.
   - A `:configure` problem with an element from Elixir, or with the whole configuration.
 
   `column` is set only for a lex error, a parse error and a line of a configuration file

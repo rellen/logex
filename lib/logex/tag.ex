@@ -98,7 +98,7 @@ defmodule Logex.Tag do
   | A number | The initial value of an elementary tag |
   | A list of numbers | The initial values of an array |
   | `nil` | 0, or 0.0 for a real |
-  | `%{"pre" => 5000}` | The preset of a compiled timer or counter, from its instruction |
+  | `%{"pre" => 5000}`, `%{"pv" => 5}` | The preset of a compiled timer (`pre`) or counter (`pv`), from its instruction |
   | A map of such maps | The presets of an array of instances, by the subscripts of each element |
 
   The compiler makes the 2 map forms. `new!/5` refuses an initial value on an instance.
