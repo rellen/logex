@@ -944,9 +944,9 @@ defmodule Logex.Runner do
 
   `forces:` names the file. Each force and unforce writes the whole set of forces to it
   before it returns. The file has 1 force on each line, `name value`, in the order of the
-  names. An empty file means no force. logex writes the file to `<path>.tmp` beside it,
-  flushes it to the disk and renames it over the file. So a crash at any moment leaves the old
-  set or the new one.
+  names. An empty file means no force, and `status/1` lists every force. logex writes the
+  file to `<path>.tmp` beside it, flushes it to the disk and renames it over the file. So a
+  crash at any moment leaves the old set or the new one.
 
   ### While a write is out
 

@@ -2603,15 +2603,16 @@ add e i y",
             {Logex.Edit, 3, "**Its cost.** An accept walks what both programs write."},
             {Logex.Configuration.Edit, 3,
              "**Its cost.** An accept plans each program type 1 time, and walks what both"},
-            {Logex.Runner, 2, "**Its cost** (decision 513)"}
+            {Logex.Runner, 2,
+             "**Its cost.** It is the cost of `Logex.Configuration.Edit.accept/3`."}
           ] do
         assert doc.(module, :accept, arity) =~ heading
         assert doc.(module, :accept, arity) =~ "`var lane_t ton[4096]` with 40 such rungs"
       end
 
       assert moduledoc.(Logex.Runner) =~
-               "and a trip's notice meanwhile changes nothing, the runner tripped already " <>
-                 "(decision 518)"
+               "A trip notice that comes in this time changes nothing, because the runner is " <>
+                 "tripped already."
 
       refute moduledoc.(Logex.Runner) =~ "The readings no decision has taken yet"
 
