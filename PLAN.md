@@ -24363,6 +24363,38 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   `restart/3`, so no restart gives a way on, where it takes a state that lacks one added
   timer or counter (decisions 654 and 689). Only a new instance does.
 
+  **DOC-2 as built, piece 4** (2026-12-26, branch `rv45` over `0f391f5`). The
+  `@moduledoc`, `@doc` and `@typedoc` text of `Logex.Edit` and `Logex.Configuration.Edit`,
+  rewritten; no code and no code comment changed but a comment above each text naming the
+  decisions it cited. About 10,300 words before and 12,400 after, as compiled.
+  `scripts/prose.exs --kind reference` passes both. The pins of the two accepts' cost
+  heading in `runtime_test.exs` changed with them, the runner's left for piece 6.
+  `docs/site-warnings.txt` lost one warning (`Logex.Edit` names `Logex.Edit.Plan` by its
+  file), and `docs_test.exs`'s count with it, 3 to 2. The accept's measured costs, run
+  again here (some 0.46 and 3.7 s, and 0.47 and 3.9 s for a configuration), stay as
+  decision 513's record has them.
+
+  Text that was wrong or stale, mended:
+
+  - A kept member inside a block whose initial value changed was said to be a bool or an
+    integer; it is of any elementary type, or an array of one.
+  - The errors said that a state holding "an integer" outside its tag's type is refused;
+    one holding any value outside it is (decision 173), and one that lacks a timer too.
+  - The first test restarts a value that does not fit by its member keys for a counter
+    too, not for a timer alone.
+  - `:dn_drops` counted `.pre` less `.acc` in ms; a long timer counts it in ns.
+  - A held output's value was learnt "at a step"; only a switch learns it, not assemble
+    or cancel. `:held` was "every step"; a cancel from accept reports none.
+  - `:ons_blocked` left out a `tp`'s edge memory, and the list of what sets the program a
+    state runs left out `instance/2`.
+  - A timer in a block was resumed where "a `ton` in the body" runs it; any timer's
+    instruction does.
+  - A kept global kept its value "until `restart/2`"; a warm restart keeps a retained one.
+  - An array var_output wired whole drove its global whole in the configuration a step
+    stops; only where its program writes an element of it.
+  - A prune dropped what "a kept instance" held undeclared; it drops it from an instance
+    the edit retyped too.
+
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run
 by hand and in CI (549); `-Wunmatched_returns` on beside the flags as built, the 24 sites
