@@ -5,7 +5,7 @@ defmodule Logex.Runtime do
   # 81, 82, 99, 104, 106, 111, 118, 129, 150, 151, 153, 156, 159, 160, 164, 166, 171, 173,
   # 182, 184, 186, 188, 190, 197, 200, 222, 241, 266, 268, 270 to 274, 277, 278, 282, 305,
   # 308, 311, 313, 315, 347, 350, 352 (with its measured scan times), 378, 382, 384, 385,
-  # 586, 610, 613, 616, 630, 634, 648, 654, 690 and 699.
+  # 586, 610, 613, 616, 630, 634, 648, 654, 690, 699 and 716.
   @moduledoc """
   Runs a compiled program as instances, 1 scan at a time, and runs a configuration, 1 cycle
   at a time. No function of this module reads a clock. The host gives the time.
@@ -553,7 +553,8 @@ defmodule Logex.Runtime do
     `its value must be a tuple of 2 tuples of 3 elements`.
   - A message names an element that is outside its type, such as `w[0,2]`.
   - A state holds each array whole, so a state that lacks an array is refused. So a write
-    of an element always finds its array.
+    of an element always finds its array. `restart/3` and `retained/2` are exceptions for
+    an array of timers, counters or user blocks, see [A plain swap](#module-a-plain-swap).
 
   The check takes time linear in the state, 1 guard for each value. It builds the name of
   an element only for a message.
@@ -610,8 +611,12 @@ defmodule Logex.Runtime do
     too. logex finds it by its `r`.
   - logex takes each other map that holds every member of its type. So it takes a `ton` map
     under a `tof` or a `tp`, whose members are the same.
-  - An array that the recompile adds, at any depth, is refused by every entry point that
-    takes a state, `restart/3` and `retained/2` also.
+  - An array of timers, counters or user blocks that the recompile adds, at any depth, is
+    refused as a timer is. `restart/3` takes such a state and starts each element of the
+    array, and `retained/2` leaves the array out of the image.
+  - Every entry point that takes a state refuses an added array of an elementary type,
+    `restart/3` and `retained/2` also. This applies at any depth, and to an added array of
+    user blocks that hold such an array.
   - A tag whose type the recompile changes keeps its old value. The next call refuses the
     value if it does not fit the new type.
   - A timer whose `ton` the recompile gives back catches up all the time that it did not
@@ -1100,7 +1105,7 @@ defmodule Logex.Runtime do
   defp rested(true, %Program{retained: retained} = program, env) when is_map(env),
     do: warm(retained, env, env, {Program.typed_tags(program), 0})
 
-  # Published text: M6-4; decisions 273, 282, 690 and 699.
+  # Published text: M6-4; decisions 273, 282, 690, 699 and 716.
   @doc """
   Returns the retained image of a lone instance, as plain data that `instance/2` takes.
 
@@ -1124,7 +1129,12 @@ defmodule Logex.Runtime do
   A plain swap can give a state that lacks a retained path. The image does not hold that
   path, so `instance/2` starts it at its initial value, as a warm restart does. The same is
   true for a timer or a counter that lacks a member. It is also true for a different timer
-  that holds the `r` of an `rto`. But logex refuses a state that lacks an array.
+  that holds the `r` of an `rto`.
+
+  The image also does not hold an array of timers, counters or user blocks that the state
+  lacks. `instance/2` starts each of its elements. But logex refuses a state that lacks an
+  array of an elementary type, at any depth. This includes an array inside a user block of
+  an array that the state lacks.
   """
   @spec retained(Program.t(), Instance.t()) :: lone_image
   def retained(program, state) do
@@ -1184,7 +1194,7 @@ defmodule Logex.Runtime do
 
   # Published text: M6-2; docs/organisation.md §4.13; IEC 61131-3 Ed 2 §2.4.2 rule 4, whose
   # words are quoted; decisions 171, 266, 269 to 271, 273, 274, 279, 385, 654, 689, 690 and
-  # 699, and the review after Milestone 6.
+  # 699, 716, and the review after Milestone 6.
   @doc """
   Starts an instance again, `:cold` or `:warm`.
 
@@ -1206,10 +1216,15 @@ defmodule Logex.Runtime do
   counter is a new one, also a retained one. The same is true for a timer that holds the
   `r` of an `rto`.
 
+  `restart/3` also takes a state that lacks an array of timers, counters or user blocks, at
+  any depth, and starts each element of the array. The other entry points refuse such a
+  state. A plain swap to a program that adds `var dwell ton[4]` gives such a state.
+
   A state whose `var_input` does not fit its type is refused first, as at every entry point
   that takes a state. So each value that `restart/3` keeps fits. A `var_input` that the
   state lacks, which a plain swap leaves, starts at its initial value. A state that lacks
-  an array is refused.
+  an array of an elementary type is refused. So is one that lacks an array of user blocks
+  that hold such an array. One instance of that block is refused in the same way.
 
   ## A warm restart
 
@@ -1251,12 +1266,13 @@ defmodule Logex.Runtime do
   - a timer that did not run
   - a member of a block that the state never held, at any depth, also in every element of an
     array of instances
+  - an array of instances that the state never held, and each path in its elements
 
   The same applies to a timer or a counter that lacks a member, and to a timer that holds
   the `r` of an `rto`. Such a path keeps nothing. It starts at its initial value, as a cold
   restart starts it, and as `instance/2` starts a path that its image lacks. Then every
-  entry point takes the state. An array that the state lacks is different: logex refuses
-  the state.
+  entry point takes the state. An array of an elementary type that the state lacks is
+  different: logex refuses the state.
   """
   @spec restart(Program.t(), Instance.t(), mode) :: Instance.t()
   def restart(program, state, mode) do
@@ -2550,7 +2566,7 @@ defmodule Logex.Runtime do
   # (RV-35), and decision 690 (RV-36): a state that lacks a timer or a counter, or a member
   # of one, is refused where it is run or written, `:needed`; `restart/3`, which starts
   # every tag again, and `retained/2`, which only reads, take it, `:restarted` (decision
-  # 689).
+  # 689), and since decision 716 an array of instances it lacks too.
   # The review after Milestone 6 (a5-data-model-7): a map that names the struct but lacks
   # one of its keys, as `Map.delete/2` makes one, or holds one more, is no state, refused
   # as anything else that is no state is, before any field is read, where until then a
@@ -2698,7 +2714,8 @@ defmodule Logex.Runtime do
        do: misfits(rest, env, at, acc)
 
   # M5-11 (decision 151): an array is held whole, a tuple of its dimensions' sizes, so a
-  # state that lacks one is refused too: a write of an element writes into its array.
+  # state that lacks one is refused too: a write of an element writes into its array. An
+  # array of instances is the exception of decision 716 (held/5).
   defp misfits([{name, %Tag{type: {:array, _, _} = type}} | rest], env, {path, blocks} = at, acc),
     do: misfits(rest, env, at, held(Map.fetch(env, name), type, [name | path], blocks, acc))
 
@@ -2747,13 +2764,30 @@ defmodule Logex.Runtime do
 
   defp held({:ok, value}, type, path, blocks, acc), do: of_type(type, value, path, blocks, acc)
 
-  defp held(:error, type, path, _blocks, acc),
-    do: [
+  # Decision 716: `restart/3` and `retained/2`, `:restarted`, take an array of timers,
+  # counters or user blocks the state lacks, at any depth, where they take one instance of
+  # its elements' type that the state lacks: one whose block holds an array of an
+  # elementary type is refused, as one instance of that block is.
+  defp held(
+         :error,
+         {:array, element, _dims} = type,
+         path,
+         {_blocks, _now, :restarted} = at,
+         acc
+       )
+       when not is_elementary(element),
+       do: lacked_array(present(:error, element, path, at, []), type, path, acc)
+
+  defp held(:error, type, path, _blocks, acc), do: [lacks_array(type, path) | acc]
+
+  defp lacked_array([], _type, _path, acc), do: acc
+  defp lacked_array(_refused, type, path, acc), do: [lacks_array(type, path) | acc]
+
+  defp lacks_array(type, path),
+    do:
       "state.env lacks #{quoted(pathed(path))}: it is " <>
         "#{Declarations.a_type(type)}, which a state holds whole, as " <>
         "`Logex.Runtime.instance/1` makes it"
-      | acc
-    ]
 
   defp of_type(type, value, _path, _blocks, acc) when is_fitting(type, value), do: acc
 

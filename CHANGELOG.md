@@ -30,7 +30,7 @@ Under it, what a host who upgrades must know first, each item naming its decisio
 
 ## Unreleased
 
-Decisions: 1–715.
+Decisions: 1–716.
 
 The first release, carrying every decision §7 records, taken from 2026-09-28 to 2026-11-15
 (waiting under decision 541, no release planned: its number, and whether its tag is
@@ -282,6 +282,11 @@ API".
 
 ### The host's API
 
+- **`restart/3` takes a state that lacks an added array of timers, counters or function
+  blocks** (decision 716), at any depth, and starts each element, as it takes one that
+  lacks one added timer; `retained/2` takes it too and leaves the array out of the image.
+  Both refused it. An array of an elementary type the state lacks, and an array of blocks
+  that hold one, are refused as before.
 - **An online edit's `:added` report gives every array as a list** (decision 715), a new
   array tag of a block's, and an array inside the map of an instance the switch starts,
   in `Logex.Edit` and `Logex.Configuration.Edit`, where each was the state's tuple,

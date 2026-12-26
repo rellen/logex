@@ -149,8 +149,8 @@ The first item is edges case 3, and the last item is edges case 5.
 
 A plain swap is a scan of a new program of the same name over the old state, with no
 edit. The state keeps each value, and logex starts nothing and blocks nothing. The host
-gets no report. logex refuses the state if the new program declares a timer that the
-state does not hold.
+gets no report. logex refuses the state if the new program declares a timer, a counter or
+an array that the state does not hold.
 [The model of an online edit](../explanation/online-edit-model.md) shows what goes wrong.
 
 ## The report

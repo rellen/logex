@@ -97,6 +97,9 @@ report:
 - If the new program adds a [timer](../reference/glossary.md#timer) or a
   [counter](../reference/glossary.md#counter), logex refuses the state: a scan raises
   `ArgumentError`. `restart/3` accepts the state and starts a new one.
+- A new array of timers, counters or function blocks is refused in the same way, and
+  `restart/3` starts each of its elements. `restart/3` also refuses a new array of an
+  [elementary type](../reference/glossary.md#elementary-type).
 - A timer that the new program runs again, after a program that did not run it, adds all
   the time that it missed.
 

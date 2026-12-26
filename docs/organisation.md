@@ -17913,6 +17913,19 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      **Taken: both fixed** (the maintainer, 2026-12-25): the warning says may write, and a
      report gives lists everywhere, in both kinds of edit. RV-42 builds them.
 
+716. **`restart/3` and an added array (DOC-2),** found by DOC-2's rewrite of the runtime's
+     text: a conveyor's host swaps in a program that adds `var dwell ton[4]` and calls
+     `restart/3`, which refuses the state for the array, where it takes one that lacks one
+     added timer or counter (decisions 654 and 689). IEC 61131-3 does not cover a swap by
+     hand.
+
+     **Taken: start it fresh** (the maintainer, 2026-12-26): `restart/3` takes such a
+     state and starts each element of the array at its start, warm or cold, and
+     `retained/2` leaves the array out of the image, as each does with one timer. So of an
+     array of user blocks, unless one of its blocks holds an array of an elementary type,
+     as with one block. `call/4`, the scans, `put_inputs/3` and `Logex.Edit`'s steps keep
+     refusing it. Not taken: refused, as built.
+
 ---
 
 ## 8. Sources, and what is unverified

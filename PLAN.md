@@ -24361,7 +24361,8 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   *Found, not changed, a question for the maintainer.* After a plain swap of a program's
   type, a state that lacks an added array of timers or counters is refused by
   `restart/3`, so no restart gives a way on, where it takes a state that lacks one added
-  timer or counter (decisions 654 and 689). Only a new instance does.
+  timer or counter (decisions 654 and 689). Only a new instance does. *(Answered on
+  2026-12-26: decision 716 has `restart/3` take it.)*
 
   **DOC-2 as built, piece 4** (2026-12-26, branch `rv45` over `0f391f5`). The
   `@moduledoc`, `@doc` and `@typedoc` text of `Logex.Edit` and `Logex.Configuration.Edit`,
@@ -24547,6 +24548,14 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   then found three places: a hung callback's last 0 and close, the devices a failed start
   closes, and a timer set while another is handled. All are mended. No code defect was
   found.
+
+  **Decision 716 as built** (2026-12-26, branch `rv49` over `b06b4f6`). `restart/3` and
+  `retained/2` take a state that lacks an array of timers, counters or user blocks, at any
+  depth. The one instance of the elements' type is judged as a lone missing instance is,
+  so an array of blocks that hold an array of an elementary type is refused, named whole.
+  `call/4`, the scans, `put_inputs/3` and `Logex.Edit`'s steps refuse as before. The test
+  of a block instance that lacks its array (RV-3's review) now has `restart/3` and
+  `retained/2` take it. Each rule was checked by reverting it.
 
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run

@@ -499,7 +499,7 @@ to the next call. logex keeps no state between 2 calls.
 | Field | Value | What logex refuses |
 |---|---|---|
 | `type` | The name of the program | A state of a different program. A `type` that is not a string |
-| `env` | Each tag by its name, with its value. [The values in `env`](#the-values-in-env) gives each kind | A value outside the type of its tag or member. An atom key that logex keeps for itself: `:faults`, `:jump`, `:ran` or `:open`. A state that has no array that the program declares. A state that has no [timer](glossary.md#timer) or [counter](glossary.md#counter) that the program declares, or lacks a member of one, except for `restart/3` and `retained/2` |
+| `env` | Each tag by its name, with its value. [The values in `env`](#the-values-in-env) gives each kind | A value outside the type of its tag or member. An atom key that logex keeps for itself: `:faults`, `:jump`, `:ran` or `:open`. A state that has no array that the program declares. A state that has no [timer](glossary.md#timer) or [counter](glossary.md#counter) that the program declares, or lacks a member of one. `restart/3` and `retained/2` accept a state without a timer, a counter or an array of them or of function blocks |
 | `now` | The time of the last scan, in ms. It is 0 before the first scan | A value that is not an integer of 0 or more |
 | `first` | `true` before the [first scan](glossary.md#first-scan), and after a restart | A value that is not `true` or `false` |
 | `faults` | Each fault of the last scan, in sequence. `[]` if the scan met none | A value that is not a list of faults |
@@ -529,6 +529,11 @@ These rules apply to the values in `env`:
   a counter under a name that a new program declares as a timer.
 - `restart/3` accepts such a state and starts a new timer or counter. `retained/2`
   accepts it too, and leaves that timer or counter out.
+- logex refuses a state that does not hold an array that the program declares, at each
+  level. `restart/3` and `retained/2` accept a state without an array of timers, counters
+  or function blocks. `restart/3` starts each element, and `retained/2` leaves the array
+  out. They refuse an array of function blocks if a block holds an array of an elementary
+  type.
 - It also refuses the map of a retentive timer, `rto` or `rto_ltime`, under a `ton`, a
   `tof` or a `tp`. It does the same under the long forms of these. That map holds the
   member `r`, which those timers do not have. `restart/3` and `retained/2` accept it, as they accept

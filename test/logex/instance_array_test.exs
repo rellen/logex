@@ -2357,7 +2357,8 @@ defmodule Logex.InstanceArrayTest do
     # instances leaves a state that lacks the block, which reads its scalars as 0, as any
     # tag the swap adds, and lacks its array, which every door refuses by its path, as one
     # that lacks an array at the top level; until the review a scan of the body raised a
-    # KeyError on the array.
+    # KeyError on the array. Since decision 716 `restart/3` and `retained/2` take one that
+    # lacks an array of instances.
     test "a block instance the state lacks is refused for each array it holds, by its path" do
       {:ok, blk} =
         Logex.compile("function_block blk\nvar_input en bool\nvar n dint\nxic en add n 1 n\n",
@@ -2390,12 +2391,17 @@ defmodule Logex.InstanceArrayTest do
 
       for door <- [
             fn -> Runtime.scan(v2, state, 10) end,
-            fn -> Runtime.put_inputs(v2, state, %{"go" => 1}) end,
-            fn -> Runtime.restart(v2, state, :warm) end,
-            fn -> Runtime.restart(v2, state, :cold) end,
-            fn -> Runtime.retained(v2, state) end
+            fn -> Runtime.put_inputs(v2, state, %{"go" => 1}) end
           ],
           do: assert_raise(ArgumentError, message, door)
+
+      # Decision 716: the block holds no array of an elementary type, so the two that take a
+      # state lacking a timer take this one.
+      assert %{program: "p"} = Runtime.retained(v2, state)
+
+      for mode <- [:warm, :cold] do
+        assert Runtime.restart(v2, state, mode).env["mm"] == Runtime.instance(v2).env["mm"]
+      end
 
       # So is one a program built by hand gives the block's type itself, as
       # `Logex.Tag.new!/2` takes it, where a compiled program names it `{:block, "mid"}`.
@@ -2440,6 +2446,134 @@ defmodule Logex.InstanceArrayTest do
 
       {_, scanned} = Runtime.scan(v3, Runtime.put_inputs(v3, state, %{"go" => 1}))
       assert scanned.env["mm"]["k"] == 1
+    end
+
+    # Decision 716: a conveyor's host swaps in a program that adds `var dwell ton[4]` and
+    # calls `restart/3`, which took one added timer and refused the array.
+    test "restart/3 and retained/2 take a state that lacks an added array of instances" do
+      {:ok, lane} =
+        Logex.compile(
+          "function_block lane\nvar_input en bool\nvar retain k dint 7\nvar t ton[2]\n" <>
+            "xic en ton t[0] 5\nxic en add k 1 k\n",
+          name: "lane"
+        )
+
+      v1 = program("var_input go bool\nvar_output q bool\nvar retain c dint\nxic go ote q\n")
+
+      v2 =
+        program(
+          "var_input go bool\nvar_output q bool\nvar retain c dint\nvar dwell ton[4]\n" <>
+            "var retain held rto[2]\nvar n ctu[2]\nvar gs lane[2]\nvar retain hs lane[2]\n" <>
+            "xic go ote q\nxic go ton dwell[0] 50\nxic go rto held[1] 50\n" <>
+            "xic go ctu n[1] 3\nxic go cal gs[1] go\nxic go cal hs[0] go\n",
+          [lane]
+        )
+
+      {_, state} = Runtime.scan(v1, Runtime.put_inputs(v1, Runtime.instance(v1), %{"go" => 1}))
+      state = %{state | env: %{state.env | "c" => 9}}
+
+      message =
+        Enum.map_join(
+          [
+            {"dwell", "an array of 4 tons"},
+            {"gs", "an array of 2 instances of `lane`"},
+            {"held", "an array of 2 rtos"},
+            {"hs", "an array of 2 instances of `lane`"},
+            {"n", "an array of 2 ctus"}
+          ],
+          "\n",
+          fn {name, type} ->
+            "state.env lacks `#{name}`: it is #{type}, which a state holds whole, as " <>
+              "`Logex.Runtime.instance/1` makes it"
+          end
+        )
+
+      for door <- [
+            fn -> Runtime.call(v2, state, %{}, %Scan{now: 0, first: true}) end,
+            fn -> Runtime.put_inputs(v2, state, %{}) end,
+            fn -> Runtime.scan(v2, state) end,
+            fn -> Runtime.scan(v2, state, 10) end,
+            fn -> Logex.Edit.accept(v2, v2, state) end
+          ],
+          do: assert_raise(ArgumentError, message, door)
+
+      fresh = Runtime.instance(v2).env
+      added = ["dwell", "held", "n", "gs", "hs"]
+
+      for {mode, kept} <- [warm: 9, cold: 0] do
+        restarted = Runtime.restart(v2, state, mode)
+        assert Map.take(restarted.env, added) == Map.take(fresh, added)
+        assert restarted.env["c"] == kept
+        assert {%{"q" => 1}, _} = Runtime.scan(v2, restarted, 10)
+      end
+
+      image = Runtime.retained(v2, state)
+      assert image == %{program: "p", kinds: %{}, values: %{"c" => {:dint, 9}}}
+      assert {%{env: started}, []} = Runtime.instance(v2, image)
+      assert Map.take(started, added) == Map.take(fresh, added)
+    end
+
+    # Decision 716: a block's new version adds the array to an instance the state holds.
+    test "restart/3 takes a state that lacks an array of timers inside a block's instance" do
+      version = fn declared, rungs ->
+        {:ok, blk} =
+          Logex.compile(
+            "function_block blk\nvar_input en bool\nvar retain k dint\n" <>
+              declared <> "xic en add k 1 k\n" <> rungs,
+            name: "blk"
+          )
+
+        program("var_input go bool\nvar retain b blk\nxic go cal b go\n", [blk])
+      end
+
+      v1 = version.("", "")
+      v2 = version.("var retain ts ton[2]\n", "xic en ton ts[1] 5\n")
+      {_, state} = Runtime.scan(v1, Runtime.put_inputs(v1, Runtime.instance(v1), %{"go" => 1}))
+
+      assert_raise ArgumentError,
+                   "state.env lacks `b.ts`: it is an array of 2 tons, which a state holds " <>
+                     "whole, as `Logex.Runtime.instance/1` makes it",
+                   fn -> Runtime.scan(v2, state, 10) end
+
+      for {mode, kept} <- [warm: 1, cold: 0] do
+        restarted = Runtime.restart(v2, state, mode)
+        assert restarted.env["b"]["ts"] == Runtime.instance(v2).env["b"]["ts"]
+        assert restarted.env["b"]["k"] == kept
+      end
+
+      assert Runtime.retained(v2, state).values == %{"b.en" => {:bool, 1}, "b.k" => {:dint, 1}}
+    end
+
+    # Decision 716: no more than one instance of the same type is taken, whose block's
+    # array of an elementary type refuses it, as such an array itself is refused.
+    test "restart/3 and retained/2 refuse an added array of an elementary type, and of blocks " <>
+           "that hold one" do
+      {:ok, store} =
+        Logex.compile(
+          "function_block store\nvar_input en bool\nvar w int[3]\nxic en add 1 0 w[0]\n",
+          name: "store"
+        )
+
+      v1 = program("var_input go bool\nvar c dint\nxic go add c 1 c\n")
+
+      for {declared, types, line} <- [
+            {"var w int[3]\n", [], "`w`: it is an array of 3 ints"},
+            {"var s store\n", [store], "`s.w`: it is an array of 3 ints"},
+            {"var ss store[2]\n", [store], "`ss`: it is an array of 2 instances of `store`"}
+          ] do
+        v2 = program("var_input go bool\nvar c dint\n" <> declared <> "xic go add c 1 c\n", types)
+
+        message =
+          "state.env lacks #{line}, which a state holds whole, as " <>
+            "`Logex.Runtime.instance/1` makes it"
+
+        for door <- [
+              fn -> Runtime.restart(v2, Runtime.instance(v1), :warm) end,
+              fn -> Runtime.restart(v2, Runtime.instance(v1), :cold) end,
+              fn -> Runtime.retained(v2, Runtime.instance(v1)) end
+            ],
+            do: assert_raise(ArgumentError, message, door)
+      end
     end
 
     test "an array of instances is no input, whole or by an element" do

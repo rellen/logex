@@ -1532,8 +1532,9 @@ defmodule Logex.RetainTest do
     # Every way the program swapped in may retain what the state lacks: a tag, a timer that
     # has not run, a member a block's new version adds under a false `cal`, the block
     # retained whole, and that member in every element of an array of the block's
-    # instances, the array retained whole too. (A state that lacks an array whole is
-    # refused where it is handed in, as one that lacks an array always was.)
+    # instances, the array retained whole too. (A state that lacks an array of instances
+    # whole is taken by `restart/3` since decision 716, which instance_array_test.exs
+    # pins.)
     @swaps [
       {"var retain k dint 5\n", "xic go add k 1 k\n", %{"k" => 5}},
       {"var retain t ton\n", "xic go ton t 100\n", :timer},
