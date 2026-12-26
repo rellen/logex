@@ -30,7 +30,7 @@ Under it, what a host who upgrades must know first, each item naming its decisio
 
 ## Unreleased
 
-Decisions: 1–716.
+Decisions: 1–717.
 
 The first release, carrying every decision §7 records, taken from 2026-09-28 to 2026-11-15
 (waiting under decision 541, no release planned: its number, and whether its tag is
@@ -287,6 +287,12 @@ API".
   lacks one added timer; `retained/2` takes it too and leaves the array out of the image.
   Both refused it. An array of an elementary type the state lacks, and an array of blocks
   that hold one, are refused as before.
+- **`Logex.Configuration.Text.entries!/1` and `print/1` refuse two entries whose line
+  `read/1` refuses** (decision 717), a connection whose instance names an element, `k1[1]`,
+  and an integer of more than 10,000 characters, an `ArgumentError` that names the entry:
+  ``not an entry a configuration file can say: a connection's instance is named whole,
+  never by one of its elements, got: ...``. `print/1` wrote a line for each. `-0.0` is
+  still written as `0.0`.
 - **An online edit's `:added` report gives every array as a list** (decision 715), a new
   array tag of a block's, and an array inside the map of an instance the switch starts,
   in `Logex.Edit` and `Logex.Configuration.Edit`, where each was the state's tuple,

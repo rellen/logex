@@ -787,6 +787,99 @@ defmodule Logex.Configuration.TextTest do
       assert Text.read(Text.print(said)) == {:ok, Enum.map(Enum.with_index(said, 1), &lined/1)}
     end
 
+    # Decision 717: read/1 refuses the line print/1 wrote for each of these.
+    test "a connection to an element's instance raises ArgumentError, from entries!/1 and " <>
+           "print/1 alike" do
+      for instance <- ["k1[1]", "k1[n]", "k1[1,2]"] do
+        entry = %Connection{instance: instance, member: "sp", to: 0}
+
+        message =
+          unsaid("a connection's instance is named whole, never by one of its elements", entry)
+
+        assert_raise ArgumentError, message, fn -> Text.entries!([entry]) end
+        assert_raise ArgumentError, message, fn -> Text.print([entry]) end
+
+        assert_raise ArgumentError, message, fn ->
+          Text.print(%Logex.Configuration{
+            name: "c",
+            tasks: [],
+            globals: [],
+            instances: [],
+            connections: [entry]
+          })
+        end
+      end
+
+      assert_raise ArgumentError,
+                   "not an entry a configuration file can say: a connection's instance is " <>
+                     "named whole, never by one of its elements, got: " <>
+                     "%Logex.Configuration.Connection{instance: \"k1[1]\", member: \"sp\", " <>
+                     "to: 0, line: nil}",
+                   fn -> Text.print([%Connection{instance: "k1[1]", member: "sp", to: 0}]) end
+
+      # An element is still a member and the other end, and the brackets an instance's,
+      # a type's, a task's and a global's name, each read back.
+      said = [
+        %Connection{instance: "m1", member: "a[1].b", to: "k1[1]"},
+        %Instance{name: "k1[1]", type: "motor"}
+      ]
+
+      assert Text.read(Text.print(said)) == {:ok, Enum.map(Enum.with_index(said, 1), &lined/1)}
+    end
+
+    test "a number of more than 10,000 characters raises ArgumentError in every place an " <>
+           "entry holds one" do
+      most = Integer.pow(10, 10_000) - 1
+      least = -(Integer.pow(10, 9_999) - 1)
+
+      places = fn n ->
+        [
+          %Logex.Configuration.Task{name: "t", interval: n},
+          %Logex.Configuration.Task{name: "t", priority: n},
+          %Logex.Configuration.Task{name: "t", watchdog: n},
+          %Global{name: "g", type: :dint, initial: n},
+          %Global{name: "g", type: :lreal, initial: n},
+          %Global{name: "g", type: {:array, :dint, [2]}, initial: [1, n]},
+          %Global{name: "g", type: {:array, :dint, [2, n]}},
+          %Connection{instance: "m1", member: "sp", to: n}
+        ]
+      end
+
+      for n <- [most, least], entry <- places.(n) do
+        assert Text.entries!([entry]) == [entry]
+        assert Text.read(Text.print([entry])) == {:ok, [%{entry | line: 1}]}
+      end
+
+      rule = "a number is written in at most 10000 characters, its `-` among them"
+
+      for n <- [most + 1, least - 1], entry <- places.(n) do
+        message = "not an entry a configuration file can say: #{rule}, got: "
+
+        for call <- [&Text.entries!/1, &Text.print/1] do
+          error = assert_raise ArgumentError, fn -> call.([entry]) end
+          assert Exception.message(error) == message <> Logex.Lexer.inspected(entry)
+        end
+      end
+
+      assert_raise ArgumentError,
+                   "not an entry a configuration file can say: a number is written in at " <>
+                     "most 10000 characters, its `-` among them, got: " <>
+                     "%Logex.Configuration.Global{name: \"g\", type: :dint, initial: " <>
+                     "100000000000000000000000… (10001 characters), at: nil, line: nil, " <>
+                     "retain: nil}",
+                   fn -> Text.print([%Global{name: "g", type: :dint, initial: most + 1}]) end
+
+      assert_raise ArgumentError,
+                   "not an entry a configuration file can say: a number is written in at " <>
+                     "most 10000 characters, its `-` among them, got: " <>
+                     "%Logex.Configuration.Task{name: \"t\", single: nil, interval: " <>
+                     "-10000000000000000000000… (10001 characters), priority: nil, " <>
+                     "watchdog: nil, continuous: false, line: nil}",
+                   fn ->
+                     Text.print([%Logex.Configuration.Task{name: "t", interval: least - 1}])
+                   end
+    end
+
     test "lines are nil from Elixir, or rise one entry a line, as the text gives them" do
       m = fn name, line -> %Instance{name: name, type: "motor", line: line} end
 

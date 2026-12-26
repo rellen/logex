@@ -1,7 +1,7 @@
 defmodule Logex.Configuration.Text do
   # Published text: M2-2, M2-3, M2-6, M4-2, M5-3, M5-11 and M6-3, and fix B8;
   # docs/organisation.md §4.4, §4.8, §4.9, §4.10 and §4.13, and Ed 2 Annex B.1.7; decisions 5,
-  # 10, 13, 35, 109 to 111, 237, 267, 268, 294, 298, 301, 514 and 713.
+  # 10, 13, 35, 109 to 111, 237, 267, 268, 294, 298, 301, 514, 713 and 717.
   @moduledoc """
   The text of a configuration file, a `.logex` file: its reader and its printer.
 
@@ -198,8 +198,8 @@ defmodule Logex.Configuration.Text do
     `read/1` gives an entry for such a line. `entries!/1`, `print/1` and
     `Logex.Configuration.check/1` refuse it.
   - A connection whose instance names an element, as `k1[1]`, and an integer of more than
-    10,000 characters. `entries!/1` takes such an entry, but `read/1` refuses the line that
-    `print/1` writes for it.
+    10,000 characters, its `-` among them. `read/1` refuses a line with one of these, so
+    `entries!/1` and `print/1` refuse the entry too.
   - A real `-0.0`. `print/1` writes `0.0`.
 
   `read/1` reads back the other entries that `print/1` prints.
@@ -1397,7 +1397,7 @@ defmodule Logex.Configuration.Text do
   defp given(nil, value), do: ["#{value}"]
   defp given(word, value), do: [word, value]
 
-  # Published text: M2-6, M3-3, M4-2, M5-3, M5-11 and M6-3; decisions 97 and 601.
+  # Published text: M2-6, M3-3, M4-2, M5-3, M5-11 and M6-3; decisions 97, 369, 601 and 717.
   @doc """
   Returns `entries` if the lines of a configuration file can say them. If not, it raises
   `ArgumentError`.
@@ -1436,7 +1436,8 @@ defmodule Logex.Configuration.Text do
 
   ### A `%Logex.Configuration.Connection{}`
 
-  - Its instance is a name with no `.`, because the first `.` begins the member.
+  - Its instance is a name with no `.`, because the first `.` begins the member. It does
+    not name an element, as `k1[1]` does.
   - The instance and the member together are 1 name token, as in `m1.start`.
   - It is connected to the name of a global, which is 1 name token, or to a constant.
 
@@ -1445,6 +1446,9 @@ defmodule Logex.Configuration.Text do
   Each entry has the keys of its struct and no others. The lines are all nil, as from Elixir, or
   positive and rise from entry to entry, with 1 entry a line, as `read/1` gives them. A number
   can be negative, because a negative literal such as `-5` lexes, and it prints as it reads.
+
+  An integer is written in at most 10,000 characters, its `-` among them. This applies to
+  each integer in an entry, also to a size of an array and an element of an initial list.
   """
   def entries!(entries) do
     proper!(entries, entries)
@@ -1544,7 +1548,7 @@ defmodule Logex.Configuration.Text do
   # M5-11: an array of an elementary type, its sizes one integer a dimension, which a type
   # word holds as written, so that it reads back as it is.
   defp type!({:array, type, [_ | _] = dims}, entry) when is_elementary(type),
-    do: sizes!(proper?(dims) and Enum.all?(dims, &is_integer/1), entry)
+    do: sizes!(proper?(dims) and Enum.all?(dims, &is_integer/1), dims, entry)
 
   defp type!(_type, entry),
     do:
@@ -1555,8 +1559,11 @@ defmodule Logex.Configuration.Text do
         entry
       )
 
-  defp sizes!(true, _entry), do: :ok
-  defp sizes!(false, entry), do: unsaid!("an array's sizes are a list of integers", entry)
+  # Decision 717: each size is a number, which a line writes as one (count!/2).
+  defp sizes!(true, dims, entry), do: Enum.each(dims, &count!(&1, entry))
+
+  defp sizes!(false, _dims, entry),
+    do: unsaid!("an array's sizes are a list of integers", entry)
 
   # A connection's first word is one name token, split at its first `.`: what `read/1`
   # reads as instance and member is exactly what joins back into that token.
@@ -1564,6 +1571,7 @@ defmodule Logex.Configuration.Text do
     name!(instance, entry)
     undotted!(String.contains?(instance, "."), entry)
     name!(instance <> "." <> member, entry)
+    named_whole!(Logex.Name.word(instance), entry)
   end
 
   defp path!(_instance, _member, entry), do: unsaid!("a name lexes as one name token", entry)
@@ -1572,6 +1580,17 @@ defmodule Logex.Configuration.Text do
 
   defp undotted!(true, entry),
     do: unsaid!("a connection's instance has no `.`: its first `.` begins the member", entry)
+
+  # Decision 717: `read/1` refuses a connection to an element's instance, `k1[1].a`
+  # (whole_instance/4), so no line says one.
+  defp named_whole!(nil, _entry), do: :ok
+
+  defp named_whole!(_word, entry),
+    do:
+      unsaid!(
+        "a connection's instance is named whole, never by one of its elements",
+        entry
+      )
 
   defp to!(to, entry) when is_binary(to), do: name!(to, entry)
   defp to!(to, entry) when is_integer(to), do: count!(to, entry)
@@ -1652,8 +1671,21 @@ defmodule Logex.Configuration.Text do
       )
 
   defp count!(nil, _entry), do: :ok
-  defp count!(n, _entry) when is_integer(n), do: :ok
+
+  defp count!(n, entry) when is_integer(n), do: written!(Logex.Lexer.long_number?(n), entry)
+
   defp count!(_n, entry), do: unsaid!("a number is an integer", entry)
+
+  # Decision 717: the lexer refuses a longer number (decision 369), so no line says one.
+  defp written!(false, _entry), do: :ok
+
+  defp written!(true, entry),
+    do:
+      unsaid!(
+        "a number is written in at most #{Logex.Lexer.longest_number()} characters, its " <>
+          "`-` among them",
+        entry
+      )
 
   # Lines are where a file declares each entry: none from Elixir, or rising, one a line.
   defp lines!([nil], _entries, _last), do: :ok

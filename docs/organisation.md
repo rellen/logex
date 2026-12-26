@@ -17926,6 +17926,16 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      as with one block. `call/4`, the scans, `put_inputs/3` and `Logex.Edit`'s steps keep
      refusing it. Not taken: refused, as built.
 
+717. **Two entries whose line `read/1` refuses (DOC-2),** found by DOC-2's rewrite of
+     `Logex.Configuration.Text`'s text: `entries!/1` takes a connection built in Elixir
+     whose instance names an element, `k1[1]`, and an integer of more than 10,000
+     characters (decision 369), and `print/1` writes a line for each that logex then
+     refuses to read. It also writes `-0.0` as `0.0`.
+
+     **Taken: refuse them** (the maintainer, 2026-12-26): `entries!/1` and `print/1` raise
+     `ArgumentError`, naming the entry, for the two, an array's size among the integers.
+     `-0.0` stays written as `0.0`, documented. Not taken: left as built, documented.
+
 ---
 
 ## 8. Sources, and what is unverified

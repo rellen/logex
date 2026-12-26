@@ -24460,7 +24460,8 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   entry whose printed line `read/1` refuses, a connection whose instance names an element,
   `k1[1]`, and an integer of more than 10,000 characters; and `print/1` writes a real
   `-0.0` as `0.0`, `new!/1` taking it. The old text said what `entries!/1` takes is exactly
-  what `read/1` reads back. The new text lists the three.
+  what `read/1` reads back. The new text lists the three. *(Answered on 2026-12-26:
+  decision 717 has `entries!/1` and `print/1` refuse the first two.)*
 
   **DOC-2 as built, piece 6** (2026-12-26, branch `rv47` over `b4112b4`). The
   `@moduledoc`, `@doc` and `@typedoc` text of `Logex.Runner`, rewritten; the other modules
@@ -24556,6 +24557,15 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   `call/4`, the scans, `put_inputs/3` and `Logex.Edit`'s steps refuse as before. The test
   of a block instance that lacks its array (RV-3's review) now has `restart/3` and
   `retained/2` take it. Each rule was checked by reverting it.
+
+  **Decision 717 as built** (2026-12-26, branch `rv49`). `entries!/1` refuses the two, an
+  integer in each place an entry holds one, an array's sizes too, by the lexer's own test
+  (`Logex.Lexer.long_number?/1`), and an instance by the reader's (`Logex.Name.word/1`).
+  `new!/1` accepts neither. Each rule was checked by reverting it.
+
+  *Found, not changed.* `entries!/1` takes a `nil` in an array's initial list, and
+  `print/1` writes nothing for it: `[nil]` reads back as no initial value, and `[1, nil, 2]`
+  as `[1, 2]`. `read/1` refuses neither line, so it is neither of decision 717's kinds.
 
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run
