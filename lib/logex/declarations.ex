@@ -1825,8 +1825,8 @@ defmodule Logex.Declarations do
 
   It returns `{:ok, {:array, type, dims}}` for an elementary type and literal sizes. The
   sizes can have every value: `array_misfits/3` judges them. It returns `:error` for
-  any other word: a type word with no sizes, an unknown base, sizes that tags hold, or the
-  type of an instance.
+  any other word. Such a word has no sizes, an unknown base or sizes that tags hold, or it
+  is the type of an instance.
   """
   def array_word(word) when is_binary(word), do: array_word_of(declared_type(word, %{}), word)
 
