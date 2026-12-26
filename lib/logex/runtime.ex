@@ -101,7 +101,7 @@ defmodule Logex.Runtime do
     last time. A trigger that is 1 already in the first cycle counts. The due time of the
     run is the `now` of the cycle.
   - A task with both runs at most 1 time in a cycle. It runs on such an edge. It also runs
-    while its trigger samples 0 and a due time is there.
+    when its trigger samples 0 and a due time came.
 
   For a task with both, these rules apply too:
 
@@ -109,7 +109,7 @@ defmodule Logex.Runtime do
     overlap.
   - The next due time stays on the same phase. So a run on an edge does not move the phase.
   - logex reads a late cycle by its sample only. A cycle with an edge skips the due times
-    after the last cycle.
+    that came after the last cycle.
   - A cycle that samples 0 runs for a due time that came while the input image held 1.
 
   ## The sequence of the runs
@@ -235,11 +235,11 @@ defmodule Logex.Runtime do
      - An event task whose trigger is already 1 runs in that cycle.
      - A first cycle that comes a whole interval later reports the run that it missed.
      - A trigger that logic writes fires at the next cycle that the runner makes.
-     - A trigger that nothing writes, an unlocated global, fires 1 time after each start if
-       its initial value is 1. If not, it never fires.
+     - A trigger that nothing writes, an unlocated global, fires 1 time for each start if
+       its initial value is 1. It never fires otherwise.
   2. logex reports a late cycle and never replays it. A task runs 1 time, for any delay, and
      keeps its phase.
-  3. The inputs hold only what changed.
+  3. The inputs are changes, not a full copy.
      - They hold only input points. Each value must fit the type of its point.
      - logex merges them into the input image.
      - 1 `ArgumentError` lists every problem of 1 call, in key order.
@@ -375,10 +375,10 @@ defmodule Logex.Runtime do
     `retain`. It keeps the last sample that the resource took, not the value of the global.
     So a trigger sampled at 1 does not see a rising edge. A rise that logic wrote after the
     sample fires 1 time.
-  - `start/2` does this for a `single` that the image puts back. It takes the sample that
-    the image holds for it. It takes the sample of the task by its name, if the image holds
-    it and also a different sample of the `single`. With no sample of the `single`, it
-    takes the value put back.
+  - `start/2` does this for a `single` that the image puts back. It takes the sample of the
+    `single` that the image holds. It takes the sample of the task by its name instead, if
+    the image holds that and also a different sample of the `single`. With no sample of the
+    `single`, it takes the value put back.
   - After a `start/2`, the last sample of every other trigger is 0.
 
   A cycle samples each trigger after the merge of the inputs and before any scan. The
@@ -450,7 +450,8 @@ defmodule Logex.Runtime do
 
   A lone instance that runs takes a changed program through `Logex.Edit`: `accept`, `test`,
   `untest`, `assemble` or `cancel`. Each step happens between 2 scans, and it moves the
-  state by name. An instance (`Logex.Instance`) has 3 fields for this.
+  state by name. An instance (`Logex.Instance`) has 2 fields for an edit, `ons_blocked`
+  and `switched`, and a third field, `faults`.
 
   `ons_blocked` lists the edge memories that the next scan blocks:
 
@@ -484,8 +485,7 @@ defmodule Logex.Runtime do
   - It lists the first 100 problems. Then 1 line counts the rest, as
     `and 99900 more mistakes, not listed`. logex does not build those lines.
   - A wrong value of an array input is 1 problem, for any number of elements that do not
-    fit.
-    Its first 10 elements that do not fit are 1 line each, and 1 line counts the rest.
+    fit. Its first 10 elements that do not fit are 1 line each, and 1 line counts the rest.
   - A key of more than 4,096 bytes is cut where a line quotes it, with its length:
     `` `aaaa…` (1000000 bytes) ``.
   - So 100,000 wrong keys that a bridge sends give a message of a few kilobytes.
@@ -497,8 +497,9 @@ defmodule Logex.Runtime do
 
   ## The values of inputs
 
-  A host sets only a declared `var_input`, by its name as a string. The value must fit the
-  type exactly, by `Logex.Declarations.fits?/2`:
+  For an instance, a host sets only a declared `var_input`, by its name as a string. The
+  value must fit the type exactly, by `Logex.Declarations.fits?/2`. The same rules of
+  values apply to the input points of a resource.
 
   - A bool is 0 or 1.
   - A dint is an integer from -2147483648 to 2147483647.
@@ -544,7 +545,7 @@ defmodule Logex.Runtime do
   - A `last` of a timer that is not an integer, or is later than the `now` of the instance,
     is refused.
   - A value that is no value of its real type is refused. Examples are an integer, -0.0, a
-    subnormal and, in a `real`, a float that no single holds. A message is
+    subnormal and, in a `real`, a float that no 32-bit float holds. A message is
     `it is a real, and 0.1 is no value of a real, whose nearest is 0.10000000149011612`.
   - An array whose value is not a tuple of its sizes is refused:
     `its value must be a tuple of 2 tuples of 3 elements`.
@@ -562,8 +563,8 @@ defmodule Logex.Runtime do
     the type of the global. That type can be narrower than the `var_input` that it fills.
   - A message is
     ``runtime.globals holds `a` outside its type: it is a uint, and 70000 is outside 0 to 65535``.
-  - It refuses in the same way a global array, copied whole, whose value is not a tuple of
-    its sizes of values of its elements.
+  - It checks a global array that a connection copies whole in the same way. Its value
+    must be a tuple of its sizes, with values of the type of its elements.
   - A restart checks an instance with the globals of its `var_external` tags in its state,
     as a scan does.
   - Only a host can give the global of a `var_external` a value that does not fit its type.
@@ -588,7 +589,8 @@ defmodule Logex.Runtime do
     in n. So does a scan that writes each element of an array.
   - The time of such a scan is not quite linear in n.
   - A program that has only small arrays never starts a record.
-  - A larger array costs about 20 reductions for each element written.
+  - A write to a larger array takes about 20 more reductions, for the record. It does not
+    copy the array.
   - A host sees no difference. Between scans, a state holds each array whole.
 
   ## A plain swap
@@ -596,7 +598,7 @@ defmodule Logex.Runtime do
   A plain swap is a scan of a recompile of the same name over a kept instance. It stays in
   this contract. The instance keeps its values until `restart/3`.
 
-  - A bool, integer or real tag that the recompile adds reads 0.
+  - A tag of an elementary type that the recompile adds reads 0.
   - A timer or a counter that it adds is an exception. `call/4`, `put_inputs/3`, the scans
     and the steps of `Logex.Edit` refuse a state that lacks one.
   - They also refuse a state that lacks a member of 1. One case is the map of a counter
@@ -606,8 +608,8 @@ defmodule Logex.Runtime do
     too. logex finds it by its `r`.
   - logex takes each other map that holds every member of its type. So it takes a `ton` map
     under a `tof` or a `tp`, whose members are the same.
-  - An array that the recompile adds is refused by every entry point that takes a state,
-    `restart/3` and `retained/2` also.
+  - An array that the recompile adds, at any depth, is refused by every entry point that
+    takes a state, `restart/3` and `retained/2` also.
   - A tag whose type the recompile changes keeps its old value. The next call refuses the
     value if it does not fit the new type.
   - A timer whose `ton` the recompile gives back catches up all the time that it did not
@@ -628,8 +630,8 @@ defmodule Logex.Runtime do
   - Inside the instance of a function block, it does each of these by the path of the
     member.
 
-  A plain swap has no such block. Its first scan can fire a one-shot whose condition was
-  already true.
+  A plain swap does not block these. So its first scan can fire a one-shot whose condition
+  was already true.
 
   `restart/3` starts every tag again, but keeps each `var_input` whose value fits its type.
   A warm restart also keeps the retained values. It empties `ons_blocked`.
@@ -659,8 +661,8 @@ defmodule Logex.Runtime do
   raises there.
 
   Otherwise, a `%Logex.Program{}`, `%Logex.Instance{}` or `%Logex.Edit{}` that you build or
-  edit by hand is outside this contract. So is a value that holds a block type whose body
-  was edited by hand. It can raise, as a body whose rungs are no instructions does. Only
+  edit by hand is outside this contract. The same is true if it holds a block type whose
+  body was edited by hand. It can raise, as a body whose rungs are no instructions does. Only
   this is defined: a `cal` of an instance that its table lacks, or whose type it names and
   does not hold, runs nothing.
 
@@ -669,9 +671,9 @@ defmodule Logex.Runtime do
 
   ## During an edit of a running configuration
 
-  The loop of the host does not change. It takes each step between 2 cycles, and keeps the
-  resource that each step returns, which `cycle/3` then runs. It must accept a kind of
-  report that it does not know.
+  The loop of the host does not change. The host takes each step between 2 cycles, and
+  keeps the resource that each step returns, which `cycle/3` then runs. It must accept a
+  kind of report that it does not know.
 
   - The input image belongs to the resource, and every step keeps it.
   - logex copies each `var_input` in from its connection.
@@ -1216,8 +1218,8 @@ defmodule Logex.Runtime do
     counter and the `.en` of a `tp`
 
   logex puts back every other path by `Logex.Program.initial_env/1`. So a program that
-  marks nothing restarts warm exactly as cold. A retained path keeps its value, which fits
-  in a state that you hand in.
+  marks nothing restarts warm exactly as cold. A retained path keeps its value. That value
+  fits its type, because logex checks the state first.
 
   For the retained timers, these rules apply:
 
@@ -1939,7 +1941,7 @@ defmodule Logex.Runtime do
     that sample fires 1 time.
 
   Because the input image stays, `scan/2` with `restart/3` agrees across a restart with a
-  configuration of 1 instance. The host sends nothing again. You cannot restart 1 instance
+  configuration of 1 instance. The host does not send the inputs again. You cannot restart 1 instance
   in a resource.
 
   ## The time of each instance
