@@ -27239,6 +27239,43 @@ change; no rule, behaviour or assertion.
   2. *A cancel from the accept,* which changes nothing. (a) Writes none; (b) writes, so
      that a trip's write that failed is tried again.
 
+**RV-42 as built** (2026-12-25, branch `rv42` over `2771fef`): decisions 714 and 715, one
+defect and stale pages. Each rule has a test that a mutant of it turns red.
+
+- *714*: a step of an edit taken while the runner is tripped compares the retained image of
+  the resource before it and after it (`Logex.Runner.Store.copy_owed/2`). Where a value is
+  gone, the store as it stands is owed a copy, `:standing`, read by the write itself and
+  made by the copy rules of a fresh start (decisions 360, 418 and 456). `status/1`'s
+  `copy` is now the latest copy made.
+- *715*: a write of a bit a tag numbers is told it `may write` a storage bit; an `:added`
+  report gives every array as a list, at any depth of an instance's map. Pinned values
+  changed: the warning's text in `tag_bit_test.exs`, one case of `tag_subscript_test.exs`,
+  and two examples, on the warnings and the bitwise instructions pages.
+- *The defect:* `Logex.Program.edited_by_hand/1` passed a program changed by hand that
+  writes a real where no real is, and its scan raised Erlang's error. It was `sqrt`'s, and
+  also `move`'s, the arithmetic's, `neg`'s, `abs`'s, the conversions' to a real, `mod`'s
+  and `cal`'s. Each is refused where the program is handed in. `destination/3` with
+  `:real` now refuses an integer type.
+- *Pages:* the function blocks, host contract, diagnostics, compile how-to, loader and IR
+  pages said a block's warnings are lost or given once, the rule before decision 598.
+- The readings where the decisions are silent, each provisional, the first as built:
+  1. *What stops retaining a value.* (a) A `retain` taken away, a retained global or
+     instance taken out, and an instance made another program type, whose values are new;
+     (b) a `retain` taken away alone.
+  2. *The text copied.* (a) The store on disk, so that after a trip whose write failed the
+     copy lacks the values the disk never held; (b) the resource as it was before the step.
+  3. *No store on disk at the step.* (a) It is written and no copy is made or owed; (b) a
+     copy of the resource as it was.
+  4. *A write through a tag subscript,* `ote w[i]`, beside `ons w[0]`. (a) Still told it
+     `writes` the storage bit, decision 715 naming `ote w.[n]` alone; (b) `may write`.
+  5. *A program edited after it was handed in and checked* (decision 190), its arithmetic
+     destination then made an integer over a real source. (a) Trusted, the scan raising
+     Erlang's error as before; (b) a check of each result, a cost on every scan. A `sqrt`
+     so edited raises logex's message.
+- *Found, not fixed:* a program edited by hand so that `real_to_int` or a truncation
+  writes into a real passes the check, holds an integer in a real, and its next scan is
+  refused as a state outside its type.
+
 **RV-25 as built** (2026-12-23, branch `rv25` over `afa9694`). A move: no rule, message
 or public function changes, and no test is added, removed or renamed.
 

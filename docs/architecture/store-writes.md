@@ -27,7 +27,7 @@ the forces file `box.forces`:
 |---|---|---|
 | `box.retain` | The retained values, as text | Each write of the store |
 | `box.retain.tmp` | The text of 1 write before its rename | Each write of the store |
-| `box.retain.dropped.<n>` | A copy of a store that a start dropped values from | A fresh start, or a later write that owes the copy |
+| `box.retain.dropped.<n>` | A copy of a store before a write that does not keep each of its values | A fresh start, an edit step during a trip, or a later write that owes the copy |
 | `box.retain.dropped.tmp` | The text of 1 copy before its rename | Each copy |
 | `box.forces` | The forces, `name value` on each line | Each force and each unforce |
 | `box.forces.tmp` | The text of 1 write before its rename | Each force and each unforce |
@@ -75,12 +75,15 @@ the runner's retain: "l.retain" is a symbolic link: the store is written whole b
 
 ### The copies of the store
 
-A copy keeps the values that a start drops. These events make a copy:
+A copy keeps the values that a start or a tripped edit step drops. These events make a
+copy:
 
 - A fresh start that drops a value from its store. It copies the store as it read it,
   before its first write over the store.
 - A cold start over a store that a fresh start refuses. It writes the new store only
   after the copy.
+- A step of an online edit during a trip that stops retaining a value. The write of the
+  step reads the store on the disk and copies it first (decision 714).
 
 The rules of a copy are in [`writer.ex`](../../lib/logex/runner/writer.ex):
 

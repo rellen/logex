@@ -3087,7 +3087,8 @@ fit, is the host's mistake. Output forcing waits for §5's forcing in `cycle/3`,
 between two rounds in its share; the runner holds the edit, one at a time, a second accept
 superseding the first as decision 66 allows, and its next round runs the resource the step
 returns. A step may be taken while tripped, so a program can be fixed and then restarted,
-and since decision 705 (RV-23, 2026-12-25) a step taken then writes the store.
+and since decision 705 (RV-23, 2026-12-25) a step taken then writes the store, and since
+decision 714 (RV-42) one that stops retaining a value copies the store first.
 Accept's work, which grows with the programs, is done in the caller's process, against the
 resource the runner hands it, so that no step costs a round more than a switch.
 *(Landed with M4-5, 2026-10-19, forcing and the edits as these paragraphs say, with the

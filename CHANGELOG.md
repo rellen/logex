@@ -126,7 +126,12 @@ API".
   other, and a step of a running plant writes none. A store a person edits by hand while
   the runner is tripped is written over at the step, as at a trip. Look for: a host that
   counts the store's writes, or takes a step's answer as quick on a stalled disk, where it
-  now waits up to `write_limit:`.
+  now waits up to `write_limit:`. A step so taken that stops retaining a value, a `retain`
+  taken away, a retained global or instance taken out or an instance made another program
+  type, first keeps the store as it stood as the next `<store>.dropped.<n>` (decision 714),
+  by the copy rules of a fresh start: a copy that cannot be made writes no store, is
+  reported in `status/1`'s `retain` and is made before the next write. Look for: a host
+  that clears or counts the copies beside its store.
 
 ### What no longer compiles, loads or starts
 
@@ -187,6 +192,10 @@ API".
 
 ### The language
 
+- **A one-shot's storage bit written through a bit a tag numbers is warned as may be**
+  (decision 715), `ote w.[n]` beside `ons w.3`: ``"`ote` may write `w.3`, the storage bit
+  of the `ons` ..."``, where it said that the `ote` writes it, which it does only where `n`
+  is 3. Look for: code that reads that warning whole.
 - **A write beside a coil is warned as a second coil is** (decisions 626, 645 and 673),
   "the last one in the scan decides it", where it compiled unwarned: a `cal`'s output and
   an `ote` on one tag, `cal s1 a b belt` beside `xic a ote belt`, two `cal`s' outputs on
@@ -273,6 +282,20 @@ API".
 
 ### The host's API
 
+- **An online edit's `:added` report gives every array as a list** (decision 715), a new
+  array tag of a block's, and an array inside the map of an instance the switch starts,
+  in `Logex.Edit` and `Logex.Configuration.Edit`, where each was the state's tuple,
+  `{:added, "s1.limits", {3, 4}}`. Look for: a host that reads a tuple there.
+- **`Logex.Program.edited_by_hand/1` refuses a real written where no real is**, so that
+  `Logex.Runtime.instance/1` and every call that checks a program so refuse it with an
+  `ArgumentError`: a `sqrt` into an integer, a `move`, arithmetic, `neg`, `abs`, a
+  conversion to a real or a `cal` that writes a real into a tag that is none, a `mod` that
+  computes in a real, and a `cal` that copies a real into an integer var_input, each
+  possible only in a program changed by hand after it compiled, where the check passed it
+  and a scan raised Erlang's "construction of binary failed" or `ArithmeticError`.
+  `Logex.Program.destination/3` with `:real` gives `{:error, {:real, type}}` for an
+  integer type, where it gave `{:ok, type}`. Look for: a host that builds or changes a
+  `%Logex.Program{}` by hand.
 - **`Logex.compile/2` takes `declared:`** (decision 607), the tags `Logex.Tag.new!/5`
   builds, entered in the table before the source's declarations as
   `Logex.Compiler.instructionize/3` takes them: `Logex.compile(source, name: "belt",
