@@ -530,8 +530,8 @@ defmodule Logex.Edit do
 
   ## Function blocks
 
-  An instance of a user function block keeps its type if the block keeps its name and each
-  member that both versions declare keeps its kind, at any depth. So an edit can change the
+  An instance of a user function block keeps its type on 2 conditions. The block keeps its
+  name, and each member that both versions declare keeps its kind, at any depth. So an edit can change the
   body of a block and the sequence and roles of its members. It can also add or drop members.
 
   logex refuses a member whose kind changes. It cites the member by its path, at the line of

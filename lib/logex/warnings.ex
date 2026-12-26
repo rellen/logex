@@ -77,8 +77,8 @@ defmodule Logex.Warnings do
   ## Writes through a tag subscript
 
   A write through a tag subscript, `ote lamps[slot]`, can write any element of its array.
-  If 1 of 2 writes of an array, or each of them, goes through a tag subscript, a coil
-  beside a write that it can meet gets the warning of a second `ote`. The message gives
+  Consider 2 writes of an array, 1 or each of them through a tag subscript. A coil beside a
+  write that it can meet then gets the warning of a second `ote`. The message gives
   the array that the write can reach through a tag subscript.
 
   This warning is for a coil. So 2 `move`s, or a latch and its reset, do not get it. 2
@@ -175,10 +175,10 @@ defmodule Logex.Warnings do
   A tag that is declared from Elixir (`Logex.Tag.new!/4`) has no line and never gets a
   warning.
 
-  Outside the host contract, this module takes logex's own data unguarded, and anything
-  else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
-  `Logex.Configuration` and `Logex.Configuration.Edit`, `Logex.Runner`, `Logex.IO` and
-  `Logex.Tag.new!/5` (decision 514).
+  This module is outside the host contract. It takes the data of logex and does not check
+  it. Other data can raise an exception, as in any Elixir code. The entry points for a host
+  are `Logex`, `Logex.Runtime`, `Logex.Edit`, `Logex.Configuration`,
+  `Logex.Configuration.Edit`, `Logex.Runner`, `Logex.IO` and `Logex.Tag.new!/5`.
   """
 
   alias Logex.{Compiler, Declarations, Diagnostic, FbType, Parser, Tag, Walk}

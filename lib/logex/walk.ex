@@ -64,10 +64,10 @@ defmodule Logex.Walk do
 
   A rung that a jump can skip is walked as each other rung: its writes are writes.
 
-  Outside the host contract, this module takes logex's own data unguarded, and anything
-  else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
-  `Logex.Configuration` and `Logex.Configuration.Edit`, `Logex.Runner`, `Logex.IO` and
-  `Logex.Tag.new!/5` (decision 514).
+  This module is outside the host contract. It takes the data of logex and does not check
+  it. Other data can raise an exception, as in any Elixir code. The entry points for a host
+  are `Logex`, `Logex.Runtime`, `Logex.Edit`, `Logex.Configuration`,
+  `Logex.Configuration.Edit`, `Logex.Runner`, `Logex.IO` and `Logex.Tag.new!/5`.
   """
 
   alias Logex.{Compiler, FbType, Program, Tag}

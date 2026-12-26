@@ -102,8 +102,8 @@ The contract is the way in, 8 modules where a host starts. It also holds the mod
 a host calls with its own values (decisions 514 and 523). [Host contract](../../guides/reference/host-contract.md) lists the 17 modules.
 
 A function of the contract refuses a wrong argument of the host with an `ArgumentError`.
-The moduledoc of each other documented module ends with the same sentence: "Outside the
-host contract, this module takes logex's own data unguarded". 13 more modules are
+The moduledoc of each other documented module ends with the same text. It starts: "This
+module is outside the host contract". 30 more modules are
 internal, with `@moduledoc false`. `runtime_test.exs` fails if a module does not agree
 with its group, so a new documented module fails until a contributor puts it in one.
 

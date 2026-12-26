@@ -61,8 +61,8 @@ that check what a host gives them (decisions 514 and 523). A refusal is the
 | The tools of the host, and the parts of a configuration | Yes (decision 523) | `Logex.Configuration.Task`, `Global`, `Instance` and `Connection`, `Logex.IO.Point`, `Logex.IO.Sim`, `Logex.Runner.Clock`, `Clock.Manual` and `Clock.Monotonic` |
 | The rest | No | `Logex.Compiler`, `Logex.Configuration.Text`, `Logex.Declarations`, `Logex.Diagnostic`, `Logex.Fault`, `Logex.FbType`, `Logex.FbType.Member`, `Logex.Instance`, `Logex.Lexer`, `Logex.Parser`, `Logex.Printer`, `Logex.Program`, `Logex.Scan`, `Logex.Walk` and `Logex.Warnings` |
 
-The moduledoc of each module outside the contract ends with the same sentence. It starts:
-"Outside the host contract, this module takes logex's own data unguarded".
+The moduledoc of each module outside the contract ends with the same text. It starts:
+"This module is outside the host contract".
 `test/logex/runtime_test.exs` checks it (result 13).
 
 ### 2 questions pick the answer

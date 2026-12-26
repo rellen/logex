@@ -51,10 +51,10 @@ moduledoc = fn
   _hidden -> ""
 end
 
-# A module outside the contract ends its moduledoc with 1 sentence that says so. The
+# A module outside the contract ends its moduledoc with the same text, which says so. The
 # script loads the application of logex to read its list of modules.
 _ = Application.load(:logex)
-sentence = "Outside the host contract, this module takes logex's own data unguarded"
+sentence = "This module is outside the host contract. It takes the data of logex"
 outside? = &String.contains?(moduledoc.(Code.fetch_docs(&1)), sentence)
 outside = Enum.filter(Application.spec(:logex, :modules), outside?)
 IO.puts("2. Outside the contract")

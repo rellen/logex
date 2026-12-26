@@ -839,9 +839,9 @@ defmodule Logex.Runner do
 
   A refusal gives it 1 time, at the end of the first line that gives it. The later lines end
   at what they say is missing. So a refusal of the naming lines that stands beside a refusal
-  for a renamed configuration ends without it. A refusal for something that a hand can mend,
-  such as a junk line, a mistyped scheme word, a mistyped digest on a naming line or a wrong
-  count, gives no way out.
+  for a renamed configuration ends without it. A refusal for something that a hand can mend
+  gives no way out. Examples are a junk line, a mistyped scheme word, a mistyped digest on a
+  naming line and a wrong count.
 
   ### The warning
 

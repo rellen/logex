@@ -370,9 +370,9 @@ defmodule Logex.Configuration.Edit do
 
   ### A `var_output` wired to 2 points
 
-  The accept refuses a connection that would hold a point, if the configuration that starts
-  also wires its `var_output`, or an element of it, to a different point. For example, `m1.aux` is held at the 0 of
-  `k3` and wired to `k2` at 1. Such a hold moves `k2` while every report says only that `k3`
+  A connection can hold a point while the configuration that starts also wires its
+  `var_output`, or an element of it, to a different point. The accept refuses such a
+  connection. For example, `m1.aux` is held at the 0 of `k3` and wired to `k2` at 1. Such a hold moves `k2` while every report says only that `k3`
   holds, so the accept refuses it:
 
   ```text

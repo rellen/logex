@@ -2546,8 +2546,8 @@ add e i y",
   describe "the public surface (B5)" do
     # Decision 514 (RV-20): the host contract is `Logex`, `Logex.Runtime`, `Logex.Edit`,
     # `Logex.Configuration` and `Logex.Configuration.Edit`, `Logex.Runner`, `Logex.IO` and
-    # `Logex.Tag.new!/5`; every other documented module of lib/ says in one sentence, the
-    # same everywhere, that it takes logex's own data unguarded and names the contract.
+    # `Logex.Tag.new!/5`; every other documented module of lib/ says in one text, the same
+    # everywhere, that it takes logex's own data unguarded and names the contract.
     # Read from every module the application holds, its moduledoc as compiled. Inside the
     # contract too, decision 523's, taken as built (RV-20's readings):
     # the configuration's elements, `Logex.Configuration`'s own data which its `new!/1`
@@ -2577,11 +2577,11 @@ add e i y",
       Logex.Runner.Clock.Monotonic
     ]
 
-    @outside "Outside the host contract, this module takes logex's own data unguarded, and " <>
-               "anything else may raise as Elixir does: a host's way in is `Logex`, " <>
-               "`Logex.Runtime`, `Logex.Edit`, `Logex.Configuration` and " <>
-               "`Logex.Configuration.Edit`, `Logex.Runner`, `Logex.IO` and " <>
-               "`Logex.Tag.new!/5` (decision 514)."
+    @outside "This module is outside the host contract. It takes the data of logex and " <>
+               "does not check it. Other data can raise an exception, as in any Elixir " <>
+               "code. The entry points for a host are `Logex`, `Logex.Runtime`, " <>
+               "`Logex.Edit`, `Logex.Configuration`, `Logex.Configuration.Edit`, " <>
+               "`Logex.Runner`, `Logex.IO` and `Logex.Tag.new!/5`."
 
     # Decisions 513, 518 and 520 (RV-20) are documents: the cost an accept pays over a
     # large array, in each of the three accepts' docs; decision 500's two readings no

@@ -94,10 +94,10 @@ defmodule Logex.Parser do
   is 0.0 with its spelling, `{:real_lit, line, 0.0, "1.0e-400"}`. The parser accepts each
   of them. An operand that takes a real refuses them in the compiler.
 
-  Outside the host contract, this module takes logex's own data unguarded, and anything
-  else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
-  `Logex.Configuration` and `Logex.Configuration.Edit`, `Logex.Runner`, `Logex.IO` and
-  `Logex.Tag.new!/5` (decision 514).
+  This module is outside the host contract. It takes the data of logex and does not check
+  it. Other data can raise an exception, as in any Elixir code. The entry points for a host
+  are `Logex`, `Logex.Runtime`, `Logex.Edit`, `Logex.Configuration`,
+  `Logex.Configuration.Edit`, `Logex.Runner`, `Logex.IO` and `Logex.Tag.new!/5`.
   """
 
   @doc """
@@ -251,7 +251,7 @@ defmodule Logex.Parser do
   def spelled?(_n, _spelling), do: false
 
   @doc """
-  Returns `true` if a float is a real literal in its plain text: the text that
+  Returns `true` if a float is a real literal in its plain text. That is, the text that
   `Float.to_string/1` gives lexes as the plain token of the same float.
 
   −0.0 is never such a float, because its text `-0.0` is a spelling of 0.0. This is the
