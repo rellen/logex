@@ -2599,8 +2599,12 @@ add e i y",
         String.replace(text, ~r/\s+/, " ")
       end
 
-      for {module, arity} <- [{Logex.Edit, 3}, {Logex.Configuration.Edit, 3}, {Logex.Runner, 2}] do
-        assert doc.(module, :accept, arity) =~ "**Its cost** (decision 513)"
+      for {module, arity, heading} <- [
+            {Logex.Edit, 3, "**Its cost.** An accept walks what both programs write."},
+            {Logex.Configuration.Edit, 3, "**Its cost** (decision 513)"},
+            {Logex.Runner, 2, "**Its cost** (decision 513)"}
+          ] do
+        assert doc.(module, :accept, arity) =~ heading
         assert doc.(module, :accept, arity) =~ "`var lane_t ton[4096]` with 40 such rungs"
       end
 

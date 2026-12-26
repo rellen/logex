@@ -2,8 +2,7 @@
 # line a warning (decision 546 (a): the module text is DOC-2's to rewrite, so DOC-1's
 # build lets exactly these pass). scripts/site.exs holds the build to this list: a
 # warning that is not here fails the build, a page's or a module's, and so does a line
-# here that the build no longer gives. Three today, each a reference to a module or a
+# here that the build no longer gives. Two today, each a reference to a module or a
 # function that is hidden (`@moduledoc false`), which ExDoc shows as code with no link.
 Logex.IO.Sim (module): documentation references module "Logex.Runner.Device" but it is hidden
 Logex.IO.Sim (module): documentation references module "Logex.Runner.Device" but it is hidden
-Logex.Edit (module): documentation references module "Logex.Edit.Plan" but it is hidden
