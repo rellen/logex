@@ -1187,11 +1187,11 @@ defmodule Logex.Runtime do
   @doc """
   Starts an instance again, `:cold` or `:warm`.
 
-  ## A cold restart
+  ## What each restart does
 
-  Every tag goes back to its initial value, but each `var_input` keeps its value. The next
-  scan is marked first, no one-shot is blocked, and the clock is kept, because time never
-  goes backwards. `switched` is kept too: a restart is not a scan, so it shows the host
+  A `:cold` restart puts every tag back at its initial value, but each `var_input` keeps its
+  value. A `:warm` restart also keeps the retained paths. After both, the next scan is marked
+  first, no one-shot is blocked, and the clock is kept, because time never goes backwards. `switched` is kept too: a restart is not a scan, so it shows the host
   nothing.
 
   The `var_input` tags are the input image of the host, not the state of the program. IEC
