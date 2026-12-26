@@ -1,31 +1,45 @@
 defmodule Logex.Printer do
+  # Published text: decisions 202 (a literal keeps its spelling), 514 (the host contract),
+  # 527 and 532 (the store's program digests, RV-26 and RV-27), and M1-2 (mnemonic case).
+  # Why logex prints at all: without print/1 the pipeline goes one way, from text to an
+  # environment, so logex can read a rung and never write one, and a per-rung editing box
+  # must show the rung that is there, not only take a new one.
   @moduledoc """
-  The other direction: a parse AST back to source text.
+  The printer of logex: it turns a parse AST back into source text.
 
-  Without this the pipeline is one-way — `tokenize/1`, `parse/1`, `instructionize/2`
-  and `evaluate/3` all consume toward an environment — so logex could read a rung
-  written as text but never write one. That makes it a textual *input format* rather
-  than a textual *representation*, which is the thing a per-rung editing box needs:
-  the vendor's own guide for the software logex borrows its mnemonics from describes
-  the box as showing you the rung you already have, not only as somewhere to type a
-  new one — *"For a rung that already contains logic, the existing ASCII instructions
-  appear in the box so you can edit them."*
+  The lexer, the parser and `Logex.Compiler.instructionize/3` go from text to a compiled
+  program. The printer goes the other way. With it, logex can show the text of a rung that
+  it has, for example in a box where a person edits one rung.
 
-  Prints the **parse** AST, not the instruction IR. The parse AST is one lossless
-  step from the source, while `instructionize/2` has already resolved mnemonics
-  through `@instructions` and would need the reverse map; and a text area has to
-  render text that is mid-edit and not yet a valid instruction stream, which the IR
-  cannot represent at all.
+  The printer prints the **parse** AST, not the instruction IR, for these reasons:
 
-  The output is canonical rather than faithful — see `print/1`. Since decision 527 (RV-26) a
-  runner's store names each program type it runs by the MD5 of this print of the type's
-  text, each literal printed by its value, and each number in a name, `arr[2]` for
-  `arr[16#2]`, `w.3` for `w.03` and `int[4]` for `int[004]` (RV-26's review), and since
-  decision 532 (RV-27) each word logex reads in any case lowercased, `xic` for `XIC`,
-  `dint` for `DINT` and `ton[4]` for `TON[4]`, and a literal bit number in brackets as the
-  plain bit, `w.4` for `w.[4]`, so that a comment, an empty line, a line's end, spacing, a
-  literal's spelling or a keyword's case in a `.ld` is not the program, where a tag's case
-  is (`Logex.Runner`'s store). This module's own print keeps every name as written.
+  - The parse AST is 1 step from the source and loses nothing. `instructionize/3` resolves
+    mnemonics, so a printer of the IR must reverse that map.
+  - A text area must show text that a person is in the middle of editing. Such text is not
+    always a correct stream of instructions, and the IR cannot hold it.
+
+  The output is canonical, not a copy of the source: see `print/1`.
+
+  ## The digests of the runner's store
+
+  The store of a runner names each program type that it runs by the MD5 of a print of the
+  text of the type. Before this print, logex changes the parse tree:
+
+  - Each literal is printed as its value.
+  - Each number in a name is printed as its value: `arr[2]` for `arr[16#2]`, `w.3` for
+    `w.03` and `int[4]` for `int[004]`.
+  - Each word that logex reads in any case is in lowercase: `xic` for `XIC`, `dint` for
+    `DINT` and `ton[4]` for `TON[4]`.
+  - A literal bit number in brackets is the plain bit: `w.4` for `w.[4]`.
+
+  Because of this, these things in a `.ld` file are not part of the program:
+
+  - A comment or an empty line.
+  - The end of a line and spacing.
+  - The spelling of a literal and the case of a keyword.
+
+  The case of a tag is part of the program. `Logex.Runner` gives the rules of the store. The print of this
+  module does not change a name.
 
   Outside the host contract, this module takes logex's own data unguarded, and anything
   else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
@@ -34,40 +48,45 @@ defmodule Logex.Printer do
   """
 
   @doc """
-  Renders a parse AST as source text.
+  Returns a parse AST as source text.
 
-  The result is **canonical** in its layout, not a copy of whatever was parsed: one rung
-  per line and single spaces between elements, so `"  xic   aa  "` prints as `"xic aa"`.
-  That is a decision, not an accident, and `test/logex/printer_test.exs` pins each loss
-  so that none can change silently. A literal prints exactly as it was written, since
-  decision 202 keeps its spelling in the AST wherever it is not the plain decimal of its
-  value: `"move 16#00ff hh"` prints as written, and so do `"move 1_000 hh"`, `"mov 007
-  hh"` and `"eq -0 x"`, where until then each printed as its value's decimal, `255`,
-  `1000`, `7` and `0`. Mnemonic case is kept too: it carries no meaning since M1-2, but
-  the parse AST does not know which names are mnemonics, so `XIC` prints as written.
-  Anything that must survive a round trip unchanged has to reach the AST as structure.
-  `//` comments do not: `Logex.Lexer` skips them, so printing drops them, until
-  `PLAN.md` §5's comment above a rung gives one somewhere to live.
+  ## The layout
 
-  A real literal prints as written too, `37.50` and `1.0e-400`, and one written as its
-  float's plain text as that text, `Float.to_string/1`'s.
+  The layout of the result is canonical, not a copy of the source:
 
-  Raises on two AST shapes that `parse/1` cannot produce, rather than emitting text
-  that would read back as something else:
+  - 1 rung is on 1 line.
+  - 1 space separates the elements. For example, `"  xic   aa  "` prints as `"xic aa"`.
 
-    * `{:rung, []}` — an empty rung, which `parse/1` drops, so it would print as a
-      blank line that reads back as no rung at all.
-    * `{:branches, []}` — a group with no legs at all, which differs in meaning from
-      `{:branches, [[]]}`, a group with one empty leg. The first is false
-      (`Enum.any?` over zero legs), the second passes power.
+  This is a decision. `test/logex/printer_test.exs` has a test for each loss, so that no
+  loss changes without a failure.
 
-  Both are reachable only by building an AST by hand, which is what the test
-  generator does. Neither compiles: `Logex.Compiler.instructionize/2` refuses both on
-  entry, as it refuses every tree `Logex.Parser.well_formed!/1` does not take (OE-1).
-  Since RV-2 (the review after Milestone 6) anything else that is no such tree, a leaf of
-  another shape among it, is an `ArgumentError` naming it, and the text is built in one
-  pass, linear in the rung's depth of nesting, where each group copied every token
-  inside it.
+  | In the source | In the print |
+  |---|---|
+  | A literal that is not the plain decimal of its value, `16#00ff`, `1_000`, `007` or `-0` | The same text, because the AST keeps its spelling |
+  | A real literal, `37.50` or `1.0e-400` | The same text. The plain text of a real is the text of `Float.to_string/1` |
+  | The case of a mnemonic, `XIC` | The same text. The case has no meaning, but the parse AST does not know which names are mnemonics |
+  | A `//` comment | Lost, because `Logex.Lexer` skips it |
+
+  Only data that the AST holds as structure survives a print and a new parse with no
+  change.
+
+  ## Trees that it refuses
+
+  It raises `ArgumentError` for 2 shapes of AST that `parse/1` cannot return. The text of
+  such a tree does not read back as the same tree.
+
+  | Shape | Reason |
+  |---|---|
+  | `{:rung, []}`, an empty rung | `parse/1` drops an empty rung. Its print is a blank line, which reads back as no rung |
+  | `{:branches, []}`, a group with no legs | It is not `{:branches, [[]]}`, a group with 1 empty leg. The first is false, and the second passes power |
+
+  A person can build each of them only by hand, as the test generator does. Neither of
+  them compiles: `Logex.Compiler.instructionize/3` refuses both at its start, as it refuses
+  each tree that `Logex.Parser.well_formed!/1` does not accept.
+
+  A node with any other shape that the printer cannot print also raises `ArgumentError`,
+  and the message names it. The printer checks only shapes. It does not check names,
+  spellings or lines. The cost of a print is linear in the depth of nesting of a rung.
   """
   def print({:routine, {:rungs, rungs}}) when is_list(rungs),
     do: rungs |> lines([]) |> Enum.reverse() |> Enum.join("\n")
