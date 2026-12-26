@@ -973,12 +973,12 @@ defmodule Logex.Runner do
     fails or is cut off, and all get the same answer.
   - So at most 1 write is out at a time. For example, 10 callers that force at the same time
     on a disk that takes 3 s for a write need 2 writes.
-  - A force is answered after its write succeeds. So 1 caller that forces 10 points 1 after
+  - A force is answered after its write succeeds. So 1 caller that forces 10 points one after
     another waits for each one and makes 10 writes.
   - A trigger that is forced and then unforced in 1 joined write makes no round. The write
     takes the set that the last change leaves, which reads the trigger as before. The forces
-    in effect change only when a write succeeds. Requests that are asked 1 after another make
-    1 round for the force and 1 for the unforce.
+    in effect change only when a write succeeds. Requests that are asked one after another
+    make 1 round for the force and 1 for the unforce.
   - A trip or a step of an edit in this time does not change the write. The set of the write
     was built on the forces that the runner held when the write began. It becomes the set of
     the runner if the write succeeds.
