@@ -665,6 +665,13 @@ API".
   defect and keeps its 154 lines (594, 617 and 625); and a record is edited in place while
   its choice holds (595). The site no longer links a Hex package that logex does not
   publish.
+- **The text of the modules rewritten**, DOC-2 (decision 546 (a), the wording of decision
+  596 with it): nothing a program or a host's call did is changed. The `@moduledoc`, `@doc`
+  and `@typedoc` text of every documented module, which the site shows as the reference of
+  the API, is written by the documentation's style guide, in plain technical English. Where
+  the old text said what the code does not do, or left out a limit or a case that it has,
+  the text says what the code does; the sentence that each module outside the host contract
+  ends with is reworded, its meaning kept.
 - **The answers to RV-23's questions** (decisions 705–713): each takes what was built,
   its mark made its number, but for one built with them, the store written by an edit's
   step while tripped (705), above; the others are a block's array input or output
