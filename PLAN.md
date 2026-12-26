@@ -24400,6 +24400,58 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   complete, `ctud` left out of the blocked counters and the rest of that kind. All are
   mended.
 
+  **DOC-2 as built, piece 5** (2026-12-26, branch `rv46` over `d511057`). The
+  `@moduledoc`, `@doc` and `@typedoc` text of `Logex.Configuration` (with `Task`,
+  `Global`, `Instance` and `Connection`) and `Logex.Configuration.Text`, rewritten; no
+  code and no code comment changed but a comment above each text naming the decisions it
+  cited. About 7,700 words before and 9,400 after, as compiled. `scripts/prose.exs --kind
+  reference` passes each module but for the contract sentence. The pin of
+  `compile/3`'s cost heading in `runtime_test.exs` changed with it, to "## Cost" and its
+  first sentence. No line of `docs/site-warnings.txt` changed.
+
+  Text that was wrong or stale, mended:
+
+  - The warnings were said to be in line order; each program type's follow the
+    configuration's own.
+  - A connection was said to join a global of the tag's own type; a type that widens is
+    taken too.
+  - An instance was said to be told all its unconnected `var_input` tags, `new!/1` to
+    list every problem, and `new!/3` every misfit of an initial list: the first 100, 100
+    and 10, and a count.
+  - A refusal's time was said to be quadratic in its bad names; only the first 100 are
+    matched since decision 520.
+  - The errors of the host left out a qualifier that is none, a connection's other end
+    that is neither name nor number, a program's bad name and the other hand edits of a
+    program; a global's types were `bool` and the integers; an array's list of numbers its
+    elements could not take read as one of them, and is a diagnostic.
+  - A one-shot was said never to see an edge between two runs; it is a pulse between two
+    runs that it never sees.
+  - A kept global kept its value "until a restart"; a warm restart keeps a retained one.
+  - `new!/2` judges with no options, not only with no initial value.
+  - `compile/3` was said to read by `read/1`, which refuses a real too near 0.0 as a lex
+    error where `compile/3` does not; its round trip left out a connection's real
+    constant.
+  - The reader's grammar gave integers where any literal goes, `1.5` was said not to lex,
+    and every decision to be made on the next token alone.
+  - `retain` and `non_retain` were said to be the one pair a configuration file shares
+    with a `.ld` file's reserved words; the type words are shared too.
+  - `entries!/1` was said to take exactly what `read/1` reads back; `read/1` also gives a
+    real literal its global's type does not hold, `var_global g dint 1.5`, which
+    `entries!/1` and `print/1` refuse.
+  - `instructionize/2` for `instructionize/3`.
+
+  The refusal's measured times of `compile/3` were run again: 1,000, 2,000 and 4,000
+  connections cost the reductions the text gave, some 52, 112 and 226 million, and took
+  0.4, 3.6 and 7.0 s in a process of the default heap settings, where the text said 0.5,
+  1.3 and 2.7, which a caller with a large `min_bin_vheap_size` gives (0.4, 1.1, 2.2).
+  The text gives the ranges, and decision 520's record keeps its figures. The old times
+  of the matching of every name left the text.
+
+  The new sentences were then read against the old ones and the code, and those that
+  claimed more or less than the code does were mended: a suggestion promised to each of
+  the first 100 names, which is only looked for, among them. No defect of the code was
+  found.
+
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run
 by hand and in CI (549); `-Wunmatched_returns` on beside the flags as built, the 24 sites
