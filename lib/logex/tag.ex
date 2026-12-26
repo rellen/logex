@@ -207,8 +207,8 @@ defmodule Logex.Tag do
     has the cut start of the name.
   - A name that is not UTF-8 text shows as `inspect/1` shows it. A type value shows as
     `inspect/1` cuts it.
-  - A message that repeats a declaration line has the whole name of the tag, as a compile
-    diagnostic does.
+  - A declaration line in a source with the same problem gets the whole name, as each
+    compile diagnostic does.
 
   The message lists at most 100 problems. Then it says how many more there are.
   """

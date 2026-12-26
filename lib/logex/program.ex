@@ -220,7 +220,7 @@ defmodule Logex.Program do
   - If not, the path starts by this rule. A retained timer's `last` is the `now` of the
     start.
   - A preset of a timer or a counter starts by this rule, whatever the image holds. It is
-    the number on the instruction that runs it. A preset that no instruction gives keeps
+    the number on the instruction that runs it, as the switch of an edit moves it. A preset that no instruction gives keeps
     the value of the image, as any member does.
 
   The switch of an online edit writes no value for a change of qualifier.
@@ -325,7 +325,8 @@ defmodule Logex.Program do
   the tag table of the routine that holds it.
 
   `destination` is an operand of the IR: a tag, a member of a built-in instance, a bit or
-  an element. `tags` is a typed tag table (`typed_tags/1`).
+  an element. A member of a built-in instance is the only kind of member that logic outside
+  a block writes. `tags` is a typed tag table (`typed_tags/1`).
 
   It returns `{:ok, type}` where the type is an integer or a real, as each compile gives.
   If not, it returns `{:error, what}`, where `what` says what the destination is. Only a

@@ -784,9 +784,11 @@ defmodule Logex.FbType do
   (`Logex.Compiler.recompiled/4`).
 
   The result must be exactly what that compile gives. This covers the members, and the
-  name, rungs, tag table and warnings of the body. The body also keeps a file. No text gives a file.
-  So it is `nil`, or a path to a file named after the block, `<name>.ld`, as
-  `Logex.compile_file/1` reads one. That function stamps each warning with it.
+  name, rungs, tag table and warnings of the body.
+
+  No text gives the file that a body keeps. It must be `nil`, or a path to a file named
+  after the block, `<name>.ld`, as `Logex.compile_file/1` reads one. That function stamps
+  each warning with it.
 
   The table must be as a compile makes it:
 
@@ -834,7 +836,7 @@ defmodule Logex.FbType do
   was compiled again.
 
   An earlier type's table can hold the same term, over the same types that it names. Then
-  the function does not compile it again. A compile that gets types, or tags, that
+  the function does not compile that type again. A compile that gets types, or tags, that
   share what they hold compiles the source of each shared type 1 time. It stays linear in
   the number of different types (`Logex.Declarations.split/4` shares it with the tags).
 

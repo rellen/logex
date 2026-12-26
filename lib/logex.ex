@@ -65,8 +65,9 @@ defmodule Logex do
   - If your minimum heap is large, 2 heaps of that size exist while the compile runs.
   - It gets your group leader. It reads and writes no process dictionary, yours or its
     own.
-  - Its `min_bin_vheap_size` grows with the size of the text. A program keeps its source
-    text, and this setting prevents many full garbage collections.
+  - Its `min_bin_vheap_size` is yours plus 2 times the words of the text. The loader raises
+    it to 2 times what it holds, as it reads each file. A program keeps its source text,
+    and this setting prevents many full garbage collections.
 
   **Errors and ends**
 
@@ -77,7 +78,8 @@ defmodule Logex do
   - If another process kills the compile process, your call exits with the same reason.
     A process that does not trap exits ends with it. A process that traps exits can catch
     that exit. Then the `:EXIT` message stays in its mailbox.
-  - After a normal result, your process gets no message from the compile process.
+  - After a normal result, your process gets no message from the compile process, also if
+    it traps exits. Your links stay as they were.
 
   **Cost**
 
@@ -110,6 +112,7 @@ defmodule Logex do
   Logex.compile/2 takes source text as a binary, got: 100000000000000000000000… (100001 characters)
   ```
 
+  - So the message of a refusal is always text.
   - logex decides from the first 4,096 bytes if a long name is text.
   - A compile diagnostic quotes a name whole, at any length.
   - A refusal that reports a line for each problem lists the first 100. Then it says how
@@ -216,7 +219,7 @@ defmodule Logex do
 
   - A wrong option, an option that you give 2 times or a bad name raises `ArgumentError`.
   - A `source` that is not a binary raises `ArgumentError`.
-  - A `types:` entry that is not such a type raises `ArgumentError`.
+  - A `types:` entry that is not such a type, or 2 types of 1 name, raise `ArgumentError`.
   - A `declared:` value that is not a list of `%Logex.Tag{}`, or a tag that
     `Logex.Declarations.check/1` refuses, raises `ArgumentError`.
 
@@ -292,11 +295,12 @@ defmodule Logex do
 
   | Error | Result |
   |---|---|
-  | An error in a block's file | It has that file's name. The file that names it is not compiled further, as after a lex or parse error |
+  | An error in a block's file | It has that file's name |
   | A chain of files that holds itself | An error at the line in the file that closes the chain |
   | A type word that names a program's file | An error at that line |
   | A type word with no file and no built-in type | `` unknown type `seal`: there is no `seal.ld` beside `panel.ld` ``, then what logex has |
 
+  In each of the first 3 cases, logex does not compile the file that names the block.
   logex gives the errors of the blocks of a file in the order that the file names them.
 
   ## Warnings
@@ -340,8 +344,8 @@ defmodule Logex do
   gives its result 2 times.
 
   - logex reads and compiles a block that several files hold, at any depth, 1 time.
-  - Each program that holds that block gets its warnings, and compiles. The result of a
-    block's own file is its type, and its warnings are in the type's body.
+  - Each program in `paths` that holds that block, and compiles, gets its warnings.
+  - The result of a block's own file is its type. Its warnings are in the type's body.
   - A chain of files that holds itself is found again for each path, because its message
     depends on the file that leads to it.
 
