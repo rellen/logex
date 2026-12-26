@@ -1,402 +1,704 @@
 defmodule Logex.Runtime do
+  # Published text: M2-1, M2-4 to M2-6, M3-1 to M3-5, M4-2, M4-3, M5-3, M5-9 to M5-13, M6-2 to
+  # M6-4, OE-1, OE-2, RV-3, RV-6 and fixes F10 and F11; docs/organisation.md §4.6, §4.9 and
+  # §4.13; decisions 11, 12, 19, 20, 39 to 41, 44, 45, 47, 50 to 52, 54 to 57, 60, 64 to 66,
+  # 81, 82, 99, 104, 106, 111, 118, 129, 150, 151, 153, 156, 159, 160, 164, 166, 171, 173,
+  # 182, 184, 186, 188, 190, 197, 200, 222, 241, 266, 268, 270 to 274, 277, 278, 282, 305,
+  # 308, 311, 313, 315, 347, 350, 352 (with its measured scan times), 378, 382, 384, 385,
+  # 586, 610, 613, 616, 630, 634, 648, 654, 690 and 699.
   @moduledoc """
-  Runs a compiled program as instances, one scan at a time. Nothing here reads a clock:
-  the host injects time.
+  Runs a compiled program as instances, 1 scan at a time, and runs a configuration, 1 cycle
+  at a time. No function of this module reads a clock. The host gives the time.
 
-  - `instance/1` makes an instance's state, every tag at its initial value.
-  - `call/4` is one scan of one instance: copy the inputs in, run the rungs in order, give
-    the outputs back. It is what a configuration's scheduler calls for each instance it runs.
-    Since M3-5 a `jmp` whose rung is true skips the rungs after it up to the one its label
-    heads, `lbl`, once its own rung is done: a skipped rung runs nothing, so all it holds is
-    frozen, as in a function block whose `cal` is false, and a timer in it catches up when
-    it next runs (decisions 81, 82 and 104).
-  - `put_inputs/3`, `scan/2` and `scan/3` are the task-less sugar: the implicit
-    configuration of one instance, whose var_inputs are the host's input image.
-  - `restart/3` starts an instance again, keeping its clock and the inputs that fit their
-    types.
-  - `retained/2` and `retained/1` take a lone instance's or a resource's retained values
-    out as plain data, the retained image, and `instance/2` and `start/2` start a new one
-    from an image, giving what they dropped (M6-4, `docs/organisation.md` §4.13,
-    decisions 273, 277 and 282).
-  - `start/1`, `cycle/3`, `next_due_in/1`, `overlaps/1`, `get/2`, `get!/2` and `restart/2` run a
-    configuration (`Logex.Configuration`) as one resource, `%Logex.Runtime{}`, below.
-    Since M4-3 `cycle/3` is the composition of three internal steps, hidden as `edited/2`
-    is, which `Logex.Runner` calls so that it can read its clock between a cycle's task
-    runs (decision 118): the host contract does not change.
+  This module is part of the [host contract](host-contract.md).
 
-  **A configuration** (M2-1, `docs/organisation.md` §4.6). `start/1` makes the resource at
-  time 0: every global at its initial value, every program instance as `instance/1` makes
-  it, every task with an interval due at once, and every trigger's last sample 0. A
-  *cycle* is one step of the resource, `cycle/3`, and a *scan* one execution of one
-  instance, `call/4`. Each cycle, in order:
+  ## The functions
 
-  1. `now` advances by `elapsed_ms`.
-  2. `inputs`, keyed by input-point name, merge into the input points, which keep their
-     values between cycles: a host sends only what changed, and every scan of the cycle
-     sees the one sample. Since M5-13 an element of a located array is an input point of
-     its own, keyed by its element's name, `%{"temps[3]" => 37.5}`, the rest of its array
-     kept, since decision 384 by its subscripts' values however a host writes them,
-     `%{"temps[03]" => 37.5}` setting `temps[3]`, two keys that name one point refused, and
-     since decision 241 an array of input points named whole is a list of its
-     shape, `%{"temps" => [...]}`, as a program's array var_input is (decision 222), set
-     whole or by its elements in one call, never both; the outputs give each element of a
-     located array of output points by its name, `"lamps[2]"` (decision 156).
-  3. Each task's `single`, its trigger, if it has one (M2-6), is sampled once, after the
-     merge and before any scan, so a trigger logic writes takes effect in the next cycle
-     and a 1, 0, 1 inside one host step is not seen. A periodic task is due when its next
-     due time has come. Every task's phase is anchored at 0, `start/1`'s `now`, so a first
-     cycle that advances the clock reports the periods it spans. An event task is due when
-     its trigger samples 1 and sampled 0 last, a trigger already 1 in the first cycle
-     counting (decision 11), its due time the cycle's `now`. A task with both runs at most
-     once a cycle: on an edge, or while its trigger samples 0 and a due time has come; a
-     due time that comes while it samples 1 is skipped, not counted, the next on the same
-     phase, so an edge run does not move the phase (decision 39); a late cycle is read by
-     its sample alone, an edge cycle skipping the due times since the last (decision 51),
-     a cycle that samples 0 running one that came while the image held 1 (decision 52).
-     Due tasks run by priority, 0 first, then the earlier due time, then the order the
-     configuration declares them; each runs its instances in the configuration's order,
-     and the untimed instances run last, once each, in every cycle, in that order too:
-     those with no task and, since M4-2, those of the configuration's continuous task,
-     with `with` naming it or none, which means the same (decision 111). The continuous
-     task is never due and never overlaps, and is listed at 0. A task's `watchdog` is the
-     runner's to read (`Logex.Runner`): no cycle reads one, however long a run takes.
-  4. A scan copies each connected var_input in, from its global or constant, and each
-     var_external's global into the instance's state (M2-4), runs the instance through
-     `call/4`, splits each var_external off again into its global, and then copies each
-     connected var_output out to its global, so a connection's copy-out lands after a write
-     through a var_external to the same global (decision 47). An instance sees what an
-     earlier one wrote in the same cycle and never what a later one writes, through a
-     connection and through a var_external alike.
-  5. A task that ran periodically moves its next due time on by whole intervals past
-     `now`, so its phase never drifts. Each period it missed, because the cycle came late,
-     is counted, not run again: `{:overlap, task, missed}`, and `overlaps/1` gives each
-     task's count. A task with a single alone never overlaps, and is listed at 0.
+  For 1 instance of a program:
+
+  - `instance/1` makes the state of an instance, with every tag at its initial value.
+  - `call/4` is 1 scan of 1 instance. It copies the inputs in, runs the rungs in sequence
+    and gives the outputs back. The scheduler of a configuration calls it for each
+    instance that it runs.
+  - `put_inputs/3`, `scan/2` and `scan/3` are a short way to run 1 instance, as a
+    configuration with 1 instance and no task does. The `var_input` tags of the instance
+    are the input image of the host.
+  - `restart/3` starts an instance again. It keeps the clock and the inputs that fit their
+    types. A warm restart also keeps the retained values.
+
+  For the retained values:
+
+  - `retained/2` takes the retained values of a lone instance out as plain data, and
+    `retained/1` those of a resource. This data is the retained image.
+  - `instance/2` and `start/2` start a new instance or resource from an image. They also
+    give what they dropped.
+
+  For a configuration (`Logex.Configuration`), which runs as 1 resource, a
+  `%Logex.Runtime{}`:
+
+  - `start/1` and `start/2` make the resource, `cycle/3` runs it and `restart/2` starts it
+    again.
+  - `next_due_in/1`, `overlaps/1`, `get/2`, `get!/2` and `retained/1` read it.
+
+  ## A jump in a scan
+
+  A `jmp` on a true rung skips the rungs after it, up to the rung that starts with its
+  `lbl`. That rung runs. The skip starts after the whole rung of the `jmp` runs.
+
+  A skipped rung runs nothing. So all that it holds is frozen, as in a function block whose
+  `cal` is false. A timer in a skipped rung catches up when it runs again.
+
+  ## A configuration
+
+  `start/1` makes the resource at time 0:
+
+  - Every global is at its initial value.
+  - Every program instance is as `instance/1` makes it, without its `var_external` tags.
+  - Every task with an interval is due immediately.
+  - The last sample of every trigger is 0.
+
+  A *cycle* is 1 step of the resource, `cycle/3`. A *scan* is 1 run of 1 instance,
+  `call/4`.
+
+  ## The steps of a cycle
+
+  1. The clock of the resource, `now`, moves on by `elapsed_ms`.
+  2. The `inputs` merge into the input points.
+  3. logex samples the trigger of each task that has 1, and finds the due tasks.
+  4. The due tasks run, then the instances with no timed task.
+  5. Each task that ran periodically moves its next due time on.
   6. The outputs are every output point, after every scan of the cycle.
 
-  The events, in the order they happened, are `{:ran, task, instance, now}`, `task` being
-  the continuous task's name for an untimed instance where the configuration declares one
-  (M4-2, decision 111), and `:none` where it declares none, `{:overlap, task, missed}`, just before its task's
-  scans, and since M3-3 `{:fault, task, instance, fault}`, a `%Logex.Fault{}`, each
-  fault the scan met, just after its scan's `{:ran, ...}`, in the order they happened
-  (decision 99): a minor one, a zero divisor or, since M5-10, a negative root (decision
-  164), which the plant runs on through, and since M5-9 a major one, a bit whose number a tag holds out of its word's bits (decisions 153
-  and 160), and since M5-12 an element whose subscript a tag holds outside its dimension
-  (decision 153), whose instruction did nothing, the scan and the cycle running on: a cycle runs
-  every due step whatever its events, so a host driving the resource itself sees the
-  event and decides, where `Logex.Runner` trips at the end of the step that met the
-  round's first. They are an open set: a host tolerates a
-  kind it does not know; an event task's run is its `{:ran, ...}` events, with no kind of
-  its own. `next_due_in/1` is when a
-  periodic due time next comes, which a runner sleeps on: it counts periodic due times
-  only, a task with a single and an interval's among them even while its trigger is held
-  1, since task-less instances run in whatever cycle comes and an edge is seen only in a
-  cycle the runner makes (decision 50), so a runner of only those paces its own cycles.
-  `get/2` reads a global, any declared tag of a program instance, a `var` among them and a
-  var_external, which it reads as its global, or a public member of a function block
-  instance in one; never an internal member, an instance whole, a task or the
-  configuration, and a path that names one of those is told which it names: `get/2` gives
-  `{:ok, value}` or `{:error, reason}`, and `get!/2` the value, raising `ArgumentError`
-  with that reason (decision 41). `restart/2` starts the resource again, as `start/1` left
-  it but for its clock and its input image, which it keeps, as `restart/3` keeps an
-  instance's var_inputs. A `%Logex.Runtime{}` is opaque, plain data: one built or edited
-  by hand is outside this contract. A `%Logex.Configuration{}` is the data
-  API, built by hand by design, so `start/1` checks it again.
+  `cycle/3` is made of 3 hidden functions. `Logex.Runner` calls them so that it can read
+  its clock between the task runs of a cycle. They are not part of the host contract.
 
-  A cycle and `next_due_in/1` take time linear in the tasks declared, whatever is due, but
-  for the sort of the tasks due, n log n in them, every trigger sampled once a cycle.
-  A refusal lists the names a key could have been once, on the first line that needs
-  them, so its message is linear in its problems; its time is not, since each unknown key
-  is matched against every name for a did-you-mean, quadratic in the two, as the `.ld`
-  compiler's refusals are. Only a host's own mistake pays it.
+  ## The inputs of a cycle
 
-  **A host's loop.** Only the host reads a clock. A runner sleeps `next_due_in/1`
-  milliseconds, or less when it paces task-less instances or watches for an input to
-  change, then reads its devices into an input map, calls `cycle/3` with the time that
-  really passed and that map, and writes the outputs it gets back to its devices:
+  - `inputs` is keyed by the name of an input point.
+  - An input point keeps its value between cycles. So a host sends only what changed. Every
+    scan of the cycle sees the same sample.
+  - An element of a located array is a separate input point, keyed by the name of the
+    element: `%{"temps[3]" => 37.5}`. logex keeps the rest of the array.
+  - logex reads the subscripts by their values, with any spelling of the numbers. So
+    `%{"temps[03]" => 37.5}` sets `temps[3]`. logex refuses 2 keys that name 1 point.
+  - You can also set an array of input points whole, with a list of its shape:
+    `%{"temps" => [...]}`. This is the same as for an array `var_input` of a program.
+  - 1 call sets an array whole or by its elements, never both.
+  - The outputs give each element of a located array of output points by its name, such as
+    `"lamps[2]"`.
 
-      rt = Logex.Runtime.start(config)
-      # loop: sleep, then
-      {rt, outputs, events} = Logex.Runtime.cycle(rt, elapsed_ms, inputs)
+  ## Triggers and due tasks
 
-  What it may rely on:
+  The trigger of a task is its `single`. A cycle samples each trigger 1 time, after the
+  merge of the inputs and before any scan. So a trigger that logic writes has its effect in
+  the next cycle. A change from 1 to 0 and back to 1 in 1 step of the host is not seen.
 
-  1. The first cycle runs at once, after `start/1` and after `restart/2`, whatever
-     `next_due_in/1` says (decision 50): it is 0 then only where a task has an interval,
-     and an event task whose trigger is already 1 runs in that cycle. A first cycle a
-     whole interval later reports the run it missed. A trigger that logic writes fires at
-     the next cycle the runner makes, and one that nothing writes, an unlocated global,
-     fires once a start if its initial value is 1 and never otherwise.
-  2. Late is reported, never replayed: a task runs once however late, and keeps its phase.
-  3. Inputs are a delta: only input points, each with a value that fits its type, merged
-     into the image, every problem with one call in one raise, in key order. The image
-     starts at 0, so a host's first cycle carries every input point it knows.
-  4. Outputs are a snapshot: every output point, every cycle, whether or not anything ran.
-  5. Events are a log and an open set.
-  6. A cycle is a function of its arguments, so a host that records each cycle's
-     `elapsed_ms` and inputs replays every output and event exactly.
-  7. A mistake by the host raises `ArgumentError`, and nothing else escapes.
+  The phase of every task starts at 0, the `now` of `start/1`. So a first cycle that moves
+  the clock on reports the periods that it spans.
 
-  **One rule for each piece of a resource's state** (`docs/organisation.md` §4.9), which
-  `start/1` uses and `Logex.Configuration.Edit`, the edit of a running configuration
-  (OE-2), uses for a piece it adds, with its exceptions:
-  - the clock, `now`, is 0 at `start/1`, moves on by each cycle's `elapsed_ms`, and is
-    kept by `restart/2` and by every step of an edit;
-  - since RV-3's review the restart count, `restarts`, is 0 at `start/1` and `start/2`,
-    moves on by one at each `restart/2`, warm or cold, and is kept by a cycle and by every
-    step of an edit, which reads it: a configuration edit's switch gives back a hold of the
-    last one only where no restart came since (decision 347), where the instance's `first`,
-    which a cycle clears, stood for it;
-  - a global starts by `Logex.Configuration.initial/1`: at `start/1`, at `restart/2` but
-    for an input point, whose value is the host's from its first cycle on and is kept, and
-    since M6-3 at a warm `restart/2` but for a global the configuration declares `retain`
-    (decisions 268 and 271), whose value it keeps, a var_external of it reading the kept
-    value, no located global being one (decision 272); at a cold one every such global too;
-    since M6-4 at `start/2` but for a retained global its image holds of exactly its type,
-    fitting it, whose value it takes (decision 277), an integer for a real at its nearest
-    real (decision 311); and
-    at the switch that first finds one the configuration started declares missing. A kept
-    one whose initial value an edit changes keeps its running value until `restart/2`
-    (decision 44); one only the configuration stopped declares is kept unused until
-    assemble or cancel prunes it, or the first test of an edit that supersedes this one
-    drops it (decision 66); and an output point nothing drives any more holds its
-    value (decision 20); and since decision 315 every prune drops a kept instance's tag
-    or member its running program does not declare, whatever left it there;
-  - a program instance starts as `instance/1` makes it, every tag by
-    `Logex.Program.initial_env/1`, whose doc lists the edit's exceptions, and `restart/2`
-    restarts it through `restart/3`, its `now` the resource's since decision 382: since
-    M6-2 a warm one keeps each path its program retains (`Logex.Program`'s `retained`,
-    decisions 266 and 270), a retained timer's `last` set to the resource's `now`, so the
-    time before the restart since the timer last ran is not counted (decision 273, decision
-    188 holding), as at `start/2`, and since decision 385 a retained `tof` held on and not
-    timing put at rest, and puts back every other, a cold one every path; an instance set
-    aside is dropped either way (decision 65); and since M6-4 `start/2` starts one as
-    `start/1` does and lays the image's values over it where decision 277's matching keeps
-    them, a timer's or counter's preset the program's where an instruction gives it
-    (decisions 308 and 378), each retained
-    timer's `last` the start's `now`, 0 (decision 273), as `instance/2` does a lone one. A cycle reports the faults of its scan as events and
-    keeps none (M3-3, decision 99), so its `faults` is `[]` between cycles, and a restart
-    and an edit's switch find it so. An edit's switch moves a kept one by its program
-    type's plan (`Logex.Edit`'s rules, by path), its `now` set to the resource's after fix
-    F11's undo reads its own (decision 56); one only the configuration started runs starts
-    as `start/1` starts one, or comes back from aside;
-  - a var_external (M2-4) holds no state of its own in a resource: there is one copy of
-    each global, the resource's. A cycle merges it into its instance's state for the one
-    scan and splits it off after; `start/1` and `restart/2` drop the 0 that `instance/1`
-    and `restart/3` give it, so between cycles no instance's state holds one. An edit's
-    switch merges each by the var_externals of the program it stops before the instance's
-    switch and splits each off by those of the program it starts after, with any of the
-    first that the second does not declare (decision 45), so a tag both declare keeps its
-    value whatever its section, a `var` made a var_external drops its own value for the
-    global's (decision 55), and no switch writes a global;
-  - a task is due at the clock, `now`, with no overlap counted: at 0 by `start/1`, at the
-    kept clock by `restart/2`. No edit adds or removes a task while it runs (decision 19),
-    so no edit starts one by this rule. A task an edit keeps keeps its overlap count and
-    its due time, except that an interval the edit changes makes it next due at
-    `min(next_due, now + new interval)`, at test and again at untest (decision 40);
-    the continuous task (M4-2) is never due and keeps an overlap count of 0, and no edit
-    adds or removes it, or makes a task continuous or timed (decision 129);
-  - a task's trigger (M2-6), the last sample of its `single`, is 0 at `start/1` and by
-    `restart/2`, so a trigger already 1 fires in the next cycle, but since decision 305 a
-    warm `restart/2`'s for a `single` the configuration declares `retain` is kept, since
-    decision 313 the last sample the resource took, not the value kept, so a trigger
-    sampled at 1 fires on no rising edge (decision 274) and a rise logic wrote after the
-    sample fires once, and since M6-4 `start/2`'s for a `single` the image put back, the
-    sample the image holds for it (decision 313), a task's own by its name where the
-    image holds one (since RV-3's review), every other 0; and a cycle
-    samples it once, after the input merge and before any scan, the sample standing as
-    its last at once, but since decision 350 a rise, which runs the task, only with the
-    step that runs it (`cycle_step/2`), so a round the runner's trip stops before that
-    step leaves it as it was, in the resource and in its retained image, and the task runs
-    on the next cycle that samples the rise; a cycle, which runs every step, ends as it
-    did. An edit's switch keeps it, so a
-    switch fires no event, and its accept refuses a changed `single`, or an `interval`
-    added to or removed from a task with one, while the plant runs (§4.9);
-  - the generation (OE-2), the count of the configuration edits' steps taken on the
-    resource, is 0 at `start/1` and kept by a cycle and by `restart/2`, so that a restart
-    during an edit keeps the edit's stage. Every step of an edit but accept moves it on by
-    one, cancel from accept included (decisions 60 and 64), so an edit that has ended can
-    never step again;
-  - the instances set aside (OE-2), `aside`, the state of each instance an edit's switch
-    stops, by name, are none at `start/1`, kept by a cycle and never scanned, and dropped
-    by `restart/2`, so the next switch starts each again (decision 65). A switch sets
-    aside each instance only the configuration it stops runs, and the old state of one it
-    retypes, and brings one back where the configuration it starts runs it again, its
-    `now` the resource's and each timer that was timing resumed from the switch (decision
-    57); assemble, and cancel after an untest, prune them, and an edit's first test drops
-    those an edit it superseded left (decision 66).
+  - A periodic task, with an `interval`, is due when its next due time comes.
+  - An event task, with a `single`, is due when its trigger samples 1 and sampled 0 the
+    last time. A trigger that is 1 already in the first cycle counts. The due time of the
+    run is the `now` of the cycle.
+  - A task with both runs at most 1 time in a cycle. It runs on such an edge. It also runs
+    while its trigger samples 0 and a due time is there.
 
-  A program instance inside a resource is edited only with its configuration, through
-  `Logex.Configuration.Edit`, whose steps take and return the resource and write it
-  through this module alone (`edited/2`, internal), as its opacity requires; `Logex.Edit`
-  takes one lone instance, which `instance/1` made. `restart/2` restarts the whole
-  resource, during an edit too, keeping its stage; there is no restart of one instance
-  inside it.
+  For a task with both, these rules apply too:
 
-  A program run alone, through `instance/1`, `call/4` and `scan/2,3`, keeps a
-  var_external as a tag of its own, at 0, which its host cannot set, as no input is but a
-  var_input, and `restart/3` puts back at 0 (M2-4): exactly a one-instance configuration
-  with, for each var_external, an unlocated global of no initial value that no other
-  instance uses. So `scan/2` and a one-instance configuration give identical outputs for
-  such a program too, given those globals.
+  - A due time that comes while the trigger samples 1 is skipped. It does not count as an
+    overlap.
+  - The next due time stays on the same phase. So a run on an edge does not move the phase.
+  - logex reads a late cycle by its sample only. A cycle with an edge skips the due times
+    after the last cycle.
+  - A cycle that samples 0 runs for a due time that came while the input image held 1.
 
-  A user function block's instance (M2-5) is a map in the env, under its name, of its
-  members, an instance it holds a map in that; `cal` runs it, rung power its EN, its body
-  over that map with the scan narrowed to it (`Logex.Scan`), and on a false EN nothing at
-  all (decision 12).
+  ## The sequence of the runs
 
-  A lone running instance takes a changed program through `Logex.Edit` (OE-1,
-  `docs/organisation.md` §4.9): accept, test, untest, assemble or cancel, each between two
-  scans, its state moved by name. An instance carries two fields for it
-  (`Logex.Instance`): `ons_blocked`, the storage bits whose `ons` its next scan blocks,
-  and since M3-1 the counters' edge memories whose `ctu` or `ctd` it blocks, and since M3-4
-  the storage bits whose `osr` or `osf` it blocks,
-  which an edit's switch sets and only the runtime fills into a scan (`Logex.Scan`), and a
-  scan empties but for a bit inside an instance whose body it did not run (M2-5), and since
-  M3-5 one on a rung a jump skipped (decision 106); and
-  `switched`, which an edit's switch sets and a scan clears. Since M3-3 a third,
-  `faults`, the faults of its last scan (decision 99), which each scan replaces and
-  nothing else writes, is how a lone instance's host sees a zero divisor, and since M5-9 a
-  bit number out of range, a major fault, and since M5-12 a subscript out of range, the
-  scan run on: after `call/4`,
-  `scan/2` or `scan/3`, `state.faults` is every `%Logex.Fault{}` that scan met, in order,
-  `[]` for none.
+  - The due tasks run by priority, 0 first. Then the earlier due time goes first. Then the
+    sequence of the declarations in the configuration applies.
+  - Each task runs its instances in the sequence of the configuration.
+  - The untimed instances run last, 1 time each, in every cycle, also in the sequence of
+    the configuration.
+  - The untimed instances are those with no task and those of the continuous task. For
+    them, `with` the continuous task means the same as no task.
+  - The continuous task is never due and never overlaps. `overlaps/1` gives 0 for it.
+  - No cycle reads the watchdog of a task, also when a run takes a long time.
+    `Logex.Runner` reads it.
 
-  **The host contract.** A mistake by the host raises `ArgumentError` (a host bug, not a
-  PLC event, `docs/organisation.md` §4.6); a mistake in the source is a diagnostic from
-  `Logex.compile/2`. Only a declared `var_input` may be set, by its name as a string, with
-  a value that fits its type exactly, by `Logex.Declarations.fits?/2`: a bool is 0 or 1, a
-  dint an integer from -2147483648 to 2147483647, and since M5-3 each integer width an
-  integer in its own range, a uint 0 to 65535, and since M5-10 a real any number within its
-  range, stored as its nearest value, 16777217 in a `real` as 16777216.0, 2^128 refused
-  (decision 166). Since M5-11 (decision 151) an array var_input is set whole, as a list of
-  its first dimension's size, a list of lists for more dimensions, each element fitting its
-  type, a misfit a line by the element's name, `w[1,2]`, and since decision 222 one element
-  alone may be set by its name, `%{"steps[3]" => 5}`, every other kept, one subscript a
-  dimension, each a number within it, and one call setting an array whole or by its
-  elements, each once; and an array var_output is given as such a list. Every input
-  problem in one call comes in one raise, a line each, in key order, each value through
-  the one cut (decision 586), and since decision 610 the first hundred of them and then
-  one line that counts the rest, `and 99900 more mistakes, not listed`, none of them made,
-  an array's value one problem however many of its elements do not fit, its first ten
-  misfits a line each and one that counts the rest (decision 634),
-  so that 100,000 keys a bridge sends by mistake are told in a few kilobytes, where they
-  were told in 9.6 MB, as every refusal of this module that tells a line a mistake tells
-  them; and since decision 613 a key past 4,096 bytes is cut where a line quotes it, and
-  told how long it was, `` `aaaa…` (1000000 bytes) ``. Inputs merge into the instance, so
-  a host sends only what changed. Outputs are every `var_output`.
-  Time never goes backwards for an instance, and a `%Logex.Scan{}` must agree with it about
-  `first`; its `ons_blocked` is the runtime's, which `call/4` fills in with a map of the
-  bits the instance's list names, so a host leaves it out. A state is matched to its program
-  by name, and since decision 171 its values are checked wherever it is handed in, after
-  its owner: an integer outside its tag's or member's type, 5000000000 in a dint or 5 in a
-  bool, at any depth, is refused, every such value a line of one message, so that nothing
-  outside its type ever reaches a scan; and since decision 173 a value that is no integer
-  in a bool or an integer tag or member, 37.5, `nil` or `"x"`, is outside its type too,
-  "it is a dint, and its value must be an integer, found 37.5", retiring M1-4's reading
-  of one for a state handed in; so since decision 184 is an instance's tag that holds no
-  map, "it is a ton, and its value must be a map of its members, found 5", and since
-  decision 186 a timer's `last` that is no integer, and since decision 188 one later than the instance's `now`,
-  and since M5-10 a real's value that is no value of its type, an integer, −0.0, a
-  subnormal or, in a `real`, a float no single is, "it is a real, and 0.1 is no value of
-  a real, whose nearest is 0.10000000149011612" (decision 150), and since M5-11 an array
-  whose value is no tuple of its sizes, "its value must be a tuple of 2 tuples of 3
-  elements", an element outside its type by the element's name, `w[0,2]`, and a state
-  that lacks an array, which a state holds whole, so that a write of an element always
-  finds its array. A resource's instance is checked as each scan takes it, and before it
-  each global a connection copies into it against the global's own type, which may be
-  narrower than the var_input it fills (decision 159): "runtime.globals holds `a`
-  outside its type: it is a uint, and 70000 is outside 0 to 65535", and since M5-11 a
-  global array a connection copies whole whose value is no tuple of its sizes of its
-  elements' values. A resource's instance is restarted with its var_externals' globals in
-  its state, as a scan takes it. A var_external's global that does not fit its own type,
-  which only a host gives it, is told as the global's, `runtime.globals holds`, by a cycle
-  and a restart alike, where it was told as the state's (since the review after Milestone
-  6). The check is linear in the state, a guard a value, and since RV-6 builds no
-  element's name but for a message (decision 352). Its env's keys are tag names: a scan
-  keeps its own records in a routine's env under atoms no tag can be, `:faults`, `:jump`,
-  `:ran` and since RV-6 `:open`, and takes each out before it ends, so an env holding one
-  is refused, since it would change the run; a block instance's map holding one has it
-  dropped before its body runs.
+  ## A scan in a cycle
 
-  **A large array** (RV-6, decision 352). A scan's write of an element of an array of more
-  than 256 elements at every depth, or of any array once its routine has opened one, is
-  kept in the routine's record of the arrays it has written, `:open`, every read of an
-  element in that routine reading it there first, and the routine builds each such array
-  again once as it ends, in one pass over each tuple a write reaches, where a write put
-  the element into the array's tuple and so copied the whole array: a scan that runs each
-  of n elements of an array of instances, or writes each of an array's, allocates words
-  linear in n, `ton[16000]` scanned element by element in some 84 ms where it took 1.8 s,
-  as many scalar timers in 56. Its time is not quite linear: `ton[n]` scans in 8, 37 and
-  218 ms at 4,096, 16,384 and 65,536 in a fresh process, as many scalar timers in 7, 29
-  and 133, and in 6, 66 and 401 ms in a process that holds the state between scans, as a
-  runner does, its heap the larger (RV-6's review). An array of 256 elements or fewer is written into its tuple as
-  before, so a program of small arrays scans as it did; one larger pays some 20
-  reductions a written element for the record, whose copy, which reductions count as
-  about one, it no longer makes. Nothing a host sees changes: a state between scans holds
-  each array whole, as before.
-  Scanning a recompile of
-  the same name over a kept instance, a *plain swap*, stays in this contract: the instance
-  keeps its values until `restart/3`, so a tag the recompile adds reads 0. A timer or a
-  counter it adds is the exception: since decisions 654 and 690 a state that lacks one, or
-  lacks a member of one, a counter's map left under what is now a timer among them, is
-  refused by `call/4`, `put_inputs/3`, the scans and `Logex.Edit`'s steps, and
-  `restart/3` takes it and starts a new one. So is an `rto`'s map under a `ton`, a `tof`
-  or a `tp`, long ones too, told by its `r` (decision 699). Any other map that holds every
-  member of its type is taken, a `ton`'s under a `tof` or a `tp`, whose members are its
-  own. A tag whose type the recompile changes keeps its old value, refused at
-  the next call where it is an integer outside its new type (decision 171), or a value
-  that is no map under what is now an instance (decision 184), a timer's map
-  reaching the outputs and the contacts, and a timer whose `ton` it gives back catches up
-  all the time it was not run.
-  `Logex.Edit` moves a state to a new program by rule instead: it starts what is added,
-  restarts a value that does not fit its type, refuses a type change, moves a timer's
-  `.pre` to a changed preset where logic left it alone, resumes a timer it gives back
-  its `ton` from the switch, and blocks each one-shot and counter it adds or changes until a scan runs
-  it, the next scan at the top level, or the next that does not skip its rung (decision
-  106), where a plain swap's first scan can fire one whose condition was already true;
-  inside a function block's instance it does each of these by the member's path (M2-5).
-  `restart/3` starts every tag again but the `var_input`s whose values fit their types,
-  and empties `ons_blocked`. A program whose arithmetic computes in a destination that
-  has no integer type, its tag retyped or taken out of the table, which only a program
-  edited by hand after it compiled holds, is refused a line each
-  (`Logex.Program.edited_by_hand/1`, decision 182) where it is first handed in, since
-  decision 190 once: `instance/1`, `start/1` through `Logex.Configuration.check/1`, and
-  an edit's accept, since decision 200 for the program running as well as its candidate;
-  and since decision 197 so is one whose `units`, each timer's unit, are not the ones its
-  tags give (`Logex.Program.units/1`), and since M5-10, M5-11 and M6-1 one whose `reals`,
-  `arrays` or `retained` are not, or whose bitwise instruction's destination has no type
-  it can compute in; and since decision 616 one that holds a struct where a map is due, a
-  `Date` or a `Time` as its tags, its blocks, its arrays, units or reals, a line each, where
-  it raised Protocol.UndefinedError out of `instance/1`; and since decision 630 one whose
-  table, or a held body's, holds a tag that is no `%Logex.Tag{}`, a `Date` as `total`'s, a
-  line a tag, where it raised FunctionClauseError; and since decision 648 one whose table
-  holds a key that is no name, `:total`, a line a key. Every other entry point checks
-  only a program's shape, so a program swapped in by hand after that check is trusted, and
-  a scan that
-  reaches such a destination raises there. Otherwise a `%Logex.Program{}`,
-  `%Logex.Instance{}` or `%Logex.Edit{}` built or edited by hand is outside this contract, and so is one that holds a block type whose body
-  was edited by hand, which may raise: a body whose rungs are no IR does. Only a `cal` of
-  an instance its table lacks, or whose type it names and does not hold, is defined: it
-  runs nothing. A type given to `Logex.compile/2` or `Logex.Tag.new!/4` cannot be one: it
-  is the one its source text compiles to (`Logex.FbType.user?/1`, decision 54).
+  For each instance that runs, the cycle does these steps:
 
-  **During an edit of a running configuration** the host's loop is unchanged: it takes
-  each step between two cycles, keeps the runtime each step returns, which `cycle/3` then
-  runs, and tolerates a report kind it does not know. The input image is the resource's,
-  kept across every step; each var_input is copied in from its connection; and a held
-  output point is among every cycle's outputs at the value it holds. A step on an edit
-  that has ended or that another has stepped past is refused by the generation; two
-  resources started from one configuration cannot be told apart, so stepping an edit on
-  the other is outside this contract (decision 60).
+  1. It copies each connected `var_input` in, from its global or constant.
+  2. It copies the global of each `var_external` into the state of the instance.
+  3. It runs the instance through `call/4`.
+  4. It splits each `var_external` off again, into its global.
+  5. It copies each connected `var_output` out to its global.
 
-  **During an edit of a lone instance** the host scans, sets inputs and restarts through
-  `Logex.Edit.running/1`; scanning the other program is outside this contract. The edit
-  adds two duties (OE-1, fix F10):
-  - under test, send only the var_inputs of `Logex.Edit.running(edit)`: one the candidate
-    removed is refused as undeclared, like any other;
-  - resend every input a step reports as `{:input, name, value}` before the next scan,
-    since across a switch "a host sends only what changed" is no longer enough, and stop
-    sending each one it reports as `{:unread, name, value}`.
+  So the copy out of a connection happens after a write through a `var_external` to the
+  same global. An instance sees what an earlier instance wrote in the same cycle. It never
+  sees what a later instance writes. This is the same for a connection and a
+  `var_external`.
+
+  ## Overlaps
+
+  A task that ran periodically moves its next due time on past `now`, by whole intervals.
+  So its phase never drifts. If the cycle comes late, the task runs 1 time, and logex
+  counts each period that it missed. The cycle reports `{:overlap, task, missed}`, and
+  `overlaps/1` gives the count of each task. A task with only a `single` never overlaps,
+  and its count is 0.
+
+  ## Events
+
+  The events are in the sequence in which they happened. The set is open: a host must
+  accept a kind that it does not know.
+
+  - `{:ran, task, instance, now}`: an instance ran. For an untimed instance, `task` is the
+    name of the continuous task, or `:none` if the configuration declares none.
+  - `{:overlap, task, missed}`: it comes immediately before the scans of its task.
+  - `{:fault, task, instance, fault}`: a `%Logex.Fault{}`. Each fault of a scan comes
+    immediately after the `{:ran, ...}` of that scan, in the sequence of the faults.
+
+  A run of an event task has no separate kind: it is the `{:ran, ...}` events.
+
+  A fault is minor or major. The scan and the cycle continue after both.
+
+  - A minor fault is a division by 0 or a square root of a negative number.
+  - A major fault is a bit number from a tag that is out of the bits of its word. It is
+    also a subscript from a tag that is outside its dimension. The instruction with a major
+    fault does nothing.
+
+  A cycle runs every due step, whatever its events. So a host that drives the resource sees
+  the events and decides. `Logex.Runner` instead trips at the end of the step that met the
+  first major fault of the round.
+
+  ## When the next cycle is due
+
+  `next_due_in/1` gives the time until a periodic due time comes, and a runner sleeps for
+  it. It counts periodic due times only. A task with a `single` and an interval counts,
+  also while its trigger is held at 1.
+
+  An instance with no task runs in whatever cycle comes. logex sees an edge only in a cycle
+  that the runner makes. So a runner that has only such instances and tasks with only a
+  `single` sets the pace of the cycles itself.
+
+  ## Reading a value
+
+  `get/2` reads these:
+
+  - a global
+  - any declared tag of a program instance, a `var` or a `var_external` too. A
+    `var_external` reads as its global.
+  - a public member of a function block instance in a program instance
+
+  It never reads an internal member, an instance whole, a task or the configuration. For a
+  path that names 1 of these, the reason says which it names. `get/2` gives `{:ok, value}`
+  or `{:error, reason}`. `get!/2` gives the value, or raises `ArgumentError` with that
+  reason.
+
+  ## A restart of a resource
+
+  `restart/2` starts the resource again. It keeps the clock and the input image, as
+  `restart/3` keeps the `var_input` tags of an instance. A warm restart also keeps the
+  retained values.
+
+  ## The resource is opaque
+
+  A `%Logex.Runtime{}` is opaque, plain data. A resource that you build or edit by hand is
+  outside this contract. A `%Logex.Configuration{}` is the data form of a configuration.
+  You can build it by hand, so `start/1` checks it again.
+
+  ## The time of a cycle
+
+  The time that `cycle/3` and `next_due_in/1` spend on the tasks grows linearly with the
+  number of declared tasks, whatever is due. The exception is the sort of the due tasks,
+  which takes n log n time for n due tasks. A cycle samples every trigger 1 time.
+
+  ## The loop of a host
+
+  Only the host reads a clock. A runner sleeps for `next_due_in/1` ms. It sleeps less if it
+  paces instances with no task, or if it watches for a change of an input. Then it reads its
+  devices into a map of inputs. It calls `cycle/3` with the time that really passed and
+  that map. It writes the outputs that it gets back to its devices.
+
+  ```elixir
+  rt = Logex.Runtime.start(config)
+  # loop: sleep, then
+  {rt, outputs, events} = Logex.Runtime.cycle(rt, elapsed_ms, inputs)
+  ```
+
+  The host can rely on these rules:
+
+  1. The first cycle runs immediately, after `start/1` and after `restart/2`, whatever
+     `next_due_in/1` says.
+     - `next_due_in/1` is 0 then only if a task has an interval.
+     - An event task whose trigger is already 1 runs in that cycle.
+     - A first cycle that comes a whole interval later reports the run that it missed.
+     - A trigger that logic writes fires at the next cycle that the runner makes.
+     - A trigger that nothing writes, an unlocated global, fires 1 time after each start if
+       its initial value is 1. If not, it never fires.
+  2. logex reports a late cycle and never replays it. A task runs 1 time, for any delay, and
+     keeps its phase.
+  3. The inputs hold only what changed.
+     - They hold only input points. Each value must fit the type of its point.
+     - logex merges them into the input image.
+     - 1 `ArgumentError` lists every problem of 1 call, in key order.
+     - The image starts at 0. So the first cycle of a host carries every input point that
+       it knows.
+  4. The outputs are a full copy: every output point, in every cycle, also if nothing ran.
+  5. The events are a log, and the set of kinds is open.
+  6. The result of a cycle depends only on its arguments. So a host that records
+     `elapsed_ms` and the inputs of each cycle can replay every output and event exactly.
+  7. A wrong argument from the host raises `ArgumentError`, and no other exception.
+
+  ## The state of a resource
+
+  There is 1 rule for each piece of the state. `start/1` uses it.
+  `Logex.Configuration.Edit`, the edit of a running configuration, uses it for a piece that
+  it adds, with the exceptions here.
+
+  ### The clock and the restart count
+
+  The clock, `now`, is 0 at `start/1`. Each cycle moves it on by `elapsed_ms`. `restart/2`
+  and every step of an edit keep it.
+
+  The restart count is 0 at `start/1` and `start/2`. Each `restart/2`, warm or cold, adds
+  1. A cycle and every step of an edit keep it. A switch of a configuration edit reads it.
+  It gives back a hold of the last switch only if no restart came after that switch.
+
+  ### Globals
+
+  A global starts by `Logex.Configuration.initial/1` at these times:
+
+  - at `start/1`
+  - at `restart/2`, except for the globals in the next list
+  - at `start/2`, except for a retained global that its image holds
+  - at the first switch of an edit that finds it missing, if the configuration that the
+    switch starts declares it
+
+  At `restart/2`, these globals are different:
+
+  - An input point keeps its value, because the value comes from the host from the first
+    cycle on.
+  - A warm restart also keeps each global that the configuration declares `retain`. A
+    `var_external` of it reads the kept value. A located global cannot be `retain`.
+  - A cold restart starts each `retain` global again.
+
+  At `start/2`, a retained global takes the value of the image if the image holds it with
+  exactly its type, and the value fits. An integer for a real becomes the nearest real.
+
+  At an edit:
+
+  - An edit can change the initial value of a global that the resource keeps. The global
+    keeps its running value until `restart/2`.
+  - The resource keeps, unused, a global that only the stopped configuration declares.
+    `assemble` or `cancel` prunes it. The first `test` of an edit that supersedes this edit
+    also drops it.
+  - An output point that nothing drives in the new configuration holds its value.
+  - Every prune drops each tag or member of a kept instance that its running program does
+    not declare, whatever left it there.
+
+  ### Program instances
+
+  A program instance starts as `instance/1` makes it. Every tag starts by
+  `Logex.Program.initial_env/1`, whose doc lists the exceptions of an edit.
+
+  At `restart/2`:
+
+  - logex restarts it through `restart/3`, at the `now` of the resource.
+  - A warm restart keeps each path that its program retains. It puts back every other path.
+  - A warm restart sets the `last` of each retained timer to the `now` of the resource. So
+    the time between the last run of the timer and the restart does not count. `start/2`
+    does the same.
+  - A warm restart brings to rest a retained `tof` that is held on and not timing.
+  - A cold restart puts back every path.
+  - A restart of either mode drops an instance that an edit set aside.
+
+  At `start/2`, logex starts it as `start/1` does, then lays the values of the image over
+  it:
+
+  - It lays a value only where the rules of `start/2` keep it.
+  - A preset of a timer or counter is the preset of the program, where an instruction gives
+    1.
+  - Each retained timer has its `last` at the `now` of the start, 0. `instance/2` does the
+    same for a lone instance.
+
+  A cycle reports the faults of its scans as events and keeps none. So `faults` is `[]`
+  between cycles, and a restart and a switch of an edit find it so.
+
+  At a switch of an edit:
+
+  - A kept instance moves by the plan of its program type, by the rules of `Logex.Edit`, by
+    path.
+  - Then logex sets its `now` to the `now` of the resource. An undo of the last switch
+    reads the old `now` of the instance first.
+  - An instance that only the new configuration runs starts as `start/1` starts one, or
+    comes back from the instances set aside.
+
+  ### The `var_external` tags
+
+  A `var_external` holds no state in a resource. There is 1 copy of each global, in the
+  resource. A cycle merges it into the state of the instance for 1 scan, and splits it off
+  after. `instance/1` and `restart/3` give a `var_external` the value 0, but `start/1` and
+  `restart/2` drop it. So between cycles no state of an instance holds 1.
+
+  A switch of an edit works in this sequence:
+
+  1. It merges in each global by the `var_external` tags of the program that it stops.
+  2. It switches the instance.
+  3. It splits each global off by the `var_external` tags of the program that it starts.
+  4. It also splits off each global of step 1 that the new program does not declare.
+
+  So a tag that both programs declare keeps its value, whatever its section. A `var` that
+  becomes a `var_external` drops its value and takes the value of the global. No switch
+  writes a global.
+
+  ### Tasks
+
+  A task is due at `now`, with an overlap count of 0. It is due at 0 after `start/1`, and
+  at the kept clock after `restart/2`. An edit never adds or removes a task while the
+  resource runs. So no edit starts a task by this rule.
+
+  A task that an edit keeps also keeps its overlap count and its due time. The exception is
+  an interval that the edit changes. Then the task is next due at
+  `min(next_due, now + new interval)`. This happens at `test` and again at `untest`.
+
+  The continuous task is never due and keeps an overlap count of 0. No edit adds or removes
+  it, or changes a task between continuous and timed.
+
+  ### Triggers
+
+  The last sample of the `single` of a task is 0 after `start/1` and after `restart/2`. So
+  a trigger that is already 1 fires in the next cycle. These are the exceptions:
+
+  - A warm `restart/2` keeps the last sample of a `single` that the configuration declares
+    `retain`. It keeps the last sample that the resource took, not the value of the global.
+    So a trigger sampled at 1 does not see a rising edge. A rise that logic wrote after the
+    sample fires 1 time.
+  - `start/2` does this for a `single` that the image puts back. It takes the sample that
+    the image holds for it. It takes the sample of the task by its name, if the image holds
+    it and also a different sample of the `single`. With no sample of the `single`, it
+    takes the value put back.
+  - After a `start/2`, the last sample of every other trigger is 0.
+
+  A cycle samples each trigger after the merge of the inputs and before any scan. The
+  sample becomes the last sample immediately. A rise is different, because it runs the task. It
+  becomes the last sample only with the step that runs the task.
+
+  So a round that a trip of the runner stops before that step leaves the last sample as it
+  was. This is true in the resource and in its retained image. The task then runs on the
+  next cycle that samples the rise. A whole cycle runs every step, so for it nothing is
+  different.
+
+  A switch of an edit keeps the last sample, so a switch fires no event. The `accept` of an
+  edit refuses a changed `single` while the plant runs. It also refuses an interval added
+  to or removed from a task with a `single`.
+
+  ### The generation
+
+  The generation is the count of the steps of configuration edits on the resource. It is 0
+  at `start/1`. A cycle and `restart/2` keep it, so a restart during an edit keeps the
+  stage of the edit. Every step of an edit but `accept` adds 1, also a `cancel` after
+  `accept`. So an edit that ended can never take a step again.
+
+  ### Instances set aside
+
+  `aside` holds, by name, the state of each instance that a switch of an edit stops. It is
+  empty at `start/1`. A cycle keeps it and never scans it. `restart/2` drops it, so the
+  next switch starts each such instance again.
+
+  A switch of an edit does this:
+
+  - It sets aside each instance that only the stopped configuration runs, and the old state
+    of an instance whose type it changes.
+  - It brings an instance back if the configuration that it starts runs it again. Then the
+    `now` of the instance is that of the resource.
+  - Each timer in it that counted time continues from the switch.
+
+  `assemble`, and `cancel` after an `untest`, prune the instances set aside. The first
+  `test` of an edit drops those that a superseded edit left.
+
+  ## An edit of an instance in a resource
+
+  A program instance in a resource changes only with its configuration, through
+  `Logex.Configuration.Edit`. Its steps take and return the resource. They write it only
+  through this module, because the type is opaque. `Logex.Edit` takes only a lone instance,
+  which `instance/1` made.
+
+  `restart/2` restarts the whole resource, also during an edit, and keeps the stage of the
+  edit. You cannot restart 1 instance in a resource.
+
+  ## A program run alone
+
+  A program that you run alone, with `instance/1`, `call/4`, `scan/2` and `scan/3`, keeps
+  each `var_external` as a tag of the instance. It starts at 0, or 0.0 for a real. The host
+  cannot set it, because a host sets only a `var_input`. `restart/3` puts it back at 0, or
+  0.0.
+
+  This is exactly a configuration with 1 instance, where each `var_external` has a global.
+  That global is unlocated and has no initial value, and no other instance uses it. So
+  `scan/2` and such a configuration give identical outputs for such a program.
+
+  ## Function block instances
+
+  The instance of a user function block is a map in `env`, under its name, of its members.
+  An instance that it holds is a map in that map. `cal` runs it, and the power of the rung
+  is its EN. Its body runs over that map, with the scan narrowed to it (`Logex.Scan`). On a
+  false EN, nothing at all happens.
+
+  ## An online edit of a lone instance
+
+  A lone instance that runs takes a changed program through `Logex.Edit`: `accept`, `test`,
+  `untest`, `assemble` or `cancel`. Each step happens between 2 scans, and it moves the
+  state by name. An instance (`Logex.Instance`) has 3 fields for this.
+
+  `ons_blocked` lists the edge memories that the next scan blocks:
+
+  - the storage bit of an `ons`
+  - the edge memory of a `ctu` or a `ctd`
+  - the edge memory of a `tp`
+  - the storage bit of an `osr` or an `osf`
+
+  A switch of an edit sets `ons_blocked`, and only the runtime fills it into a scan
+  (`Logex.Scan`). A scan empties it, with 2 exceptions. It keeps a bit inside an instance
+  whose body it did not run, and a bit on a rung that a jump skipped.
+
+  `switched` is set by a switch of an edit and cleared by a scan.
+
+  `faults` holds the faults of the last scan. Each scan replaces the list. In a lone
+  instance, only a scan writes it, so this is how the host sees a fault.
+
+  After `call/4`, `scan/2` or `scan/3`, `state.faults` holds every `%Logex.Fault{}` that the
+  scan met, in sequence, or `[]`. A fault does not stop the scan. The minor kinds are a
+  division by 0 and a square root of a negative number. The major kinds are a bit number
+  and a subscript out of range.
+
+  ## Errors
+
+  A wrong argument from the host raises `ArgumentError`. It is a defect in the host, not an
+  event of the controller. An error in a source text is a diagnostic from
+  `Logex.compile/2`.
+
+  A refusal of this module lists its problems, 1 line each, with these limits:
+
+  - It lists the first 100 problems. Then 1 line counts the rest, as
+    `and 99900 more mistakes, not listed`. logex does not build those lines.
+  - A wrong value of an array input is 1 problem, for any number of elements that do not
+    fit.
+    Its first 10 elements that do not fit are 1 line each, and 1 line counts the rest.
+  - A key of more than 4,096 bytes is cut where a line quotes it, with its length:
+    `` `aaaa…` (1000000 bytes) ``.
+  - So 100,000 wrong keys that a bridge sends give a message of a few kilobytes.
+
+  A refusal lists the names that a key can be 1 time, on the first line that needs them.
+  logex compares an unknown key with every name to find a suggestion. It does this only for
+  the keys on the first 100 lines. So the time grows with the number of those keys times the
+  number of names. Only a wrong argument from the host has this cost.
+
+  ## The values of inputs
+
+  A host sets only a declared `var_input`, by its name as a string. The value must fit the
+  type exactly, by `Logex.Declarations.fits?/2`:
+
+  - A bool is 0 or 1.
+  - A dint is an integer from -2147483648 to 2147483647.
+  - Each integer type takes an integer in its range, such as 0 to 65535 for a uint.
+  - Each bit string takes an integer from 0 to its limit, such as 0 to 65535 for a word.
+  - A real takes any number in its range, and logex stores its nearest value. For a `real`,
+    16777217 is stored as 16777216.0, and logex refuses 2^128.
+
+  An array `var_input`:
+
+  - Set it whole, as a list of the size of its first dimension. It is a list of lists for
+    more dimensions.
+  - Each element must fit its type. A line names an element that does not fit, such as
+    `w[1,2]`.
+  - You can also set 1 element by its name, `%{"steps[3]" => 5}`. logex keeps the others.
+  - The name has 1 subscript for each dimension. Each subscript is a number in its
+    dimension.
+  - 1 call sets an array whole or by its elements, and each element 1 time.
+
+  An array `var_output` is given as such a list. Inputs merge into the instance, so a host
+  sends only what changed. Outputs are every `var_output`.
+
+  ## Time and the scan argument
+
+  Time never goes backwards for an instance. A `%Logex.Scan{}` must agree with the instance
+  about `first`. Its `ons_blocked` belongs to the runtime: `call/4` fills it in from the
+  list of the instance. So a host leaves it out. It also leaves out `tags`, `blocks`,
+  `units` and `reals`.
+
+  ## The checks of a state
+
+  A state belongs to a program by name. logex checks its values wherever you hand it in,
+  after it checks its owner. Every value that it refuses is a line of 1 message. So nothing
+  outside its type gets to a scan.
+
+  - An integer outside the type of its tag or member, at any depth, is refused: 5000000000
+    in a dint, or 5 in a bool.
+  - In a bool or integer tag or member, a value that is not an integer is outside its type:
+    37.5, `nil` or `"x"`. A message is
+    `it is a dint, and its value must be an integer, found 37.5`.
+  - A tag of an instance that holds no map is refused:
+    `it is a ton, and its value must be a map of its members, found 5`.
+  - A `last` of a timer that is not an integer, or is later than the `now` of the instance,
+    is refused.
+  - A value that is no value of its real type is refused. Examples are an integer, -0.0, a
+    subnormal and, in a `real`, a float that no single holds. A message is
+    `it is a real, and 0.1 is no value of a real, whose nearest is 0.10000000149011612`.
+  - An array whose value is not a tuple of its sizes is refused:
+    `its value must be a tuple of 2 tuples of 3 elements`.
+  - A message names an element that is outside its type, such as `w[0,2]`.
+  - A state holds each array whole, so a state that lacks an array is refused. So a write
+    of an element always finds its array.
+
+  The check takes time linear in the state, 1 guard for each value. It builds the name of
+  an element only for a message.
+
+  In a resource, logex checks more:
+
+  - A scan checks the instance as it takes it.
+  - Before that, it checks each global that a connection copies into the instance, against
+    the type of the global. That type can be narrower than the `var_input` that it fills.
+  - A message is
+    ``runtime.globals holds `a` outside its type: it is a uint, and 70000 is outside 0 to 65535``.
+  - It refuses in the same way a global array, copied whole, whose value is not a tuple of
+    its sizes of values of its elements.
+  - A restart checks an instance with the globals of its `var_external` tags in its state,
+    as a scan does.
+  - Only a host can give the global of a `var_external` a value that does not fit its type.
+    A cycle and a restart report it as `runtime.globals holds`.
+
+  The keys of `env` are tag names. A scan keeps its records in `env` under atoms that no
+  tag can be: `:faults`, `:jump`, `:ran` and `:open`. It removes each before it ends. So
+  logex refuses an `env` that holds 1, because it changes the run. logex removes such
+  a key from the map of a block instance before its body runs.
+
+  ## A large array
+
+  A write of an element of an array of more than 256 elements, in all its dimensions, goes
+  into a record of the routine, `:open`. After a routine starts such a record, it keeps
+  every later write of an array element there too, also for a small array. Until then, a
+  write of an element of a small array goes straight into the tuple of the array.
+
+  Every read of an element in that routine reads the record first. When the routine ends,
+  it builds each such array again 1 time, in 1 pass over each tuple that a write reaches.
+
+  - So a scan that runs each of n elements of an array of instances allocates words linear
+    in n. So does a scan that writes each element of an array.
+  - The time of such a scan is not quite linear in n.
+  - A program that has only small arrays never starts a record.
+  - A larger array costs about 20 reductions for each element written.
+  - A host sees no difference. Between scans, a state holds each array whole.
+
+  ## A plain swap
+
+  A plain swap is a scan of a recompile of the same name over a kept instance. It stays in
+  this contract. The instance keeps its values until `restart/3`.
+
+  - A bool, integer or real tag that the recompile adds reads 0.
+  - A timer or a counter that it adds is an exception. `call/4`, `put_inputs/3`, the scans
+    and the steps of `Logex.Edit` refuse a state that lacks one.
+  - They also refuse a state that lacks a member of 1. One case is the map of a counter
+    under a tag that is a timer after the swap.
+  - `restart/3` takes such a state and starts a new timer or counter.
+  - The same is true for the map of an `rto` under a `ton`, a `tof` or a `tp`, long ones
+    too. logex finds it by its `r`.
+  - logex takes each other map that holds every member of its type. So it takes a `ton` map
+    under a `tof` or a `tp`, whose members are the same.
+  - An array that the recompile adds is refused by every entry point that takes a state,
+    `restart/3` and `retained/2` also.
+  - A tag whose type the recompile changes keeps its old value. The next call refuses the
+    value if it does not fit the new type.
+  - A timer whose `ton` the recompile gives back catches up all the time that it did not
+    run.
+
+  Examples of a value that does not fit are an integer outside the new type, and a value
+  that is no map under an instance.
+
+  `Logex.Edit` moves a state to a new program by rule instead:
+
+  - It starts what is added.
+  - It restarts a value that does not fit its type.
+  - It refuses a type change.
+  - It moves the `.pre` of a timer to a changed preset where logic left it alone.
+  - It resumes, from the switch, a timer that it gives back its `ton`.
+  - It blocks each one-shot, counter and `tp` that it adds or changes until a scan runs it.
+    That is the next scan at the top level, or the next scan that does not skip its rung.
+  - Inside the instance of a function block, it does each of these by the path of the
+    member.
+
+  A plain swap has no such block. Its first scan can fire a one-shot whose condition was
+  already true.
+
+  `restart/3` starts every tag again, but keeps each `var_input` whose value fits its type.
+  A warm restart also keeps the retained values. It empties `ons_blocked`.
+
+  ## A program edited by hand
+
+  A program that you edit by hand after it compiled can be refused. logex refuses it, 1
+  line for each problem (`Logex.Program.edited_by_hand/1`), where you first hand it in.
+  These check it 1 time: `instance/1`, `instance/2`, `start/1` through
+  `Logex.Configuration.check/1`, and the `accept` of an edit. An `accept` checks the running
+  program and the candidate. Each of these is such a problem:
+
+  - an arithmetic instruction whose destination has no integer or real type, for example a
+    tag that was retyped or taken out of the table
+  - `units`, each timer's unit, that are not the ones that the tags give
+    (`Logex.Program.units/1`)
+  - `reals`, `arrays` or `retained` that are not those of the tags
+  - a bitwise instruction whose destination has no type that it can compute in
+  - a struct where a map must be, such as a `Date` or a `Time` as the tags, blocks, arrays,
+    units or reals of the program
+  - a tag of the table, or of the table of a held body, that is no `%Logex.Tag{}`, such as
+    a `Date` as `total`
+  - a key of the table that is no name, such as `:total`
+
+  Every other entry point checks only the shape of a program. So logex trusts a program
+  that you swap in by hand after that check, and a scan that reaches such a destination
+  raises there.
+
+  Otherwise, a `%Logex.Program{}`, `%Logex.Instance{}` or `%Logex.Edit{}` that you build or
+  edit by hand is outside this contract. So is a value that holds a block type whose body
+  was edited by hand. It can raise, as a body whose rungs are no instructions does. Only
+  this is defined: a `cal` of an instance that its table lacks, or whose type it names and
+  does not hold, runs nothing.
+
+  You cannot give such a block type to `Logex.compile/2` or `Logex.Tag.new!/4`. Each takes
+  only the type that its source text compiles to (`Logex.FbType.user?/1`).
+
+  ## During an edit of a running configuration
+
+  The loop of the host does not change. It takes each step between 2 cycles, and keeps the
+  resource that each step returns, which `cycle/3` then runs. It must accept a kind of
+  report that it does not know.
+
+  - The input image belongs to the resource, and every step keeps it.
+  - logex copies each `var_input` in from its connection.
+  - A held output point is among the outputs of every cycle, at the value that it holds.
+  - The generation refuses a step on an edit that ended, or that a different step moved
+    past.
+  - logex cannot tell apart 2 resources started from 1 configuration. So a step of an edit
+    on the other resource is outside this contract.
+
+  ## During an edit of a lone instance
+
+  The host scans, sets inputs and restarts through the program that
+  `Logex.Edit.running/1` gives. A scan of the other program is outside this contract. The
+  edit adds 2 duties:
+
+  - Under test, send only the `var_input` tags of `Logex.Edit.running(edit)`. logex refuses
+    a tag that the candidate removed as not declared, as it does any other.
+  - Before the next scan, send again every input that a step reports as
+    `{:input, name, value}`. Across a switch, it is not enough to send only what changed.
+    Stop sending each input that a step reports as `{:unread, name, value}`.
+
+  ## See also
+
+  - [The host contract](host-contract.md)
+  - [The execution model](execution-model.md)
+  - [Retained values](retained-values-and-store.md)
+  - [Online edit](online-edit.md)
   """
 
   alias Logex.{
@@ -498,47 +800,66 @@ defmodule Logex.Runtime do
   # gets back as the docs give it. A spec names what the host hands in; anything else is
   # the host's mistake, raised as its pinned `ArgumentError`.
 
+  # Published text: M2-1 and decision 514.
   @typedoc """
-  The resource (M2-1), a configuration running: opaque, plain data a host holds and hands
-  back, which this module alone reads and writes (decision 514).
+  A resource: a configuration that runs.
+
+  It is opaque, plain data. A host keeps it and gives it back. Only this module reads and
+  writes it.
   """
   @opaque t :: %__MODULE__{}
 
+  # Published text: M5-11.
   @typedoc """
-  A value as a host sets and reads one: a bool `0` or `1` and every integer type an
-  integer, a real a float, and an array a list, a list of lists for more dimensions
-  (M5-11).
+  A value as a host sets and reads it.
+
+  - A bool is `0` or `1`.
+  - Every integer type is an integer, and so is a bit string.
+  - A real is a float. A host can also set a real with an integer.
+  - An array is a list, or a list of lists for more dimensions.
   """
   @type value :: integer | float | [value]
 
   @typedoc """
-  Values by name: a lone instance's var_inputs or var_outputs, a resource's input or
-  output points, an element by its name, `"steps[3]"`.
+  Values by name: the `var_input` or `var_output` tags of a lone instance, or the input or
+  output points of a resource.
+
+  An element has its name, such as `"steps[3]"`.
   """
   @type values :: %{optional(String.t()) => value}
 
-  @typedoc "A restart's kind (M6-2)."
+  # Published text: M6-2.
+  @typedoc """
+  The mode of a restart.
+  """
   @type mode :: :cold | :warm
 
   @typedoc """
-  What a cycle reports, in the order it happened (the moduledoc): a task's run of an
-  instance, a task's missed periods, and a fault a scan met. An open set: a host tolerates
-  a kind it does not know.
+  What a cycle reports, in the sequence in which it happened.
+
+  It is a run of an instance by a task, the missed periods of a task, or a fault that a
+  scan met.
+
+  The set is open: a host must accept a kind that it does not know.
   """
   @type event ::
           {:ran, task :: String.t() | :none, instance :: String.t(), now :: non_neg_integer}
           | {:overlap, task :: String.t(), missed :: pos_integer}
           | {:fault, task :: String.t() | :none, instance :: String.t(), Logex.Fault.t()}
 
-  @typedoc "A stored value's type: an elementary type's atom, or an array of one."
+  @typedoc """
+  The type of a stored value: the atom of an elementary type, or an array of 1.
+  """
   @type stored_type ::
           Logex.Declarations.elementary()
           | {:array, Logex.Declarations.elementary(), [pos_integer]}
 
+  # Published text: M6-4.
   @typedoc """
-  A lone instance's retained image (M6-4, `retained/2`), which `instance/2` takes: each
-  retained leaf by its path to its type and value, and each instance on the way to one to
-  its kind.
+  The retained image of a lone instance (`retained/2`), which `instance/2` takes.
+
+  It has each retained leaf by its path, with its type and value. It has each instance on the
+  way to a leaf, with its kind.
   """
   @type lone_image :: %{
           program: String.t() | nil,
@@ -546,9 +867,12 @@ defmodule Logex.Runtime do
           values: %{optional(String.t()) => {stored_type, value}}
         }
 
+  # Published text: M6-4.
   @typedoc """
-  A resource's retained image (M6-4, `retained/1`), which `start/2` takes: each retained
-  global, each instance's lone image, and each retained trigger's last sample.
+  The retained image of a resource (`retained/1`), which `start/2` takes.
+
+  It has each retained global, the lone image of each instance, and the last sample of each
+  retained trigger.
   """
   @type image :: %{
           configuration: String.t(),
@@ -558,16 +882,23 @@ defmodule Logex.Runtime do
         }
 
   @typedoc """
-  Each value of an image a start did not keep, once, by its path, with its reason
-  (`start/2`).
+  Each value of an image that a start did not keep, 1 time, by its path, with its reason
+  (`instance/2`, `start/2`).
   """
   @type dropped :: [{String.t(), reason}]
 
+  # Published text: decisions 308 and 378.
   @typedoc """
-  Why a start dropped a stored value (`start/2`): an instance, global, tag or member the
-  configuration or program does not declare; a qualifier gone; a value that does not fit
-  its type; a type or kind changed; an array's sizes changed; or a timer's or counter's
-  stored preset the program's replaced (decisions 308 and 378).
+  Why a start dropped a stored value (`start/2`):
+
+  - `:undeclared`: the configuration or program does not declare the instance, global, tag or
+    member, or no task takes the trigger sample.
+  - `:unretained`: the declaration does not have the qualifier.
+  - `:misfit`: the value does not fit its type.
+  - `{:retyped, stored, now}`: the type or kind changed.
+  - `{:resized, from, to}`: the sizes of an array changed.
+  - `{:preset, stored, now}`: the preset of the program replaced the stored preset of a timer
+    or counter.
   """
   @type reason ::
           :undeclared
@@ -678,40 +1009,68 @@ defmodule Logex.Runtime do
   @one_shots Walk.one_shots()
   @memories %{ctu: "cu", ctd: "cd"}
 
-  @doc "A new instance of `program`: every tag at its initial value, before its first scan."
+  @doc """
+  Returns a new instance of `program`, before its first scan, with every tag at its initial
+  value.
+  """
   @spec instance(Program.t()) :: Instance.t()
   def instance(program) do
     checked!(program)
     fresh(program)
   end
 
+  # Published text: M6-4; docs/organisation.md §4.13; decisions 171 to 188, 273, 274, 277,
+  # 282, 308, 312, 378 and 385.
   @doc """
-  A new instance of `program` started from a retained image, `{state, dropped}` (M6-4,
-  `docs/organisation.md` §4.13, decisions 273, 277 and 282): the instance `instance/1`
-  makes, each value of `image` laid over it where the program declares its path retained,
-  of exactly the stored type, an array of the stored sizes, under instances of the stored
-  kinds, and the value fits it as a state's does (decisions 171 to 188), a user block's
-  instance matched member by member and an array of instances element by element; and
-  `dropped`, every other value of the image, by its path, once, in path order, with its
-  reason (see `start/2`). A path the program retains that the image does not hold starts
-  by `Logex.Program.initial_env/1`, and a value whose initial value changed keeps the
-  stored one, but a timer's or counter's preset, `.pre` or `.pv`, is the program's, the
-  number on the instruction that runs it, a stored one that differs reported
-  `{:preset, stored, now}` (decision 308); since decision 378 a preset no instruction of
-  the program gives, a retained `ton t` the program declares and runs no `ton` on, is
-  kept from the image as any member is, as a warm restart keeps it, and reported as
-  nothing. A retained timer's `last` is never in an image,
-  so each starts at the instance's `now`, 0, and the first scan is marked first, so no
-  edge fires on it (decisions 273 and 274); and each retained `tof` the image holds held
-  on and not timing is put at rest by the start itself, as `restart/3` puts it (decision
-  385).
+  Returns `{state, dropped}`: a new instance of `program` that starts from a retained image.
 
-  `image` is what `retained/2` gives, `%{program: name, kinds: kinds, values: values}`. An
-  element is named by its subscripts' values, a subscript with leading zeros, `tl[01]`,
-  by its value, `tl[1]` (decision 312). An image that is not one, a path no logic could
-  name, a subscript that is no digits, two paths that name one, an element of an array,
-  an entry under an instance whose kind it does not hold, a timer's `last`, or an image
-  of another program, is the host's mistake: one `ArgumentError`, a line each.
+  `state` is the instance that `instance/1` makes, with the values of `image` laid over it.
+  logex lays a value of the image only if all of these are true:
+
+  - The program declares its path retained.
+  - The stored type is exactly the type of the path. An array has the stored sizes.
+  - Each instance on the way has the stored kind.
+  - The value fits, as a value of a state must fit.
+
+  logex matches the instance of a user block member by member, and an array of instances
+  element by element.
+
+  `dropped` holds every other value of the image, by its path, 1 time, in path order, with
+  its reason (`start/2`).
+
+  ## The values that start
+
+  - A path that the program retains and the image does not hold starts by
+    `Logex.Program.initial_env/1`.
+  - A value whose initial value changed keeps the stored value.
+  - The preset of a timer or a counter, `.pre` or `.pv`, is the preset of the program: the
+    number on the instruction that runs it. A stored preset that differs is reported as
+    `{:preset, stored, now}`.
+  - If no instruction of the program gives a preset, logex keeps it from the image, as it
+    keeps any member, and reports nothing. An example is a retained `ton t` that the program
+    declares and runs no `ton` on. A warm restart does the same.
+  - The image never holds the `last` of a retained timer. Each starts at the `now` of the
+    instance, 0.
+  - The first scan is marked first, so no edge fires on it.
+  - Each retained `tof` that the image holds held on and not timing comes to rest at the
+    start, as `restart/3` does it.
+
+  ## The image
+
+  `image` is what `retained/2` gives: `%{program: name, kinds: kinds, values: values}`.
+  A path names an element by the values of its subscripts. So logex reads `tl[01]` as
+  `tl[1]`.
+
+  logex raises 1 `ArgumentError`, 1 line for each problem, for each of these:
+
+  - an image that does not have this form
+  - a path that no logic can name
+  - a subscript that is not digits
+  - 2 paths that name 1 value
+  - a path to an element of an array of values, such as `xs[0]`
+  - an entry under an instance whose kind the image does not hold
+  - the `last` of a timer
+  - an image of a different program
   """
   @spec instance(Program.t(), lone_image) :: {Instance.t(), dropped}
   def instance(program, image) do
@@ -736,21 +1095,31 @@ defmodule Logex.Runtime do
   defp rested(true, %Program{retained: retained} = program, env) when is_map(env),
     do: warm(retained, env, env, {Program.typed_tags(program), 0})
 
+  # Published text: M6-4; decisions 273, 282, 690 and 699.
   @doc """
-  A lone instance's retained image (M6-4, decision 282): `%{program: name, kinds: kinds,
-  values: values}`, every value the program retains by its path inside the instance, as
-  logic names it, plain data that `instance/2` takes. `values` maps each retained leaf to
-  `{type, value}`, `"boxes.cv"` to `{:dint, 41}`, its type an elementary type's atom or an
-  array of one, `{:array, :int, [8]}`, its value as a state holds it, an array as a host
-  gives one, a list, a list of lists for more dimensions; `kinds` maps each instance on
-  the way to a leaf to its kind, `"boxes"` to `"ctu"`, a user block's by its name and an
-  array of instances `{:array, "ton", [4]}`, its elements' members named by their
-  subscripts' values, `"lane_t[2].acc"`. A timer's `last` is never in it (decision 273).
-  A program that retains nothing gives empty maps. Its cost is the retained values' and
-  the program's retained paths', besides the state's check. A retained path the state
-  lacks, which a plain swap gives, is not in it, so `instance/2` starts it at its initial
-  value, as a warm restart does; nor, since decision 690, is a timer or a counter that
-  lacks a member, nor, since decision 699, another timer that holds an `rto`'s `r`.
+  Returns the retained image of a lone instance, as plain data that `instance/2` takes.
+
+  The image is `%{program: name, kinds: kinds, values: values}`. It has every value that
+  the program retains, by its path inside the instance, as logic names it.
+
+  - `values` maps each retained leaf to `{type, value}`, such as `"boxes.cv"` to
+    `{:dint, 41}`. The type is the atom of an elementary type, or an array of 1, such as
+    `{:array, :int, [8]}`. The value is as a state holds it. An array is as a host gives it,
+    a list, or a list of lists for more dimensions.
+  - `kinds` maps each instance on the way to a leaf to its kind, such as `"boxes"` to
+    `"ctu"`. A user block has its name. An array of instances has
+    `{:array, "ton", [4]}`. The members of its elements are named by the values of their
+    subscripts, such as `"lane_t[2].acc"`.
+  - The image never holds the `last` of a timer.
+  - A program that retains nothing gives empty maps.
+
+  The cost grows with the retained values and the retained paths of the program, plus the
+  check of the state.
+
+  A plain swap can give a state that lacks a retained path. The image does not hold that
+  path, so `instance/2` starts it at its initial value, as a warm restart does. The same is
+  true for a timer or a counter that lacks a member. It is also true for a different timer
+  that holds the `r` of an `rto`. But logex refuses a state that lacks an array.
   """
   @spec retained(Program.t(), Instance.t()) :: lone_image
   def retained(program, state) do
@@ -767,10 +1136,13 @@ defmodule Logex.Runtime do
   def fresh(program),
     do: %Instance{type: program.name, env: Program.initial_env(program), now: 0, first: true}
 
+  # Published text: M3-5.
   @doc """
-  One scan of one instance, at `scan.now`: `inputs` are copied in, the rungs run in order,
-  a `jmp` whose rung is true skipping those after it up to the one its label heads (M3-5),
-  and `{outputs, state}` comes back, the outputs being every `var_output`.
+  Runs 1 scan of 1 instance, at `scan.now`.
+
+  logex copies the `inputs` in and runs the rungs in sequence. A `jmp` on a true rung skips
+  the rungs after it, up to the rung that starts with its label. The result is
+  `{outputs, state}`, where `outputs` holds every `var_output`.
   """
   @spec call(Program.t(), Instance.t(), values, Scan.t()) :: {values, Instance.t()}
   def call(program, state, inputs, scan) do
@@ -781,8 +1153,9 @@ defmodule Logex.Runtime do
   end
 
   @doc """
-  Sets inputs in an instance's input image, checked as `call/4` checks them, for the next
-  `scan/2` or `scan/3`.
+  Sets inputs in the input image of an instance, for the next `scan/2` or `scan/3`.
+
+  logex checks them as `call/4` checks them.
   """
   @spec put_inputs(Program.t(), Instance.t(), values) :: Instance.t()
   def put_inputs(program, state, inputs) do
@@ -791,8 +1164,10 @@ defmodule Logex.Runtime do
   end
 
   @doc """
-  One scan of the implicit configuration: `elapsed_ms` after the last one (none for
-  `scan/2`), with the inputs `put_inputs/3` set.
+  Runs 1 scan of an instance, with the inputs that `put_inputs/3` set.
+
+  The scan is `elapsed_ms` after the last scan, or 0 ms after it with `scan/2`. It is 1
+  scan of a configuration with 1 instance and no task.
   """
   @spec scan(Program.t(), Instance.t()) :: {values, Instance.t()}
   @spec scan(Program.t(), Instance.t(), non_neg_integer) :: {values, Instance.t()}
@@ -802,48 +1177,81 @@ defmodule Logex.Runtime do
     call(program, state, %{}, %Scan{now: now + elapsed!(elapsed_ms), first: first})
   end
 
+  # Published text: M6-2; docs/organisation.md §4.13; IEC 61131-3 Ed 2 §2.4.2 rule 4, whose
+  # words are quoted; decisions 171, 266, 269 to 271, 273, 274, 279, 385, 654, 689, 690 and
+  # 699, and the review after Milestone 6.
   @doc """
-  Starts an instance again: every tag back at its initial value except the `var_input`s,
-  which keep their values, the next scan marked first, no one-shot blocked, and the clock
-  kept, since time never goes backwards. A state that lacks a timer or a counter, or a
-  member of one, which `call/4`, `put_inputs/3`, the scans and `Logex.Edit`'s steps refuse
-  (decisions 654 and 690), is taken (decision 689), and the timer or counter is a new one,
-  a retained one's too, as is a timer that holds an `rto`'s `r` (decision 699). A state whose `var_input` does not fit its type is
-  refused first, as at every entry point that takes a state (decision 171), so each one
-  kept fits; a `var_input` the state lacks, which a plain swap leaves, starts at its
-  initial value (the review after Milestone 6 found the doc's "whose values fit" a rule no
-  state handed in could meet otherwise). `switched` is kept too: a restart is not a
-  scan, so it shows the host nothing.
+  Starts an instance again, `:cold` or `:warm`.
 
-  The `var_input`s are the host's input image, not the program's state: IEC leaves inputs
-  "initialized in an implementation-dependent manner" (Ed 2 §2.4.2 rule 4), and keeping
-  them is what makes `scan/2` agree with a configuration, whose copy-in refreshes them
-  every scan.
+  ## A cold restart
 
-  Since M6-2 (`docs/organisation.md` §4.13, decisions 266, 269, 271, 273 and 274) `:warm`
-  keeps, besides, every path the program retains (`Logex.Program`'s `retained`, decision
-  270), a tag or a member as it was and an instance whole, the hidden members of a
-  built-in among it, a counter's edge memory and a `tp`'s `.en`, and puts back every other
-  by `Logex.Program.initial_env/1`, so a program that marks nothing restarts warm exactly
-  as cold, as before (decision 266): the rule beside `initial_env/1`, a retained path
-  keeping its value, which a state handed in fits. Each retained timer's `last` is set to
-  the instance's `now`, so the time before the restart since the timer last ran is not
-  counted (decision 273), a frozen block's timer among them. Since decision 385 each
-  retained `tof`, a `tof_ltime` among them, held on and not timing, `.en` 1 and `.tt` 0,
-  is put at rest by the restart itself, `.dn`, `.tt` and `.en` 0 and `.acc` kept, wherever
-  it sits, a block's member at any depth and an element of an array of them, so its first
-  run with its rung false, on the first scan or on a later one where a jump skipped its
-  rung or its block's `cal` was false, reads no falling edge and runs no off-delay; one in
-  its delay, `.tt` 1, resumes it. The next scan is marked
-  first, warm or cold, so no edge fires on it, a retained counter's among them (decision
-  274), and no one-shot is blocked; there is no prescan (decision 279).
+  Every tag goes back to its initial value, but each `var_input` keeps its value. The next
+  scan is marked first, no one-shot is blocked, and the clock is kept, because time never
+  goes backwards. `switched` is kept too: a restart is not a scan, so it shows the host
+  nothing.
 
-  A retained path the state lacks, a timer or a counter that lacks a member (decision
-  690), or a timer that holds an `rto`'s `r` (decision 699), where a plain swap hands a state to a program that
-  declares a tag, a timer that has not run, or a block's member the state never held, at
-  any depth, in every element of an array of instances among it, keeps nothing: it starts
-  at its initial value, as a cold restart starts it and as `instance/2` starts a path its
-  image lacks, and the state is then one every entry point takes.
+  The `var_input` tags are the input image of the host, not the state of the program. IEC
+  leaves inputs "initialized in an implementation-dependent manner". Because logex keeps
+  them, `scan/2` agrees with a configuration, whose copy-in sets them in every scan.
+
+  ## The states that it takes
+
+  `restart/3` takes a state that lacks a timer or a counter, or a member of one. `call/4`,
+  `put_inputs/3`, the scans and the steps of `Logex.Edit` refuse such a state. The timer or
+  counter is a new one, also a retained one. The same is true for a timer that holds the
+  `r` of an `rto`.
+
+  A state whose `var_input` does not fit its type is refused first, as at every entry point
+  that takes a state. So each value that `restart/3` keeps fits. A `var_input` that the
+  state lacks, which a plain swap leaves, starts at its initial value. A state that lacks
+  an array is refused.
+
+  ## A warm restart
+
+  `:warm` also keeps every path that the program retains (the `retained` field of
+  `Logex.Program`):
+
+  - a tag or a member, as it was
+  - an instance whole, also the hidden members of a built-in, such as the edge memory of a
+    counter and the `.en` of a `tp`
+
+  logex puts back every other path by `Logex.Program.initial_env/1`. So a program that
+  marks nothing restarts warm exactly as cold. A retained path keeps its value, which fits
+  in a state that you hand in.
+
+  For the retained timers, these rules apply:
+
+  - logex sets the `last` of each retained timer to the `now` of the instance. So the time
+    between its last run and the restart does not count. This includes a timer in a frozen
+    block.
+  - A retained `tof`, a `tof_ltime` too, can be held on and not in its delay: `.en` 1 and
+    `.tt` 0. The restart brings it to rest: `.dn`, `.tt` and `.en` become 0, and `.acc`
+    stays.
+  - This applies wherever the timer is: a member of a block at any depth, or an element of
+    an array of them.
+  - The first run of such a timer on a false rung then reads no falling edge and runs no
+    off-delay. That run can be on the first scan. It can also be later, if a jump skips its
+    rung or the `cal` of its block is false.
+  - A `tof` in its delay, `.tt` 1, continues it.
+
+  The next scan is marked first, warm or cold. So no edge fires on it, also for a retained
+  counter. No one-shot is blocked. There is no prescan.
+
+  ## A retained path that the state lacks
+
+  A plain swap can hand a state to a program that declares a retained path that the state
+  lacks. Such a path is one of these:
+
+  - a tag
+  - a timer that did not run
+  - a member of a block that the state never held, at any depth, also in every element of an
+    array of instances
+
+  The same applies to a timer or a counter that lacks a member, and to a timer that holds
+  the `r` of an `rto`. Such a path keeps nothing. It starts at its initial value, as a cold
+  restart starts it, and as `instance/2` starts a path that its image lacks. Then every
+  entry point takes the state. An array that the state lacks is different: logex refuses
+  the state.
   """
   @spec restart(Program.t(), Instance.t(), mode) :: Instance.t()
   def restart(program, state, mode) do
@@ -1047,12 +1455,16 @@ defmodule Logex.Runtime do
   defp rebased_built_in(_counter, value, _now), do: value
 
   @doc """
-  A resource running `config`, at time 0 before its first cycle: every global at its
-  initial value, 0 where it has none; every program instance as `instance/1` makes it;
-  every task with an interval due at once, every trigger's last sample 0, and no overlap
-  counted. `config` is checked again
-  (`Logex.Configuration.check/1`), and one with a problem raises `ArgumentError` listing
-  every one.
+  Returns a resource that runs `config`, at time 0, before its first cycle.
+
+  - Every global is at its initial value, 0 or 0.0 if it has none.
+  - Every program instance is as `instance/1` makes it.
+  - Every task with an interval is due immediately.
+  - The last sample of every trigger is 0.
+  - No overlap is counted.
+
+  logex checks `config` again (`Logex.Configuration.check/1`). A configuration with a
+  problem raises `ArgumentError`, which lists the first 100 problems and counts the rest.
   """
   @spec start(Configuration.t()) :: t
   def start(%Configuration{} = config) do
@@ -1082,67 +1494,113 @@ defmodule Logex.Runtime do
         "expected a %Logex.Configuration{} from Logex.Configuration.new!/1, got: #{Logex.Lexer.inspected(other)}"
       )
 
+  # Published text: M6-4; docs/organisation.md §4.13; decisions 44, 171 to 188, 259, 273,
+  # 274, 277, 282, 305, 308, 310, 311, 313, 319, 350, 378, 385, 389 and 425, and the review
+  # of RV-10.
   @doc """
-  A resource running `config` started from a retained image, `{runtime, dropped}` (M6-4,
-  `docs/organisation.md` §4.13, decisions 273, 277, 282 and 305): the resource `start/1`
-  makes, each retained global and each value an instance's program retains laid over it
-  by decision 277's matching, and the rest dropped and reported. A stored value is kept
-  only where the configuration has an instance of its name running the same program type,
-  whose program declares the path retained, of exactly the stored type (a widened type, an
-  array resized and an instance of another kind among what is not), under instances of the
-  stored kinds, and the value fits it as a state's does (decisions 171 to 188); a global
-  only where the configuration declares a global of its name, retained, of exactly its
-  type, the value fitting, an integer stored for a real taken at its nearest real, as a
-  host's input is (decision 311). A user block's instance is matched member by member, a
-  member its new version adds starting at its initial value, and an array of instances
-  element by element where its sizes are unchanged; a value whose initial value changed
-  keeps the stored one, as decision 44 keeps a running one, but a timer's or counter's
-  preset follows the program where an instruction of it gives one (decision 308), and one
-  no instruction gives is kept as any member is, unreported (decision 378); and a path
-  newly retained starts at its
-  initial value, unreported. Each retained timer starts with `last` at the start's `now`,
-  0, so the outage is not counted (decision 273), and each retained `tof` held on and not
-  timing is put at rest by the start itself, as `restart/3` puts it (decision 385); every
-  scan's first is marked first (decision 274); and a task's `single` that the image put back starts its trigger's last
-  sample at the sample the image holds for it, the task's own by its name where it holds
-  one beside a different one of its trigger, as `retained/1` keeps a task's own (since
-  the review of RV-10, decision 425), and otherwise its trigger's, as a warm `restart/2`
-  keeps it (decisions 305, 313 and 350), so a trigger sampled at 1 fires on no rising
-  edge and a rise logic wrote after the sample fires once, every other at 0 as `start/1`
-  has it; one the image holds no sample of its trigger for, which a host's own image or
-  a single changed leaves, at the value put back, so nothing fires (decision 319). So a resource started from another's image cycles as that one does
-  after a warm `restart/2`, given the same inputs, where the program writes no preset.
+  Returns `{runtime, dropped}`: a resource that runs `config` and starts from a retained
+  image.
 
-  `dropped` lists each value not kept once, in path order, `{path, reason}`, a path
-  whole where everything under it went: `{"m1", :undeclared}` for an instance the
-  configuration does not declare and `{"m1", {:retyped, "motor", "pump"}}` for one that
-  runs another program type; `:undeclared` for a global, tag or member it does not
-  declare; `{:retyped, stored, now}` for a type or kind changed, `{:resized, from, to}`
-  for an array's or an array of instances' sizes; `:unretained` where the qualifier went;
-  `:misfit` for a value of the right type that does not fit it; and `{:preset, stored,
-  now}` for a timer's or counter's stored preset the program's replaced, the number on
-  the instruction that runs it (decisions 308 and 378); and since decision 389 `{name,
-  :undeclared}` for a stored trigger sample the start lays on no task: a task's own
-  (decision 350), which a store written at a cut round keeps, of a task `config` declares
-  with no single or not at all, a global of that name among them, or, since the review of
-  RV-10, whose single's sample the image does not hold apart from it, so that it is of
-  another trigger; and a global's sample whose global the start keeps and no task of
-  `config` takes, every task on it taken out (decision 425).
-  Every entry is a stored value the start did not keep, so the list keeps its name. A
-  member every element of an array of instances drops for one reason is one entry,
-  `"m1.gates[*].j"`, decision 259's path form, at any depth, `hs[*].ws[*].x`; elements
-  that differ are each their own (decision 310).
+  The resource is the one that `start/1` makes. logex lays over it each retained global, and
+  each value that the program of an instance retains. It drops the rest and reports it.
 
-  `image` is what `retained/1` gives, `%{configuration: name, globals: globals,
-  instances: instances, triggers: triggers}`, each instance's a lone image (`retained/2`).
-  One that is not, or whose parts are not, a sample that is no bool's value among them,
-  or one of another configuration, which a line naming both tells, is the host's mistake:
-  one `ArgumentError`, a line each, after `config`'s own check. A sample by a name
-  `globals` does not hold is a task's (decision 350), since the image keeps a global's
-  sample only with its global, whatever `config` declares by that name, and is dropped
-  where no task of `config` takes it (decision 389), where until the review of RV-10 one
-  by the name of a global `config` declares was refused.
-  The matching forgives a changed program, never a broken image.
+  ## The values that logex keeps
+
+  logex keeps a stored value of an instance only if all of these are true:
+
+  - The configuration has an instance with its name.
+  - That instance runs the same program type.
+  - The program declares the path retained.
+  - The stored type is exactly the type of the path. So logex does not keep a widened type
+    or an array with a different size.
+  - Each instance on the way has the stored kind.
+  - The value fits, as a value of a state must fit.
+
+  logex keeps a stored global only if the configuration declares a global with its name,
+  retained, of exactly its type, and the value fits. An integer stored for a real becomes
+  the nearest real, as for an input of a host.
+
+  These rules apply too:
+
+  - logex matches the instance of a user block member by member. A member that a new version
+    adds starts at its initial value.
+  - It matches an array of instances element by element, if its sizes are the same.
+  - A value whose initial value changed keeps the stored value, as a running value does.
+  - The preset of a timer or counter follows the program, where an instruction of it gives
+    1. A preset that no instruction gives is kept, as any member is, and not reported.
+  - A path that the program newly retains starts at its initial value, and logex does not
+    report it.
+  - Each retained timer starts with `last` at the `now` of the start, 0. So the outage does
+    not count.
+  - Each retained `tof` held on and not timing comes to rest at the start, as `restart/3`
+    does it.
+  - The first scan of each instance is marked first.
+
+  ## The triggers
+
+  These rules apply to a task whose `single` the image put back:
+
+  - The last sample of the trigger starts at the sample that the image holds for it.
+  - The image can hold a sample of the task by its name. That sample applies if the image
+    also holds a different sample of the `single`. `retained/1` writes such a sample.
+  - So a trigger sampled at 1 does not see a rising edge. A rise that logic wrote after the
+    sample fires 1 time. A warm `restart/2` does the same.
+  - If the image holds no sample of the `single`, the last sample is the value that the
+    start put back, so nothing fires. The image of a host, or a changed `single`, can give
+    this.
+
+  Every other last sample is 0, as `start/1` has it.
+
+  So a resource started from the image of another one cycles as that one does after a warm
+  `restart/2`. This is true for the same inputs, if the program writes no preset.
+
+  ## What `dropped` lists
+
+  `dropped` lists each value that the start did not keep, 1 time, in path order, as
+  `{path, reason}`. A path is whole where logex dropped everything under it.
+
+  - `{"m1", :undeclared}` is an instance that the configuration does not declare.
+    `:undeclared` is also the reason for a global, tag or member that it does not declare.
+  - `{:retyped, stored, now}` is a type or a kind that changed. For an instance that runs a
+    different program type, it is `{"m1", {:retyped, "motor", "pump"}}`.
+  - `{:resized, from, to}` is for the sizes of an array, or of an array of instances.
+  - `:unretained` means that the declaration does not have the qualifier.
+  - `:misfit` is a value of the right type that does not fit it.
+  - `{:preset, stored, now}` is a stored preset of a timer or counter that the program
+    replaced with the number on its instruction.
+  - `{name, :undeclared}` is also a stored trigger sample that the start lays on no task.
+
+  A trigger sample that the start lays on no task is one of these:
+
+  - The sample of a task that `config` declares with no `single`, or does not declare. A
+    global can have that name. A store that was written in a round that a trip cut short
+    holds such a sample.
+  - The sample of a task whose `single` has no sample in the image apart from it. So it is a
+    sample of a different trigger.
+  - The sample of a global that the start keeps and that no task of `config` takes, because
+    every task on it was taken out.
+
+  Every entry is a stored value that the start did not keep. Every element of an array of
+  instances can drop a member for the same reason. That is then 1 entry, such as
+  `"m1.gates[*].j"`. This applies at any depth, such as `hs[*].ws[*].x`. Elements that differ are each a separate entry.
+
+  ## The image
+
+  `image` is what `retained/1` gives:
+  `%{configuration: name, globals: globals, instances: instances, triggers: triggers}`.
+  Each instance has a lone image (`retained/2`).
+
+  After it checks `config`, logex raises 1 `ArgumentError`, 1 line for each problem, for:
+
+  - an image that does not have this form, or whose parts do not, such as a sample that is
+    not the value of a bool
+  - an image of a different configuration, with a line that names both
+
+  A sample by a name that `globals` does not hold belongs to a task. The reason is that the
+  image keeps the sample of a global only with its global. This is so whatever `config`
+  declares by that name. The start drops it if no task of `config` takes it.
+
+  The match forgives a changed program, never a broken image.
   """
   @spec start(Configuration.t(), image) :: {t, dropped}
   def start(config, image) do
@@ -1212,21 +1670,30 @@ defmodule Logex.Runtime do
 
   defp put_back(state, _task, _kept), do: state
 
+  # Published text: M6-4; decisions 273, 278, 282, 313 and 350, and RV-3's review.
   @doc """
-  A resource's retained image (M6-4, decision 282), plain data that `start/2` takes:
-  `%{configuration: name, globals: globals, instances: instances}`, `globals` each global
-  the configuration declares `retain` by name to `{type, value}`, an array's value a list,
-  and `instances` each instance the resource runs whose program retains anything, by
-  name, to its lone image (`retained/2`), its program type and each retained value by
-  its path inside the instance; and since decision 313 `triggers`, each retained global
-  that is a task's `single` by name to the last sample the resource took of it, 0 or 1,
-  the first such task's in declaration order, and since RV-3's review each task whose
-  last sample is not that one, by the task's name, which only a round a trip cut short
-  between two tasks on one trigger leaves (decision 350), so that a start lays each back
-  as a warm `restart/2` keeps it. An instance an edit set
-  aside is not in it, and during an edit the program running is the one read (decision
-  278). A timer's `last` is never in it (decision 273). Its cost is the retained values' and the paths', with one step for
-  each global and instance declared, whatever else the resource holds.
+  Returns the retained image of a resource, as plain data that `start/2` takes.
+
+  The image is
+  `%{configuration: name, globals: globals, instances: instances, triggers: triggers}`:
+
+  - `globals` maps each global that the configuration declares `retain`, by name, to
+    `{type, value}`. The value of an array is a list.
+  - `instances` maps each instance that the resource runs, and whose program retains
+    anything, by name, to its lone image (`retained/2`). That image has its program type and
+    each retained value by its path inside the instance.
+  - `triggers` maps each retained global that is the `single` of a task, by name, to a
+    sample of it, 0 or 1. This is the last sample that the resource took, for the first such
+    task in the sequence of the declarations.
+  - `triggers` also holds each task whose last sample is not that one, by the name of the
+    task. Only a round that a trip cut short between 2 tasks on 1 trigger leaves this. So
+    `start/2` lays each back as a warm `restart/2` keeps it.
+
+  The image does not hold an instance that an edit set aside. During an edit, it reads the
+  program that runs. It never holds the `last` of a timer.
+
+  The cost grows with the retained values and paths, plus 1 step for each declared global
+  and instance, whatever else the resource holds.
   """
   @spec retained(t) :: image
   def retained(runtime), do: retained_image(retained_values(runtime))
@@ -1320,8 +1787,10 @@ defmodule Logex.Runtime do
   defp sample_of(false, _named, _state), do: []
 
   @doc """
-  One cycle of the resource, `elapsed_ms` after the last: `{runtime, outputs, events}`,
-  the outputs being every output point. See the moduledoc for its order.
+  Runs 1 cycle of the resource, `elapsed_ms` after the last cycle.
+
+  The result is `{runtime, outputs, events}`, where `outputs` holds every output point. The
+  description of this module gives the steps of a cycle.
   """
   @spec cycle(t, non_neg_integer, values) :: {t, values, [event]}
   def cycle(runtime, elapsed_ms, inputs) do
@@ -1419,11 +1888,14 @@ defmodule Logex.Runtime do
           end)
       )
 
+  # Published text: decision 50.
   @doc """
-  The milliseconds until a periodic due time next comes, or `:infinity` when no task has
-  an interval: an event task's edge is seen only in a cycle, so it counts none (decision
-  50). It is 0 after `start/1` where a task has an interval, and more than 0 after every
-  cycle, which moves each due time it runs or skips past `now`.
+  Returns the time in ms until a periodic due time comes, or `:infinity` if no task has an
+  interval.
+
+  A task with only a `single` adds no due time, because logex sees its edge only in a cycle.
+  The result is 0 after `start/1` if a task has an interval. It is more than 0 after every
+  cycle, because a cycle moves past `now` each due time that it runs or skips.
   """
   @spec next_due_in(t) :: non_neg_integer | :infinity
   def next_due_in(runtime) do
@@ -1439,39 +1911,54 @@ defmodule Logex.Runtime do
   # a task's due time untyped, takes for any number (`-Wmissing_return`).
   defp due_in(next, now) when is_integer(next) and is_integer(now), do: next - now
 
+  # Published text: M6-2, M6-3 and OE-2; decisions 38, 268, 271, 273, 274, 305, 306, 313 and
+  # 382, and the review after Milestone 6 (b2-resource-2).
   @doc """
-  Starts the resource again, `:cold` or, since M6-2, `:warm`, which keeps each path an
-  instance's program retains as `restart/3` does (decisions 271 and 273), and since M6-3
-  each global the configuration declares `retain`, `var_global retain total_boxes dint 0`,
-  at the value the resource holds, which a var_external of it reads, every other global
-  as a cold restart puts it (decision 268). It is then as
-  `start/1` left it, but for its clock and its input image, which it keeps: every other
-  global back at its initial value, each instance through `restart/3`, every task with an
-  interval due at the next cycle, every trigger's last sample 0, so a trigger already 1
-  fires in it, but at `:warm` a retained `single`'s, which is kept as the resource last
-  took it, so a trigger sampled at 1 fires only on a real rising edge (decision 305,
-  decision 274's rule) and a rise logic wrote after that sample fires once (decision
-  313), and every
-  overlap count 0. An instance a configuration edit set aside is
-  dropped, and the edit's generation kept (OE-2). Keeping the input image is what keeps
-  `scan/2` with `restart/3` and a one-instance configuration in agreement across a
-  restart, with nothing for the host to send again (decision 38). There is no restart of
-  one instance inside a resource.
+  Starts the resource again, `:cold` or `:warm`.
 
-  Since decision 382 (the maintainer, 2026-11-01) every instance is restarted at the
-  resource's `now`, which becomes its own, so each retained timer's `last` is the
-  resource's `now` (decision 273 at the resource's clock), every kind of timer at any
-  depth, an element of an array of them and a block's member among them: the time from an
-  instance's last scan to the restart, while the resource ran on and the instance's task
-  was not yet due, is not counted, as `start/2` from the image counts none of it, so a
-  fan's run-on in a slow task runs on the same after a warm restart as after a start from
-  the store, where until then it counted from that instance's last scan and could stop up
-  to one interval sooner (the review after Milestone 6, b2-resource-2).
+  After a restart, the resource is as `start/1` leaves it, except that it keeps its clock
+  and its input image. These rules apply to both modes:
 
-  A retained global a connection drives from a var_output its program does not retain
-  keeps its value only until that instance's first run, whose copy-out writes the
-  var_output, back at its initial value, over it, which `Logex.Configuration.check/1`
-  warns of (decision 306).
+  - Each instance restarts through `restart/3`.
+  - Every task with an interval is due at the next cycle.
+  - Every overlap count is 0.
+  - logex drops an instance that a configuration edit set aside, and keeps the generation of
+    the edit.
+  - Every global goes back to its initial value, but an input point keeps its value.
+  - The last sample of every trigger is 0, so a trigger that is 1 already fires in the next
+    cycle.
+
+  A warm restart makes these exceptions:
+
+  - It keeps each path that the program of an instance retains, as `restart/3` keeps it.
+  - It keeps each global that the configuration declares `retain`, such as
+    `var_global retain total_boxes dint 0`, at the value that the resource holds. A
+    `var_external` of it reads that value.
+  - It keeps the last sample of a retained `single`, as the resource took it last. So a
+    trigger sampled at 1 fires only on a real rising edge. A rise that logic wrote after
+    that sample fires 1 time.
+
+  Because the input image stays, `scan/2` with `restart/3` agrees across a restart with a
+  configuration of 1 instance. The host sends nothing again. You cannot restart 1 instance
+  in a resource.
+
+  ## The time of each instance
+
+  Every instance restarts at the `now` of the resource, which becomes its `now`. So the
+  `last` of each retained timer is the `now` of the resource. This is true for every kind of
+  timer at any depth, also an element of an array of them and a member of a block.
+
+  So the time from the last scan of an instance to the restart does not count. This is
+  true also where the resource ran on and the task of the instance was not due. `start/2`
+  from the image does not count that time either. So a run-on of a fan in a slow task runs on the same
+  after a warm restart as after a start from the store.
+
+  ## A retained global that a connection drives
+
+  A connection can drive a retained global from a `var_output` that its program does not
+  retain. The global then keeps its value only until the first run of the instance. The copy
+  out of that run writes the `var_output`, at its initial value, over it.
+  `Logex.Configuration.check/1` gives a warning for this.
   """
   @spec restart(t, mode) :: t
   def restart(runtime, mode) do
@@ -1638,25 +2125,38 @@ defmodule Logex.Runtime do
   @spec fields(t) :: fields
   def fields(%__MODULE__{} = runtime), do: Map.delete(Map.from_struct(runtime), :wiring)
 
-  @doc "Each task's overlap count, by name: the periods it missed since `start/1` or `restart/2`."
+  @doc """
+  Returns the overlap count of each task, by name: the periods that it missed after
+  `start/1`, `start/2` or `restart/2`.
+  """
   @spec overlaps(t) :: %{optional(String.t()) => non_neg_integer}
   def overlaps(runtime) do
     %__MODULE__{tasks: tasks} = runtime!(runtime)
     Map.new(tasks, fn {name, %{overlaps: overlaps}} -> {name, overlaps} end)
   end
 
+  # Published text: M2-4 and M5-11; docs/organisation.md §4.7; decision 41.
   @doc """
-  The value at an access path, the resource omitted (`docs/organisation.md` §4.7), as
-  `{:ok, value}`: a global, `"estop"`; a program instance's tag, `"m1.fault"`, a
-  var_external read as its global, `"m1.estop"` the value of `"estop"` (M2-4); or a member
-  of a function block instance in it, `"m1.t1.acc"`, as logic names one; and since M5-11
-  an array whole, global or tag, given as a host is given one, a list, a list of lists for
-  more dimensions, or an element of one by literal subscripts, `"temps[3]"` or
-  `"m1.grid[1,7]"`, a var_external's read in its global. A string that
-  names no such value, an instance named whole, an internal member, a task, the
-  configuration, a path that names nothing, or no path at all, gives `{:error, reason}`,
-  `reason` the message `get!/2` raises (decision 41). Something other than a resource,
-  or a path that is not a string, is the host's mistake and raises `ArgumentError`.
+  Returns `{:ok, value}` for the value at an access path. The path does not name the
+  resource.
+
+  A path names 1 of these:
+
+  - a global, such as `"estop"`
+  - a tag of a program instance, such as `"m1.fault"`. A `var_external` reads as its global,
+    so `"m1.estop"` is the value of `"estop"`.
+  - a member of a function block instance in it, such as `"m1.t1.acc"`, as logic names it
+  - an array whole, a global or a tag, as a host gets it: a list, or a list of lists for
+    more dimensions
+  - an element of an array by literal subscripts, such as `"temps[3]"` or `"m1.grid[1,7]"`.
+    An element of a `var_external` reads from its global.
+
+  For a string that names no such value, the result is `{:error, reason}`, where `reason` is
+  the message that `get!/2` raises. Such a string names an instance whole, an internal
+  member, a task, the configuration or nothing, or it is not a path at all.
+
+  A first argument that is not a resource, or a path that is not a string, raises
+  `ArgumentError`.
   """
   @spec get(t, String.t()) :: {:ok, value} | {:error, String.t()}
   def get(runtime, path) do
@@ -1670,8 +2170,9 @@ defmodule Logex.Runtime do
   end
 
   @doc """
-  The value at an access path, as `get/2` finds it, or `ArgumentError` with the reason
-  `get/2` gives.
+  Returns the value at an access path, as `get/2` finds it.
+
+  It raises `ArgumentError` with the reason that `get/2` gives.
   """
   @spec get!(t, String.t()) :: value
   def get!(runtime, path), do: value!(runtime!(runtime), string!(path))
