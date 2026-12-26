@@ -1614,9 +1614,10 @@ defmodule Logex.Runner do
   - `{:error, {:io_init, device, reason}}` for a device that cannot be opened. This is the
     state of the plant, not an error of the host. Every device that was opened before is
     closed again, and the runner stops.
-  - `{:error, {:retain, reason}}` when a fresh start cannot use its store. Its write can
-    fail, or go past the write limit (`:timeout`). A cold start can fail to make its copy of
-    the store. A warm start can fail to match the store within the write limit.
+  - `{:error, {:retain, reason}}` when the store of a fresh start fails in one of these ways.
+    Its write can fail, or go past the write limit (`:timeout`). A cold start can fail to
+    make its copy of the store. A warm start can fail to match the store within the write
+    limit.
   - `{:error, {:already_started, pid}}` for a name that another process holds. Nothing is
     written.
 
