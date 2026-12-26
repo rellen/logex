@@ -24497,6 +24497,11 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   dozen sentences that claimed more or less than the old ones were mended. No separate
   reviewer ran. No code defect was found.
 
+  A meaning review found eight places where the new text said something other than the
+  code: the refusals that give the way out, the lists of what can refuse a store, of the
+  file reads and of `:io_init`'s reasons, a list read as complete, and two sentences about
+  a restart and a test's clock. All are mended.
+
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run
 by hand and in CI (549); `-Wunmatched_returns` on beside the flags as built, the 24 sites

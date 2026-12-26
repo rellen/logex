@@ -141,6 +141,7 @@ defmodule Logex.Runner do
 
   - each write of the forces file and of the store, at every event and start
   - the write of the period
+  - each read of the forces file and of the store
   - the copy of the store
   - the look at each file for a symbolic link
 
@@ -358,8 +359,9 @@ defmodule Logex.Runner do
   due. An `advance(clock, 0)` also counts. The slot comes no later than that. A request that
   finds an overdue periodic round does not run it.
 
-  A test that calls from the process that moves the clock waits for ever. So call from
-  another process, and move the clock until the call is answered:
+  If a call waits for its slot, a test that makes it from the process that moves the clock
+  waits for ever. So call from another process, and move the clock until the call is
+  answered:
 
   ```elixir
   task = Task.async(fn -> Logex.Runner.get!(runner, "boxes.n") end)
@@ -531,9 +533,10 @@ defmodule Logex.Runner do
   also gives the way out. logex reports this only after every other line reads.
 
   A store of version 4 with no digest line is refused at its header. This rule covers an end
-  line added to a store that was cut short, and a value line removed with the count lowered.
-  Without the rule, the lost values start at their initial values with no report. A store of
-  version 3, 2 or 1 holds no digest, and logex reads it with no digest check.
+  line added to a store that was cut short. The digest itself catches a value line removed
+  with the count lowered. Without these checks, the lost values start at their initial values
+  with no report. A store of version 3, 2 or 1 holds no digest, and logex reads it with no
+  digest check.
 
   Every digest of a version 4 store names its scheme before it. So a later logex can change
   the scheme and still read an older store. There is 1 scheme: `md5`, computed with
@@ -822,9 +825,13 @@ defmodule Logex.Runner do
   - a store that is cut short, as "The end line" says
   - a store of version 3 or 4 that names no program
   - a store that names its resource and no program type
+  - a store of a version that logex does not read
+  - a store of version 4 whose digest does not hold, as "The digest of the values" says
 
   These refusals give the way out: a cut store, each refusal of the lines that name the
-  program and a store of another configuration. The way out reads:
+  program and a store of another configuration. A store with no digest line gives it, and so
+  does a digest scheme that logex does not read. A digest line that does not match, or does
+  not read, gives it when the store has no other problem. The way out reads:
 
   ```text
   start it with start: :cold to start over it, which copies it first to the next `.dropped.<n>` beside it and then writes a new store over it
@@ -833,7 +840,8 @@ defmodule Logex.Runner do
   A refusal gives it 1 time, at the end of the first line that gives it. The later lines end
   at what they say is missing. So a refusal of the naming lines that stands beside a refusal
   for a renamed configuration ends without it. A refusal for something that a hand can mend,
-  such as a junk line, a mistyped digest or a wrong count, gives no way out.
+  such as a junk line, a mistyped scheme word, a mistyped digest on a naming line or a wrong
+  count, gives no way out.
 
   ### The warning
 
@@ -1629,6 +1637,7 @@ defmodule Logex.Runner do
   - `{:error, reason}` of a first read that gave one
   - a value that does not fit, or an address of no input point
   - `:timeout` for a device that did not answer within its `open:` limit
+  - `{:down, reason}` for a device whose process went down meanwhile
 
   It raises an `ArgumentError`, an error of the host, in the caller for a wrong option. It
   does the same for a store or a forces file that it cannot use. It also does so for a path
@@ -1687,7 +1696,7 @@ defmodule Logex.Runner do
   is reported as any write past its limit, `{:retain, {:error, :timeout}}`, and the store
   keeps its last write.
 
-  Every write of the store makes its text this way. These are the writes of a trip, a cold
+  Every write of the store makes its text this way. These include the writes of a trip, a cold
   restart, `start: :cold`, a fresh start with no store file and the period (by the writer).
   So the runner answers again after the write limit.
 
@@ -1752,7 +1761,8 @@ defmodule Logex.Runner do
   write. It waits after the zeros and the closes, and it answers the callers of that write. A
   stop that comes while `forces_unread` stands then writes the runner's set of forces over
   the file, within the write limit, before the store. So the next start does not bring back
-  anything that the HMI did not show. The stop then returns one of these:
+  anything that the HMI did not show. When the write of the forces file fails, the stop
+  returns one of these:
 
   - `{:error, {:forces, reason}}` when that write fails, `:timeout` where it is cut off at its
     limit, and the write of the store did not fail
@@ -2124,8 +2134,8 @@ defmodule Logex.Runner do
   A trip refuses every restart that reached the runner before it. Such a restart can wait in
   the mailbox or in the queue. It can also wait for a write of the forces file, behind a
   restart whose first round meets the trip. The trip stands until a restart that is asked
-  after it. A restart asked while the runner runs waits for nothing: it is raised
-  immediately.
+  after it. A restart asked while the runner runs waits for no write of the forces file: it
+  is raised immediately.
 
   ## The forces file
 
@@ -2144,7 +2154,7 @@ defmodule Logex.Runner do
 
   A write that was cut at its limit leaves the set that it held named in `forces_unknown`.
   This stays through the read of the restart, until a later write of the file ends. The
-  runner does not stop while the restart waits: it answers `status/1`, tripped with the force
+  runner is not held up while the restart waits: it answers `status/1`, tripped with the force
   in `forcing`, and every other request. This function returns after the write ends and the
   restart is made ("While a write is out" in the moduledoc).
 
