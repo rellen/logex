@@ -355,360 +355,508 @@ defmodule Logex.Runner do
   Each `advance(clock, 0)` runs the 1 round that is owed, so at most C of them, 4 at 20
   percent, bring the slot.
 
-  **A host's calls** go through the runner's mailbox, so each is served between two
-  rounds. A mistake in one is the host's: the runner rescues the `ArgumentError`, replies
-  with it, and the function raises it in the caller, the runner running on. A runner is
-  given by its pid, or by the name it was started under; a call still waiting when the
-  runner stops raises in its caller that the runner is not running, as a call to a
-  runner already stopped does. Anything else sent to the runner changes nothing: a
-  message or a cast is passed over, and a call that is none of its functions' is the
-  caller's mistake, answered with the `ArgumentError` `Logex.Runner has no request ...`.
+  ## Calls from the host
 
-  - `get/2` and `get!/2` read the resource as `Logex.Runtime.get/2` and `get!/2` do, of the
-    last round computed, a path that names nothing being `{:error, reason}` from the one
-    and a raise from the other, and a path that is not a string a raise from both.
-  - `status/1` gives the runner's state, its rounds, each task's overlaps and longest run
-    against its watchdog, the latest wake and the longest wait between two refreshes.
-  - `subscribe/2` sends the caller each event of the kinds it names, as `{Logex.Runner,
-    runner, event}`: the resource's `{:overlap, task, missed}` and `{:fault, task,
-    instance, fault}` and the runner's `{:trip, reason}` and `{:restart, mode}` by
-    default, with `{:edit, step, report}`, and, only where named, the resource's `{:ran, task, instance, now}` and the runner's
-    `{:round, now, outputs}`, each round's output points, since decision 474 those its
-    writes reached where the round is cut once they have begun; and since M6-5, by default,
-    `{:retain, {:error, reason}}`, a store write that failed, and since decision 528
-    (RV-26) `{:retain, {:warning, message}}`, the fresh start's warning that its store was
-    written by another program, sent to a subscription that takes `:retain` as it
-    subscribes (below), and since decision 493
-    (RV-19) `{:forces, {:error, reason}}`, the write of the runner's own set an orderly
-    end made while the forces file stood unread (decision 472) that failed or was cut, a
-    shutdown's, which answers no caller, among them (decision 507: a kind of its own, sent
-    by default, and published by a stop as well as answered). A subscriber is monitored and
-    dropped when it goes down. `unsubscribe/1` stops them.
-  - `force/3`, `unforce/2` and `unforce_all/1` force an input point, below.
-  - `stop/2` writes every output 0 once, through each device, and closes every device, in
-    device-name order, before it returns (decision 116), and since M6-5 then writes the
-    store, where one is named, answering `:ok` or `{:error, {:retain, reason}}` (decision
-    275). It is served at once, whatever the share, a system message, so that a runner
-    suspended is stopped too.
-  - `restart/2` starts a tripped runner again (below); a runner that is running is the
-    host's mistake (decision 133), judged as the restart arrives (decision 354): one asked
-    while the runner runs, waiting in its mailbox while a round is under way or in its
-    queue for the share's slot, is refused all the same where a trip comes before it is
-    served, the trip refusing it.
+  You give a runner by its pid, or by the name that it was started under. Each call goes
+  through the runner's mailbox, so the runner serves it between 2 rounds.
 
-  **Its store** (M6-5, `docs/organisation.md` §4.13; decisions 271, 275, 276, 284, 285,
-  291 and 292). A runner given `retain:` keeps every value its configuration retains, the
-  resource's retained image (`Logex.Runtime.retained/1`), in a file on the host's disk,
-  which stands in for battery-backed memory:
-  - *Its text* is a person's to read, and to edit by hand where a retained value tripped
-    the plant (decision 284): `logex retain 4`, since decision 604 (RV-34), where it was
-    `logex retain 3` since decision 530 (RV-26) and `logex retain 2` before;
-    `configuration <name> written <time>`,
-    the time of the write on the host's wall clock, in UTC to the second, read through
-    the clock's `wall_ms/1` (`Logex.Runner.Clock`), for a person and for `status/1`, never
-    for a timer; each retained global, `global total_boxes dint 41`; each retained
-    `single`'s last sample, `trigger arm 0` (decision 313); each instance whose program
-    retains anything, `instance m1 motor`, then its lines in path order, each instance on
-    the way to a value with its kind, `m1.boxes ctu`, and each value with its type,
-    `m1.boxes.cv dint 41`, an array's elements in the elements' order, `m1.weights int[8]
-    0 0 12 14 0 0 0 0`, a real in the shortest text that reads back to it, and a timer's
-    `last` never; since decision 517 (c) (RV-21), after the configuration's line, the
-    program the runner ran as it wrote the store, `resource md5 <digest>`, the MD5 of the
-    configuration's own lines, its tasks, globals, instances and connections as
-    `Logex.Configuration.Text.print/1` prints them with no line of their own, and
-    `program <type> md5 <digest>` a program type, in name order, the MD5 of its text, and
-    of each user block's after it where it holds one, each digest after the word of its
-    scheme since decision 641 (RV-34), `md5`, where a store of version 3 or 2 gives the
-    digest alone, each since decision 527 (RV-26) as
-    `Logex.Printer` prints it, one rung a line, one space between its elements and each
-    literal by its value, a number in a name too, a subscript, a bit's number or an
-    array's size (RV-26's review), and since decision 532 (RV-27) each word logex reads
-    in any case lowercased and a literal bit number in brackets as the plain bit, so that
-    a comment, an empty line, CRLF, spacing, a literal respelt, `16#3E8` for `1000` or
-    `arr[02]` for `arr[2]`, or a keyword's case, `XIC` for `xic`, or `w.[4]` for `w.4`, in a
-    `.ld` file changes nothing, where `md5sum` of the file gave it before, and a tag's
-    case, a member's, a label's or a user block's name changed does; a
-    `program` line with no `resource` line refused, and each read wherever it stands, as a
-    global's line is (decision 531); since decision 530 the header `logex retain 3`, which
-    a logex before RV-26 refuses at a warm start saying that it does not read the store's
-    version, a `logex retain 2` store that names its program, RV-21's, compared by its
-    types' bytes as it was written (decision 534), and one of `logex retain 3` or `logex
-    retain 4` that names none, a hand edit's, refused at its first line (decision 537), as one that names it
-    in part is (decision 535, RV-27), and since decision 539 (RV-28) one that
-    names its resource and no program type, which no configuration gives, refused at its
-    `resource` line (decision 543), where it was read and warned that each type
-    was not in the store, each of the three told only once the store's count reads, since
-    decision 544 (RV-29) decision 531's too, a store miscounted or cut short told its end
-    line alone, and a naming line that does not read is told as itself; and
-    since decision 604 (RV-34) the digest of its value lines, `digest md5 <digest>`, just
-    before its end line, the MD5 of every line after the configuration's but the naming
-    lines and itself, each ended by LF, so that a hand edit that does not mend it, a value
-    changed, a line added or removed, its count mended or not, is refused at a fresh
-    start, told what to write in its place, the scheme's word and the digest its lines
-    give, and the way out, once every other line reads, and one of version 4 with none
-    refused at its header, where an end line added to a store cut short or a value line
-    removed with the count lowered read the lost values at their initial values
-    unreported; a store of version 3, 2 or 1, which holds none, read as before
-    (decisions 664 to 668 and 670); since decision 641 (RV-34) every digest of a store
-    of version 4 names its scheme before it, so that the scheme can change one day and a
-    store written before the change still be read: the schemes are one table, MD5 by
-    `:erlang.md5/1` its one row, a scheme's word read in any case, each line naming its
-    own, a line of version 4 that names none refused and told the form that names one,
-    and a line whose scheme this logex does not read, a later logex's after a rollback,
-    refused naming the scheme and those it reads, with the way out (decisions 677 to
-    682), but since decision 684 a scheme's word a hand mistyped, its line the store's own,
-    told as a line not in its form, with what to write and no way out; and since decision
-    355 its end line,
-    `end 12 lines`,
-    its count of lines, the header and the end line among them (the words decision
-    409's), so that a store
-    cut short anywhere, at a line's end or inside a number, is refused at a fresh start,
-    never read short. A store of `logex retain 2` and one of `logex retain 1`, which has no
-    end line, are read as before. The runner writes each line ended by LF, and since decision 410 reads a line
-    ended by LF, CRLF or a lone CR alike, as the source's and a configuration file's
-    readers do, so that a store a hand edit saved with CRLF line ends starts, its lines
-    counted however they end, where RV-5 refused it at its first carriage return; a
-    comment, a tab and a byte no store holds are each told as what they are; and a
-    refusal, the forces file's as the store's, names at most its first 50 problems and
-    counts the rest, each text of the file it quotes at most 60 bytes and printable. A
-    hand edit is made with the runner stopped (decision 284): a runner still running
-    holds every retained value in memory, a warm restart starts from what it holds and a
-    stop writes it over the edit. A store or a forces file that is a symbolic link is the
-    host's mistake at start, every write being a new file renamed over the old, which
-    would put a file in the link's place (decision 413).
-  - *Its writes*: at every trip, of the resource as the trip left it, after every output
-    is 0; at every `stop/2`, and since decisions 316 and 328 at every orderly exit, a
-    parent's shutdown or `:normal`, after every output is 0 and every device closed; at every cold restart, of the
-    resource as it restarts it, before any device is released or read (decision 291),
-    and where a device then refuses it, of the resource as the runner still holds it,
-    after the refusal's zeros (decision 317); since decision 705 at each step of an edit
-    taken while tripped that changes the resource, `test/1`, `untest/1`, `assemble/1` and a
-    `cancel/1` after an untest, of the resource as the step leaves it, before the step is
-    answered, so that what it changed, a count it newly retains among it, survives a power
-    cut, the step taken and answered `{:ok, report}` whether the write lands or not
-    (provisional), and a `cancel/1` from the accept, which changes nothing, writing none
-    (provisional); since decision 714 a step so taken that stops retaining a value, a
-    `retain` taken away, a retained tag, global or instance taken out, or an instance made
-    another program type, first keeps the store as it stands as the next of its numbered
-    copies, by the copy rules of "A fresh start" below, so that one that cannot be made
-    writes no store and stays owed, `status/1` naming the copy or the failure, a step
-    while running keeping none; and at a fresh start with `start: :cold`, or with no store file,
-    in the runner's own process once its name is registered and its files claimed, before
-    any device is opened, so that a start refused, `{:already_started, pid}` or a file
-    another runner holds, writes nothing (M11). Each is synchronous, written whole to
-    `<path>.tmp` beside it, flushed and renamed over it, the forces file's rule, so that a
-    crash at any moment leaves the old store or the new; since decision 353 each is made
-    in a process of its own and limited to the write limit of real time, since decision
-    400 `write_limit:`, where it was the idle watchdog and a poll period, as the period's
-    write is where the runner waits on it, since decision 455 the retained image's
-    take-out and the store's text made in that process within the limit too, as decision
-    414 had the end's write make them, so that a store too big to make and write within
-    the limit is cut off at it and reported, `:timeout`, and the runner answers on, where a
-    trip's write of 131,072 retained timers kept it from every host call some 11 s making
-    the text first (RV-13's question 7), one the disk has not
-    finished by then killed and failed, `:timeout`, so that a stalled disk leaves the
-    runner answering, its outputs 0 through the trip as ever, though one killed in its
-    rename may land once the disk answers; since RV-4's review that process is linked to
-    the runner, so that a runner killed while it writes takes the write down with it, the
-    write doing nothing after the call of the file system it was in; and since M10 each write's `.tmp` is its own,
-    made new and exclusively, whatever stands at `<path>.tmp` deleted, a FIFO, a link or
-    a write's leftover, so that a write killed inside a call of the file system, which
-    runs on to its end in the kernel, never writes into the next write's file: the store
-    is the old or the new, never a mix (decision 392). A write
-    that fails leaves the store as it was and is reported, `{:retain, {:error, reason}}`
-    to the subscribers and `failed` in `status/1`'s `retain`: a trip stays a trip; a cold
-    restart leaves the runner tripped as it was, every output still 0 and no device
-    released or read, and answers `{:error, {:retain, reason}}`; a stop stops all the same
-    and answers it; and a fresh start starts nothing and gives it. Since decision 391 a
-    write past its limit, which may still land once the disk answers, is neither failed
-    nor written: it is reported `{:retain, {:error, :timeout}}` as one that fails is, its
-    caller answered `{:error, {:retain, :timeout}}` and a cold restart or a fresh start
-    left as for a write that fails, and `status/1`'s `retain` names the file it may land
-    in, `unknown: "plant.retain"`, the store or its copy as the host spelled it, `failed`
-    nil and `written_at` the last write known made, until a later write lands or fails,
-    and since decision 440 the key always there, nil where no write is unknown; a
-    stop told `{:error, {:retain, :timeout}}` leaves the store so, the old or the new,
-    the last write or the stop's. Since decision 317 a
-    cold restart that a device then refuses writes the store back, after the refusal's
-    zeros, with the values the runner still holds, the trip's, so that a refused restart
-    changes nothing on disk or in memory, a write-back that fails reported as any failed
-    write, the runner tripped either way. Since decision 316 an orderly shutdown from the
-    runner's parent, a supervisor's `:shutdown` or a `{:shutdown, term}`, writes as
-    `stop/2` does, after every output is 0 and every device closed, a failure reported to
-    the subscribers; the runner tells a shutdown by its reason alone, so
-    `GenServer.stop(runner, :shutdown)` from any other process writes as its parent's
-    does, its caller given `:ok` and the failure only to the subscribers, where `stop/2`
-    answers it (decision 327). Since decision 328 a `:normal` exit writes too, a parent's
-    that ends `:normal` and a `GenServer.stop(runner)` from any process, after the same
-    zeros and closes, so that every orderly exit writes. A runner that crashes or is
-    killed, whose clock goes down, a shutdown of its own, `{:shutdown, {:clock, reason}}`,
-    or that ends for any other reason, writes none (decision 292), so its next fresh start
-    meets the last write, a period's or an event's; and one whose devices cannot be
-    opened, whose `init/1` gives `{:error, {:io_init, device, reason}}` and so ends
-    `:normal` with no `terminate/2`, writes none as it ends either: a warm start's store
-    is as the caller left it, and a cold start's, `start: :cold`, or one with no store
-    holds the initial values it wrote before it opened a device (decisions 271 and 291).
-  - *Its period* (M6-6, decision 275): every `retain_period:` ms, 1000 unless set, on a
-    grid from the runner's start on its clock, as a periodic task's due times are, a due
-    time passed while the runner was busy skipped, never made up, and none while tripped,
-    the trip's own write standing, a restart taking up the grid at its next due time
-    (decision 707). The runner hands the resource as it stands to its writer between
-    rounds, as its own work: with untimed programs first in the share's slot at or after
-    the due time, out of its S ms and before the requests that waited, and with none at a
-    wake of its own, or just after the round due with it or running then, so that the
-    period never runs inside a round nor moves a round's due time (decisions 108, 122,
-    352 and 712). A writer process of the runner's own, linked to it, takes the retained
-    image out of it, makes the store's text and writes it by the same rule as every
-    write, so that a slow write delays no round: while one is in progress the next waits,
-    the newest replacing the one before, latest wins, so that a period shorter than a
-    write is stretched to the write (decision 603, measured below). Since decision 455 the take-out and
-    the text are the writer's, within the write limit from the hand-off, so that the
-    runner's own work at a period is the hand-off, where it took the image out itself,
-    0.9 s for 32,768 retained timers, and tripped a healthy plant at its first period
-    (M7); and since decision 488 (RV-18) the hand-off is the retained values alone, picked
-    out of the resource and copied into the writer, which makes the image of them, so that
-    it follows what is retained, not the plant's size, where it copied the whole resource,
-    every program's code and every instance's state: the least of nine runs, 1.5 ms for
-    16,384 retained timers and 3.4 ms for 32,768, against 6.8 and 17.0 ms as the whole
-    resource and 279 and 792 ms as the image taken out in the runner, and under 0.01 ms
-    for a program of 65,536 rungs over `ton[65536]` that retains one bool, one instance or
-    ten, against 37 and 73 ms as the whole resource (RV-18's measure). A period's image
-    that waited for the writer is handed on once it answers, timed and named as the
-    period's own (decision 352). A write made is the store's age in `status/1`'s
-    `written_at`; one that fails leaves the store as it was and is reported,
-    `{:retain, {:error, reason}}` and `failed`, the plant running on; since RV-4's review
-    one the disk has not finished within the write limit of real time is reported
-    `{:error, :timeout}` so, once, and left to finish, its answer taken when it comes
-    (decision 401), since decision 391 named `unknown` meanwhile, neither failed nor
-    written, its answer making it written or failed; a writer gone
-    down is reported, `{:down, reason}`, and a new one writes the next (decision 275), one
-    gone down while idle forgotten. Every
-    write at an event waits first for the write in progress and drops the one pending,
-    so that the event's is the last on disk: the trip's, the stop's, a shutdown's, a
-    cold restart's and an edit step's while tripped (decision 705), a writer that has not answered by the write limit, in real time,
-    killed, its write reported `:timeout`, and one already gone down taken
-    as gone at once, `{:down, reason}` (decisions 275, 353 and 400). So a crash or a
-    kill loses what changed since the last write made: at most a period and the write in
-    progress while writes succeed and the writer keeps up, but everything since the last
-    good write while they fail, a full disk's among them; while tripped, when no period
-    runs, each step of an edit that changes the resource writes the store itself (decision
-    705), where nothing took it until a restart.
-  - *A fresh start* reads the store in the caller, after the forces file, warm unless
-    `start: :cold`, since RV-5 raw and limited to the write limit of real time, as the
-    forces file's read is, so that a FIFO or a stalled disk in its place refuses the start
-    as a store that cannot be read (decision 415), and since RV-5's review so is the look
-    at each file for a symbolic link before either is read, neither file looked at nor
-    read in the caller itself: a store laid over the resource by decision 277's matching
-    (`Logex.Runtime.start/2`), each value kept only where the configuration retains its
-    path, of exactly its type, and it fits, the rest dropped and reported in `status/1`'s
-    `retain`; since decision 603 (RV-34) the match, the store's text read back and its
-    image laid over the configuration, made in a process of its own and limited to the
-    write limit of real time too, as the read is, each its own limit, so that a store too
-    large to match within it starts nothing, `{:error, {:retain, :timeout}}`, no device
-    opened and the store as it was, where the caller waited on the match with no limit,
-    a plant of the size below that matched in 9.9 s and ten times it in 171 s; a host
-    whose store needs more gives `write_limit:` more, and a cold start's judge of the
-    store (decision 417), the same match, past the limit takes the store as one to copy
-    before it writes over it (decisions 660 to 663); and since decision 360 the store, as
-    the start read it, copied before its first write over it, in the runner's own process
-    once its files are claimed and before any device is opened, so that a mistaken deploy's
-    drops can be taken back from the copy once the next write has made the store the new
-    configuration's: since decision
-    418 each copy is a name of its own, `<store>.dropped.<n>`, n one past the highest
-    number standing beside the store, every file or directory named so counting, 1 where
-    none does, and none is replaced, a copy staying until the host deletes it; an
-    unnumbered `<store>.dropped` an earlier logex left is kept as it stands and counts for
-    nothing (decision 450). The copy is written as every other write is, through the
-    copies' one `.tmp`, `<store>.dropped.tmp`, limited the same, and renamed only where
-    nothing stands at its name as it looks, raw, just before its rename, so that a file a
-    host makes there while it is written, before that look, fails it, `:eexist`
-    (decision 448); one made between the look and the rename, which goes through the VM's
-    file server and on a stalled disk waits in its queue, is replaced (decision 449). A
-    store's copies are its name read whole, so that `plant.dropped`'s are
-    `plant.dropped.dropped.<n>`; and since decision 456 (RV-6) a start compares the store
-    with the highest-numbered copy that stands before it copies, and where they hold the
-    same bytes makes no new copy, `copy` naming that one, so that a start that fails
-    after its copy and is started again, five times by a supervisor, leaves one copy where
-    it left five, and so does a cold start (decision 417) and an owed copy made over one
-    that landed late (decision 483): the comparison a raw read inside the copy's own
-    process and its limit, of a regular file of the store's size alone, and a copy it
-    cannot read, a directory or a FIFO a host put there among them, no match, the new
-    copy made past it; the copy compared is the highest number's by the name logex gives
-    it, `plant.dropped.<n>`, so that an entry spelled otherwise at that number,
-    `plant.dropped.007`, counts for the number and is never compared, the copy made past
-    it, and a host's own file at that name holding the same bytes is the copy `copy`
-    names (RV-6's review, decision 487). A copy's
-    failure is reported as a failed write's, `failed` in `status/1`, and the start goes
-    on, the copy then owed (decision 416): since RV-5's review every write over the
-    store, the period's, a trip's, a stop's, a shutdown's, a cold restart's and an edit
-    step's while tripped, makes it
-    first, under the next number then, and writes the store only once it is made, each
-    while it cannot be made a write that fails, so that no write replaces the store
-    before its copy is made; a start that drops
-    nothing makes none, and `status/1`'s `retain` names the copy the start made, `copy`,
-    `plant.retain.dropped.2`; a file that does not exist none, written at once; and one
-    that cannot be read, that is no store, a line of no store's shape, an image
-    `Logex.Runtime.start/2` refuses, a store of another configuration, which a renamed
-    configuration's is, since decision 355 one of `logex retain 2` cut short, its last
-    line no end line or its end line's count not its lines', or since decision 535 one of
-    `logex retain 3` that names no program, and since decision 539 one that names its
-    resource and no program type, the host's mistake, one
-    `ArgumentError`, a line each, `<path>: line <n>: ...`, the runner not started and no
-    device opened, a cut store's line and since decision 540 (RV-28) each refusal of the
-    naming lines, decisions 531's, 535's and 539's, telling the way out, "start it with
-    start: :cold to start over it, which copies it first to the next `.dropped.<n>`
-    beside it and then writes a new store over it", and since decision 545 (RV-29) a
-    store of another configuration's, where it ended "start it with start: :cold to start
-    over it"; the way out told once a refusal, at the end of the first line that tells it,
-    the lines after it ending at what they say is missing (decision 573), so that a naming
-    refusal beside a renamed configuration's ends without it; and a refusal for what a
-    hand can mend, a junk line, a digest mistyped or a miscount, telling none. Since
-    decision 517 (c) (RV-21) a warm fresh start lays the program the
-    store names as its writer beside the one it was given, and where they differ, the
-    configuration's own lines or a program type's text as it prints, a type only the store
-    has or only the start, warns of it in `status/1`'s `retain`, `warning`, one message
-    naming the store as the host spelled it, each that differs and both causes, a deploy
-    of changed files, or an edit tested or assembled online, which lives in the runner and
-    its store and not in the files, that never reached the files the start was given
-    (decision 527), and since decision 528 tells it to the subscribers, `{:retain,
-    {:warning, message}}`: since none can exist before `start_link/1` returns (decision
-    324), each subscription that takes `:retain`, by default or by name, is sent it as it
-    subscribes, before `subscribe/2` answers, for as long as the warning stands, the
-    runner's life, and once while the subscription takes `:retain`, subscribing again with
-    `:retain` among the kinds sending nothing more, one that adds it hearing it, one that
-    took it away by subscribing to other kinds among them, and one made after an
-    unsubscribe a new one;
-    a round, a trip, a restart, an edit's step, the store's next write and a stop send it
-    to no one (decision 533); it
-    changes nothing else, the image laid over the configuration by name and type as
-    decision 277 has it, and a store written before RV-21, which names no program, warns
-    of nothing and is read as before. A cold start, which lays nothing over, warns of
-    nothing. `start: :cold` starts from none of it, a broken one among them, and
-    writes a new store at once; since decision 417 it reads the store first, as a warm
-    start does, and one that stands and that a warm start would refuse, cut short or
-    refused by any line of it or its image, it copies first, under the next of its
-    numbered copies, `status/1` naming the copy, and writes the new store only once the
-    copy is made, so that the readable part of a store the refusal's remedy starts over is
-    kept; a copy that cannot be made is judged as decision 291 judges a cold start whose
-    first write fails, the runner not started, `{:error, {:retain, reason}}`, the store as
-    it was, and so is a store that stands but cannot be read, a FIFO's read past the write
-    limit or a directory in its place, which no copy can be made of (decision 453). A store
-    that reads whole needs no copy and gets none. A cold `restart/2` reads no store,
-    starting from the resource the runner holds, and copies none (decision 454): the store
-    is its own last write, a hand edit made while the runner runs being lost anyway
-    (decision 284).
-  - A runner with no `retain:` keeps nothing across a crash; a warm `restart/2` still
-    keeps retained values in memory, and `status/1`'s `retain` is nil. `start:` without
-    `retain:` is the host's mistake (decision 323), as are `retain:` naming the forces
-    file, after `Path.expand/1`, or the `.tmp` either is written through (decision 325),
-    since decision 360 `forces:` naming the store's copy or the `.tmp` the copy is written
-    through, since decision 418 any of its numbered copies' names, `<store>.dropped.<n>`,
-    whatever the number's digits, the copies' `.tmp` and `<store>.dropped`, which is
-    written through it, and a clock with no `wall_ms/1` (decision 322). The first round's
-    `{:retain, ...}` news, the store's age and its drops, reaches no subscriber, since
-    none can exist before `start_link/1` returns: `status/1`'s `retain` carries both
-    (decision 324); its warning that the store was written by another program is sent to
-    each subscription as it takes `:retain` (decision 528, above).
+  - For a wrong argument in a call, the runner catches the `ArgumentError` and replies with
+    it. The function raises it in the caller, and the runner continues.
+  - A call that still waits when the runner stops raises in its caller that the runner is
+    not running, as a call to a stopped runner does.
+  - Anything else that is sent to the runner changes nothing. The runner ignores a message
+    or a cast. A call that is none of its functions is an error of the caller, answered with
+    the `ArgumentError` `Logex.Runner has no request ...`.
+
+  These are the functions:
+
+  - `get/2` and `get!/2` read the resource as `Logex.Runtime.get/2` and `get!/2` do, from
+    the last round that was computed. For a path that names nothing, `get/2` returns
+    `{:error, reason}` and `get!/2` raises. For a path that is not a string, both raise.
+  - `status/1` gives the state of the runner, its rounds, the overlaps of each task and its
+    longest run against its watchdog, the latest wake and the longest wait between 2
+    refreshes.
+  - `subscribe/2` sends the caller each event of the kinds that it names. `unsubscribe/1`
+    stops them.
+  - `force/3`, `unforce/2` and `unforce_all/1` force an input point ("Forcing").
+  - `stop/2` writes 0 to every output 1 time, through each device, and closes every device,
+    in the order of the device names, before it returns. Then, if a store is named, it
+    writes the store and returns `:ok` or `{:error, {:retain, reason}}`. The runner serves a
+    stop at once, whatever the share. It is a system message, so a suspended runner stops
+    too.
+  - `restart/2` starts a tripped runner again ("Restart a tripped runner"). A restart of a
+    runner that runs is an error of the host. logex decides this when the restart arrives. A
+    restart asked while the runner runs can wait in the mailbox during a round, or in the
+    queue for the slot of the share. If a trip comes before the runner serves it, the trip
+    refuses it.
+
+  ### Events
+
+  A subscriber gets each event as `{Logex.Runner, runner, event}`.
+
+  | `event` | Meaning | Sent by default |
+  |---|---|---|
+  | `{:overlap, task, missed}` | An event of the resource | yes |
+  | `{:fault, task, instance, fault}` | An event of the resource | yes |
+  | `{:trip, reason}` | The runner tripped | yes |
+  | `{:restart, mode}` | The runner restarted | yes |
+  | `{:edit, step, report}` | A step of an edit | yes |
+  | `{:retain, {:error, reason}}` | A write of the store failed | yes |
+  | `{:retain, {:warning, message}}` | The warning of a fresh start ("The warning") | yes |
+  | `{:forces, {:error, reason}}` | The write of the forces file at an orderly end failed ("Forcing") | yes |
+  | `{:ran, task, instance, now}` | An event of the resource | no, only if named |
+  | `{:round, now, outputs}` | The output points of a round | no, only if named |
+
+  The runner monitors each subscriber and drops it when it goes down.
+
+  ## The store
+
+  A runner given `retain:` keeps every value that its configuration retains, the retained
+  image of the resource (`Logex.Runtime.retained/1`), in a file on the disk of the host. The
+  file stands in for battery-backed memory.
+
+  ### The text of the store
+
+  A person can read the store. You can also edit it by hand, for example where a retained
+  value made the plant trip. Stop the runner before you edit. A runner that runs holds every
+  retained value in memory. A warm restart starts from what it holds, and a stop writes that
+  over your edit.
+
+  The lines of the store are these, in this order:
+
+  1. The header: `logex retain 4`.
+  2. `configuration <name> written <time>`. The time is that of the write on the host's wall
+     clock, in UTC to the second, from the clock's `wall_ms/1`. It is for a person and for
+     `status/1`, and never for a timer.
+  3. The lines that name the program that wrote the store ("The program that the store
+     names").
+  4. The values.
+  5. The digest line ("The digest of the values").
+  6. The end line ("The end line").
+
+  These are the lines of the values:
+
+  | Line | Gives | Example |
+  |---|---|---|
+  | `global <name> <type> <value>` | Each retained global | `global total_boxes dint 41` |
+  | `trigger <name> <sample>` | The last sample of each retained `single` | `trigger arm 0` |
+  | `instance <name> <program type>` | Each instance whose program retains something | `instance m1 motor` |
+  | `<path> <kind>` | Each instance on the way to a value, with its kind | `m1.boxes ctu` |
+  | `<path> <type> <value>` | Each value, with its type | `m1.boxes.cv dint 41` |
+
+  The lines of an instance follow its `instance` line, in the order of their paths. An array
+  is 1 line with its values in the order of the elements, as `m1.weights int[8] 0 0 12 14 0
+  0 0 0`. A real is the shortest text that reads back to the same value. The `last` of a
+  timer is never written.
+
+  ### The program that the store names
+
+  Straight after the line of the configuration, the store names the program that the runner
+  ran when it wrote the store:
+
+  - `resource md5 <digest>`: the MD5 of the lines of the configuration (its tasks, globals,
+    instances and connections) as `Logex.Configuration.Text.print/1` prints them, with no
+    line numbers of the source file.
+  - `program <type> md5 <digest>`, 1 line for each program type, in name order: the MD5 of
+    its text, and after it the text of each user block that it holds.
+
+  Each digest has the word of its scheme before it, `md5`. A store of version 3 or 2 gives
+  the digest alone.
+
+  The digest covers the text as `Logex.Printer` prints it. That is 1 rung on each line, 1
+  space between its elements, and each literal by its value, also a number in a name: a
+  subscript, a bit number or the size of an array. Each word that logex reads in any case is
+  lowercase. A literal bit number in brackets is the plain bit. So these changes of a `.ld`
+  file change nothing:
+
+  - a comment, an empty line, CRLF line ends or spacing
+  - a literal written another way, as `16#3E8` for `1000`, or `arr[02]` for `arr[2]`
+  - the case of a keyword, as `XIC` for `xic`
+  - `w.[4]` for `w.4`
+
+  A change of the case of a tag, a member or a label changes the digest, and so does a
+  change of the name of a user block.
+
+  logex reads each of these lines wherever it stands, as it reads a `global` line. It
+  refuses a `program` line in a store that has no `resource` line.
+
+  ### Versions of the store
+
+  The runner writes version 4. logex also reads versions 3, 2 and 1.
+
+  - logex refuses a version that it does not read, and says that it does not read it. So an
+    older logex refuses a newer store at a warm start.
+  - A version 2 store that names its program is compared by the bytes of its types' texts,
+    as it was written.
+  - A store of version 3 or 4 that names no program, which a hand edit makes, is refused at
+    its first line. A store that names it in part is refused too. A store that names its
+    resource and no program type, which no configuration gives, is refused at its `resource`
+    line.
+  - logex reports these refusals of the lines that name the program only after the count of
+    the store reads. A store with a wrong count, or cut short, gets only the message of its
+    end line. A naming line that does not read is reported as itself.
+
+  ### The digest of the values
+
+  A store of version 4 holds `digest md5 <digest>` just before its end line. It is the MD5
+  of every line after the line of the configuration, but not the lines that name the program
+  and not the digest line, each ended by LF. So a fresh start refuses a hand edit that does
+  not mend the digest: a value that changed, or a line that was added or removed, with the
+  count mended or not. The message says what to write in place of the line, the word of the
+  scheme and the digest that the lines give, and the way out. logex reports this only after
+  every other line reads.
+
+  A store of version 4 with no digest line is refused at its header. Without this rule, an
+  end line added to a store that was cut short, or a value line removed with the count
+  lowered, would let the lost values start at their initial values with no report. A store
+  of version 3, 2 or 1 holds no digest, and logex reads it with no digest check.
+
+  Every digest of a version 4 store names its scheme before it. So a later logex can change
+  the scheme and still read an older store. There is 1 scheme: `md5`, computed with
+  `:erlang.md5/1`. logex reads the word of a scheme in any case, and each line names its own
+  scheme.
+
+  - A line of a version 4 store that names no scheme is refused, and the message gives the
+    form that names one.
+  - A line whose scheme this logex does not read, for example from a later logex after a
+    rollback, is refused. The message names the scheme, the schemes that this logex reads and
+    the way out.
+  - A hand can mistype the word of the scheme. If the line is still the store's own, the
+    message says that the line is not in its form and what to write, with no way out.
+
+  ### The end line
+
+  The last line is `end <count> lines`, the count of the lines, the header and the end line
+  among them. So a fresh start refuses a store that is cut short anywhere, at the end of a
+  line or inside a number, and never reads it short. logex also reads a store of version 2,
+  and one of version 1, which has no end line.
+
+  ### Line ends and refusals
+
+  The runner ends each line with LF. It reads a line that ends with LF, CRLF or a lone CR the
+  same way, as the readers of a source file and of a configuration file do. So a store that a
+  hand edit saved with CRLF starts, and its lines are counted whatever their ends. logex
+  reports a comment, a tab and a byte that no store holds each as what they are. A refusal of
+  a store, or of a forces file, names at most its first 50 problems and counts the rest.
+  Each text of the file that it quotes is at most 60 bytes and printable.
+
+  A store or a forces file that is a symbolic link is an error of the host at a start. Each
+  write makes a new file and renames it over the old one, which would put a file in the
+  place of the link.
+
+  ### When the runner writes the store
+
+  The runner writes the store at these moments:
+
+  - At every trip, after every output is 0: the resource as the trip left it.
+  - At every `stop/2`, and at every orderly exit, after every output is 0 and every device is
+    closed ("Orderly exits").
+  - At every cold restart, before it releases or reads any device: the resource as the
+    restart makes it. If a device then refuses the restart, the runner writes the resource
+    that it still holds, after the zeros of the refusal.
+  - At each step of an edit that you take while tripped and that changes the resource: a
+    `test/1`, an `untest/1`, an `assemble/1` and a `cancel/1` after an untest. The store
+    holds the resource as the step leaves it, and the runner writes it before it answers the
+    step.
+  - At a fresh start with `start: :cold`, or with no store file. The runner writes it in its
+    own process after its name is registered and its files are claimed, before it opens any
+    device. So a start that is refused, `{:already_started, pid}` or a file that another
+    runner holds, writes nothing.
+  - Every period ("The period").
+
+  So what an edit step changed while tripped, such as a count that it newly retains,
+  survives a power cut. The step is taken and answered `{:ok, report}` whether the write
+  lands or not. A `cancel/1` from the accept changes nothing and writes nothing. These last
+  2 rules are provisional.
+
+  A step of an edit, taken while tripped, can stop retaining a value: a `retain` that is
+  removed, a retained tag, global or instance that is removed, or an instance that became
+  another program type. The runner then first keeps the store as a numbered copy ("The copy
+  of the store"). If it cannot make the copy, it writes no store, the copy stays owed, and
+  `status/1` names the copy or the failure. A step while the runner runs keeps no copy.
+
+  ### How a write is made
+
+  A write at an event is synchronous. Every write is made the same way:
+
+  - The whole text goes to `<path>.tmp` beside the file. logex flushes it and renames it over
+    the file. So a crash at any moment leaves the old store or the new one.
+  - The write runs in a separate process, and the write limit limits it, in real time. That
+    process also takes the retained image out of the resource and makes the text, within the
+    same limit. So a store that is too large to make and write within the limit is cut off at
+    it and reported `:timeout`, and the runner continues to answer.
+  - A write that the disk did not finish in time is killed and fails with `:timeout`. So a
+    stalled disk leaves the runner able to answer, with its outputs at 0 after a trip as
+    usual. But a write that is killed during its rename can still land when the disk answers.
+  - The write process is linked to the runner. So a runner that is killed while it writes
+    kills the write too. The write does nothing after the file system call that it was in.
+  - Each write makes its own `.tmp`, new and exclusively. It deletes what stands at
+    `<path>.tmp` first: a FIFO, a link or a leftover of a write. So a write that was killed
+    inside a file system call, which runs on in the kernel, never writes into the file of the
+    next write. The store is the old one or the new one, never a mix.
+
+  ### A write that fails
+
+  A write that fails leaves the store as it was. The runner reports it:
+  `{:retain, {:error, reason}}` to the subscribers, and `failed` in the `retain` of
+  `status/1`. These are the effects:
+
+  - A trip stays a trip.
+  - A cold restart leaves the runner tripped as it was, with every output 0 and no device
+    released or read. It returns `{:error, {:retain, reason}}`.
+  - A stop stops and returns the error.
+  - A fresh start starts nothing and returns it.
+
+  A write that goes past its limit can still land when the disk answers. So it is neither
+  failed nor written:
+
+  - The runner reports `{:retain, {:error, :timeout}}`, as for a failed write, and answers
+    its caller `{:error, {:retain, :timeout}}`. A cold restart or a fresh start stops as for
+    a failed write.
+  - The `retain` of `status/1` names the file that the write can land in, `unknown:
+    "plant.retain"`: the store or its copy, as the host spelled it. `failed` is `nil`, and
+    `written_at` is the last write that is known to be made. This lasts until a later write
+    lands or fails. The key `unknown` is always there, `nil` when no write is unknown.
+  - A stop that returns `{:error, {:retain, :timeout}}` leaves the store unknown: the old one
+    or the new one, the last write or the stop's own.
+
+  If a device refuses a cold restart, the runner writes the store back, after the zeros of
+  the refusal, with the values that the runner still holds, those of the trip. So a refused
+  restart changes nothing on disk or in memory. A write back that fails is reported as any
+  failed write. The runner stays tripped in both cases.
+
+  ### Orderly exits
+
+  An orderly shutdown by the runner's parent (`:shutdown` or `{:shutdown, term}`) writes the
+  store as `stop/2` does, after the zeros and the closes. A failure is reported to the
+  subscribers. The runner knows a shutdown only by its reason. So
+  `GenServer.stop(runner, :shutdown)` from any other process writes as the parent's shutdown
+  does. Its caller gets `:ok`, and only the subscribers get the failure. `stop/2` returns the
+  failure. A `:normal` exit writes too: a parent that ends `:normal`, or a
+  `GenServer.stop(runner)` from any process, after the same zeros and closes. So every
+  orderly exit writes the store.
+
+  No other end writes the store:
+
+  - A runner that crashes or is killed writes nothing. The same is true for a runner whose
+    clock goes down (a shutdown of its own, `{:shutdown, {:clock, reason}}`) and for a
+    runner that ends for any other reason. So its next fresh start finds the last write, of
+    a period or of an event.
+  - A runner whose devices cannot be opened writes nothing as it ends. Its `init/1` returns
+    `{:error, {:io_init, device, reason}}`, and it ends `:normal` without `terminate/2`. A
+    warm start leaves the store as the caller left it. A cold start, `start: :cold` or with no
+    store, holds the initial values that it wrote before it opened a device.
+
+  ### The period
+
+  The runner writes the store every `retain_period:` ms, 1000 unless set. The periods are a
+  grid from the start of the runner on its clock, as the due times of a periodic task are. A
+  due time that passes while the runner is busy is skipped and never made up. No period runs
+  while the runner is tripped: the write of the trip stands. A restart takes up the grid at
+  its next due time.
+
+  The runner hands the resource to its writer between rounds, as its own work:
+
+  - With untimed programs, it does this first in the slot of the share at or after the due
+    time, out of the S ms of the slot and before the requests that waited.
+  - With no untimed program, it does this at a wake of its own, or just after the round that
+    is due with it or that runs at that time.
+
+  So the period never runs inside a round, and it never moves the due time of a round.
+
+  The writer is a separate process, linked to the runner. It takes the retained image out of
+  what it gets, makes the text and writes it, by the rules of every write. So a slow write
+  delays no round. While a write is in progress, the next one waits, and a newer one replaces
+  the one that waits: the latest wins. So a period that is shorter than a write is stretched
+  to the write.
+
+  The writer takes the image out and makes the text within the write limit, counted from the
+  moment the runner hands them over. So the runner's own work at a period is only the handoff.
+  The handoff is the retained values alone, picked out of the resource and copied into the
+  writer, which makes the image of them. So its cost follows what is retained, not the size
+  of the plant. The least of 9 runs was 1.5 ms for 16,384 retained timers and 3.4 ms for
+  32,768. It was under 0.01 ms for a program of 65,536 rungs over `ton[65536]` that retains 1
+  bool, 1 instance or 10.
+
+  A period's image that waited for the writer is handed to it after the writer answers. logex
+  times that work and names it as the period's own.
+
+  The result of a period's write changes `status/1`:
+
+  - A write that is made sets `written_at`, the age of the store.
+  - A write that fails leaves the store as it was and is reported, `{:retain, {:error,
+    reason}}` and `failed`. The plant continues to run.
+  - A write that the disk did not finish within the write limit is reported `{:error,
+    :timeout}` 1 time and left to finish. Its answer is taken when it comes. Meanwhile
+    `status/1` names the store in `unknown`: the write is neither failed nor written. The
+    answer makes it written or failed.
+  - A writer that goes down is reported, `{:down, reason}`, and a new writer writes the next
+    one. A writer that goes down while it is idle is forgotten.
+
+  Every write at an event (a trip, a stop, a shutdown, a cold restart, an edit step while
+  tripped) first waits for the write in progress and drops the one that waits. So the write
+  of the event is the last one on disk. A writer that did not answer within the write limit
+  is killed, and its write is reported `:timeout`. A writer that is already down is taken as
+  down at once, `{:down, reason}`.
+
+  So a crash or a kill loses what changed since the last write that was made. While writes
+  succeed and the writer keeps up, that is at most 1 period and the write in progress. While
+  writes fail, for example on a full disk, that is everything since the last good write. No
+  period runs while the runner is tripped. So each step of an edit that changes the resource
+  writes the store itself.
+
+  ### A fresh start
+
+  `start_link/1` reads the store after the forces file. The start is warm unless
+  `start: :cold`. The read is raw and limited to the write limit, as the read of the forces
+  file is. So a FIFO or a stalled disk in the place of the store refuses the start: the store
+  cannot be read. Before either file is read, logex looks at each one for a symbolic link,
+  with the same limit. Each look and read runs in a separate process.
+
+  A warm start lays the store over the resource by the matching of `Logex.Runtime.start/2`.
+  It keeps a value only where the configuration retains its path, with exactly its type, and
+  the value fits. It drops the rest and reports it in the `retain` of `status/1`.
+
+  The match, which reads the text of the store and lays its image over the configuration,
+  runs in a separate process, also limited to the write limit. The read and the match each
+  have their own limit. So a store that is too large to match in that time starts nothing:
+  `{:error, {:retain, :timeout}}`. No device is opened, and the store stays as it was. If your
+  store needs more time, give `write_limit:` more. A cold start judges the store with the
+  same match. Past the limit, it takes the store as one to copy before it writes over it.
+
+  ### The copy of the store
+
+  A warm start that drops something makes a copy of the store, as the start read it, before
+  it first writes over it. A cold start over a store that a warm start refuses does the same.
+  The runner makes the copy in its own process, after it claimed its files and before it
+  opens any device. So you can take back from the copy what a wrong deploy dropped, after the
+  next write makes the store that of the new configuration.
+
+  The names of the copies follow these rules:
+
+  - Each copy has its own name, `<store>.dropped.<n>`. n is 1 more than the highest number
+    that stands beside the store. Every file or directory with such a name counts. With none,
+    n is 1.
+  - No copy replaces another. A copy stays until the host deletes it.
+  - A file `<store>.dropped` with no number is left as it is and counts for nothing.
+  - The names use the whole name of the store: the copies of `plant.dropped` are
+    `plant.dropped.dropped.<n>`.
+
+  logex writes a copy as it writes every file, through `<store>.dropped.tmp`, with the same
+  limit. It renames it only if nothing stands at its name when it looks, just before the
+  rename. So a file that the host makes at that name while the copy is written, before that
+  look, fails the copy with `:eexist`. A file made between the look and the rename is
+  replaced. The rename goes through the VM's file server and, on a stalled disk, waits in
+  its queue.
+
+  Before it copies, logex compares the store with the copy of the highest number. If both
+  hold the same bytes, it makes no new copy, and `copy` names that one. So a start that
+  fails after its copy, and is started again 5 times by a supervisor, leaves 1 copy. The
+  same applies to a cold start, and to an owed copy that logex makes over one that landed
+  late. The comparison is a raw read inside the copy's own process and limit, of a regular
+  file of the size of the store only. A copy that logex cannot read, such as a directory or a
+  FIFO that a host put there, is no match, and logex makes the new copy after it. logex
+  compares only the copy of the highest number that has the name that logex gives,
+  `plant.dropped.<n>`. An entry with another spelling of that number, such as
+  `plant.dropped.007`, counts for the number but is never compared, and the new copy is made
+  after it. A file of the host at the name of logex, with the same bytes, is the copy that
+  `copy` names.
+
+  In a warm start, a copy that fails is reported as a failed write is, in `failed` of
+  `status/1`. The start continues, and the copy is then owed. Every write over the store (the
+  period's, a trip's, a stop's, a shutdown's, a cold restart's and an edit step's while
+  tripped) first makes the copy, under the next number at that time. It writes the store only
+  after the copy is made. While the copy cannot be made, each of these is a write that fails.
+  So no write replaces the store before its copy is made.
+
+  A warm start that drops nothing makes no copy. A file that does not exist gives no copy,
+  and logex writes the store at once. The `retain` of `status/1` names the copy that the
+  start made, such as `plant.retain.dropped.2`.
+
+  ### A store that cannot be used
+
+  A warm start refuses the store with 1 `ArgumentError`, a line for each problem,
+  `<path>: line <n>: ...`. The runner is not started, and no device is opened. These are the
+  cases:
+
+  - a file that cannot be read
+  - a text that is no store, or a line in no shape of a store
+  - an image that `Logex.Runtime.start/2` refuses
+  - a store of another configuration, such as that of a renamed configuration
+  - a store that is cut short, as "The end line" says
+  - a store of version 3 or 4 that names no program
+  - a store that names its resource and no program type
+
+  The message of a cut store, of each refusal of the lines that name the program, and of a
+  store of another configuration gives the way out: "start it with start: :cold to start over
+  it, which copies it first to the next `.dropped.<n>` beside it and then writes a new store
+  over it". A refusal says it 1 time, at the end of the first line that says it. The later
+  lines end at what they say is missing. So a refusal of the naming lines beside one of a
+  renamed configuration ends without it. A refusal for something that a hand can mend, such
+  as a junk line, a mistyped digest or a wrong count, gives no way out.
+
+  ### The warning
+
+  A warm fresh start compares the program that the store names with the program that it was
+  given. They differ if the lines of the configuration or the text of a program type as it
+  prints differ, or if only the store or only the start has a type. The `retain` of
+  `status/1` then holds a `warning`: 1 message that names the store as the host spelled it,
+  each thing that differs and the 2 causes. One cause is a deploy of changed files. The other
+  is an edit that you tested or assembled online. Such an edit lives in the runner and its
+  store, and it never reached the files that the start was given.
+
+  logex also sends the warning to the subscribers, `{:retain, {:warning, message}}`. No
+  subscriber can exist before `start_link/1` returns. So a subscription gets it as it takes
+  `:retain`, by default or by name, before `subscribe/2` answers, for as long as the warning
+  stands. That is the life of the runner. A subscription gets it 1 time while it takes
+  `:retain`:
+
+  - A new `subscribe/2` with `:retain` among the kinds sends nothing more.
+  - A subscription that adds `:retain` gets it, also one that removed it before with other
+    kinds.
+  - A subscription made after `unsubscribe/1` is a new one and gets it.
+
+  A round, a trip, a restart, an edit step, the next write of the store and a stop send it to
+  no one. The warning changes nothing else: logex lays the image over the configuration by
+  name and type. A store of version 1 or 2 that names no program gets no warning and is read
+  as before.
+
+  ### A cold start
+
+  A cold start lays nothing over the resource, and warns of nothing. `start: :cold` starts
+  from nothing of the store, also from a broken one, and writes a new store at once. It first
+  reads the store, as a warm start does. If a store stands and a warm start refuses it,
+  because it is cut short or a line or its image is refused, the cold start copies it first,
+  under the next of its numbers. `status/1` names the copy. It writes the new store only
+  after the copy is made, so the readable part of the store is kept.
+
+  - If the copy cannot be made, the runner does not start: `{:error, {:retain, reason}}`, and
+    the store stays as it was.
+  - The same is true for a store that stands but cannot be read, such as a FIFO read past the
+    write limit, or a directory in its place. No copy can be made of it.
+  - A store that reads whole needs no copy.
+
+  A cold `restart/2` reads no store and copies none. It starts from the resource that the
+  runner holds. The store is the runner's own last write. A hand edit made while the runner
+  runs is lost in any case.
+
+  ### A runner with no store
+
+  A runner with no `retain:` keeps nothing across a crash. A warm `restart/2` still keeps the
+  retained values in memory. The `retain` of `status/1` is `nil`.
+
+  These are errors of the host:
+
+  - `start:` without `retain:`
+  - `retain:` that names the forces file, after `Path.expand/1`, or the `.tmp` that one of
+    them is written through
+  - `forces:` that names a copy of the store (`<store>.dropped.<n>`, with any digits), the
+    `.tmp` of the copies, or `<store>.dropped`, which is written through it
+  - `retain:` with a clock that has no `wall_ms/1`
+
+  The news of the store at the first round, its age and what it dropped, reaches no
+  subscriber, because none can exist before `start_link/1` returns. The `retain` of
+  `status/1` holds both.
 
   **Forcing** (M4-5; decisions 117 and 127). `force(runner, point, value)` makes the
   runner read an input point, by its name, at `value`, whatever its device says: every
