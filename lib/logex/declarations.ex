@@ -1,84 +1,154 @@
 defmodule Logex.Declarations do
+  # Published text: decisions 144 and 145 (the elementary types), 147 (IEC's generic
+  # types), 151, 154 and 159 (arrays), 155 (bit strings), 206 (a bool is ANY_BIT), 267 to
+  # 270 (qualifiers), 370, 403 and 429 (the 65,536 elements a declaration holds), 514 (the
+  # host contract). Items: PLAN.md §6, M1-3, M5-13.
   @moduledoc """
-  Declaration lines, resolved after parsing as mnemonics are (PLAN.md §6): to the parser
-  `var_input start bool` is a rung of three names. A declaration is a rung whose first word
-  is a section keyword, and every one comes before the first rung of logic.
+  Declaration lines, which logex resolves after it parses them, as it does mnemonics.
 
-      <section> [<qualifier>] <name> <type> [<initial>...]
-          section:   var | var_input | var_output | var_external
-          qualifier: retain | non_retain
-          type:      bool | sint | int | dint | lint | usint | uint | udint | ulint
-                     | byte | word | dword | lword | real | lreal
-                     | a word of Logex.FbType.builtins/0, ton among them
-                     | a block's name
-                     | any of these with an array's sizes, int[8], int[4,8]
+  To the parser, `var_input start bool` is a rung of 3 names. A declaration is a rung whose
+  first word is a section keyword. Each declaration comes before the first rung of logic.
 
-  A type word may carry an array's sizes, `real[8]`, `int[4,8]` or `bool[2,3,4]`, Logix's
-  form (decision 151), and an array's initial value is one literal for every element,
-  `var limits int[3] 10 20 30`, in the elements' order, the rightmost subscript fastest:
-  `check/1` refuses an array of more than three dimensions, of a dimension of 0 or of more
-  than 65,536 elements, an initial list of another length and an element's value that its
-  type does not hold, each naming the tag or the element, `limits[2]`; a type word sized by
-  a tag's name is refused for its type word, its name's uses excused. An array of
-  instances, `var lane_t ton[4]` or `var gates gate[4]`, is declared with `var` alone and
-  takes no initial list (decision 154). No tag is named with brackets.
+  ```text
+  <section> [<qualifier>] <name> <type> [<initial>...]
+      section:   var | var_input | var_output | var_external
+      qualifier: retain | non_retain
+      type:      bool | sint | int | dint | lint | usint | uint | udint | ulint
+                 | byte | word | dword | lword | real | lreal
+                 | a word of Logex.FbType.builtins/0, ton among them
+                 | a block's name
+                 | any of these with an array's sizes, int[8], int[4,8]
+  ```
 
-  Since RV-9 (decision 370) the 65,536 elements bound a declaration at every depth, and
-  since RV-12 (decision 403) a declaration counts every tag, element and instance its
-  first state holds, at every depth, summed (`Logex.Array.deep_size/1`). One element of
-  an elementary array counts one, and the array is its elements, so `int[65536]` holds
-  65,536; an elementary tag counts one; a timer or a counter counts one, its members not
-  counted, so `ton[65536]` holds 65,536; and an instance of a user block counts one and
-  every tag, element and instance its type holds, its var_inputs and var_outputs among
-  them, so an array of instances counts each element so. So `var row k[256]`, `k` holding
-  `ton[256]` alone, would hold 65,792, 256 instances each counting itself and 256 timers;
-  `var x two`, `two` holding two `int[40000]` alone, 80,001, the instance and its 80,000
-  elements, a single instance counting itself as an element of an array of instances does
-  (decision 429); and `var w wide[65536]`, `wide`
-  holding 200 single timers alone, 13,172,736: each is refused at its line, in words that
-  name the count and the bound, from Elixir too. A chain of blocks each holding two
-  single instances of the one below doubles at each block, and is refused at the
-  declaration whose count passes 65,536. The count is kept in each type's schema,
-  `Logex.FbType`'s `elements`, what an instance of it holds, counted once a type as it is
-  built, so a declaration reads it in constant time and nothing is built; its type known
-  and its own sizes taken first, so an array past the bound by its sizes is told so
-  alone. A block's own declarations are each bounded so, not their sum: a block holding
-  two `int[40000]` compiles, and no instance of it can be declared.
+  ## Arrays
 
-  A qualifier (decisions 267 to 270) comes straight after the section word, `var retain
-  count dint`, on a program's `var` and `var_output` and a block's three sections: never on
-  a program's `var_input` nor a `var_external`, never twice nor both, and never after the
-  name, the type or the initial value, each refused at its line; a line refused for its
-  qualifiers alone still declares its tag, keeping a qualifier only where it stands in its
-  place. A word is told a qualifier first by a guard on its length and first letter, so
-  that a line of none costs what it would with no qualifiers in the language. Both words
-  are reserved in any case.
+  A type word can have the sizes of an array, `real[8]`, `int[4,8]` or `bool[2,3,4]`: the
+  Logix form.
 
-  The section and type words are data, in `@sections` and the one table of elementary
-  types, `table/0` (`docs/organisation.md` §4.12, "The types", decisions 144 and 145): each
-  type's word, kind, width, range, zero, article and the types Ed 3 Figure 11 widens it
-  into, which every range message, article, guard (`is_elementary/1`, `is_fitting/2`) and
-  `fits?/2` in `lib/` reads, and the configuration file's type words and did-you-mean
-  (`Logex.Configuration.Text`). A type's kind is `:boolean`, `:signed`, `:unsigned`,
-  `:bit_string` (IEC's four bit strings, `byte word dword lword`, each a row of N bits
-  whose values are 0 to 2^N - 1, with no arithmetic, decision 155) or `:real` (`real` and
-  `lreal`). IEC's generic types an instruction's slot takes are data too, each the kinds it
-  holds: `:any_int`, `:any_num`, `:any_real`, `:any_bitwise` (a bool among them,
-  decision 206) and `:any_elementary` (`is_class/1`). A function block type's word is
-  `Logex.FbType.builtins/0`'s: a new section or type is a row there and a stanza in
-  `docs/naming.md`, not a second declaration parser. An instance of a function block,
-  `var t1 ton` or `var s1 seal`, is declared with `var` and takes no initial value. A user
-  function block's name is a type word only where the compile is given that block
-  (`Logex.compile/2`'s `types:`), and is not reserved: it is built per compile, not a row
-  (PLAN.md M1-3).
+  The initial value of an array is 1 literal for each element, `var limits int[3] 10 20 30`.
+  They are in the order of the elements, with the rightmost subscript the fastest.
 
-  A `var_external` names a configuration's global, declared there again with `var_global`
-  (Ed 2 §2.4.3): of an elementary type or an array of one, exactly its global's type and
-  sizes (decision 159), with no initial value (Ed 2 §2.4.3.2) and no instance, and named
-  by no configuration file's keyword (`Logex.Configuration.Text.keywords/0`), since its
-  name is a global's too (`docs/organisation.md` §4.8). Logic reads and writes it. A
-  function block's file refuses it (`Logex.Compiler`), and a program run alone keeps it as
-  a tag of its own, at 0, which its host cannot set (`Logex.Runtime`).
+  `check/1` refuses each of these. The message names the tag or the element, such as
+  `limits[2]`:
+
+  - An array of more than 3 dimensions.
+  - A dimension of 0.
+  - An array of more than 65,536 elements.
+  - An initial list of a different length.
+  - A value of an element that its type does not hold.
+
+  A type word that a tag sizes is refused for its type word. The uses of its name get no
+  message.
+
+  An array of instances, `var lane_t ton[4]` or `var gates gate[4]`, is declared with `var`
+  only and takes no initial list. A tag name has no brackets.
+
+  ## The limit on the elements of a declaration
+
+  A declaration holds 65,536 elements at most, counted at every depth. logex adds up each
+  tag, element and instance that the first state of the declaration holds
+  (`lib/logex/array.ex`).
+
+  | What the declaration holds | Count |
+  |---|---|
+  | An element of an array of an elementary type | 1. The array is its elements, so `int[65536]` holds 65,536 |
+  | An elementary tag | 1 |
+  | A timer or a counter | 1. Its members are not counted, so `ton[65536]` holds 65,536 |
+  | An instance of a user block | 1, and every tag, element and instance that its type holds, `var_input` and `var_output` members among them |
+
+  So an array of instances counts each element in this way. A single instance counts itself
+  also, as an element of an array of instances does. Each of these is refused at its line:
+
+  | Declaration | Where | Count |
+  |---|---|---|
+  | `var row k[256]` | `k` holds `ton[256]` only | 65,792: 256 instances that count themselves and their 256 timers |
+  | `var x two` | `two` holds 2 `int[40000]` only | 80,001: the instance and its 80,000 elements |
+  | `var w wide[65536]` | `wide` holds 200 single timers only | 13,172,736 |
+
+  The message names the count and the limit, also for a declaration from Elixir. A block in
+  a chain can hold 2 single instances of the block before it. The count then doubles at
+  each block, and logex refuses the declaration whose count is more than 65,536.
+
+  The schema of each type, `Logex.FbType`, holds in `elements` what an instance of it
+  holds. logex counts it 1 time for each type, when it builds the type. So a declaration
+  reads it in constant time and builds nothing. logex takes the type and the sizes of the
+  declaration first. An array that is over the limit because of its sizes gets only that
+  message.
+
+  The limit applies to each declaration of a block, not to their sum. A block with 2
+  `int[40000]` compiles, but you cannot declare an instance of it.
+
+  ## Qualifiers
+
+  A qualifier comes straight after the section word, `var retain count dint`. It is for the
+  `var` and `var_output` of a program, and for the 3 sections of a block. Both words are
+  reserved in any case.
+
+  The compiler refuses each of these at its line:
+
+  - A qualifier on the `var_input` or `var_external` of a program.
+  - A qualifier that occurs 2 times, or both qualifiers.
+  - A qualifier after the name, the type or the initial value.
+
+  A line that is refused only for its qualifiers still declares its tag. It keeps a
+  qualifier only if the qualifier is in its correct place.
+
+  A guard tells a qualifier by its length and first letter. So a line with none costs what
+  it costs if the language has no qualifiers.
+
+  ## The words as data
+
+  The section words are data in `@sections`. The elementary types are data in 1 table,
+  `table/0`. Each row gives these:
+
+  - The word, the kind, the width and the range.
+  - The value before anything sets it.
+  - The article.
+  - The types that IEC Ed 3 Figure 11 widens it into.
+
+  These read the table:
+
+  - Each range message and each article in `lib/`.
+  - Each guard, `is_elementary/1` and `is_fitting/2`, and `fits?/2`.
+  - The type words of a configuration file, and its did-you-mean
+    (`Logex.Configuration.Text`).
+
+  | Kind of a type | Types |
+  |---|---|
+  | `:boolean` | `bool` |
+  | `:signed` | The signed integers |
+  | `:unsigned` | The unsigned integers |
+  | `:bit_string` | IEC's 4 bit strings, `byte word dword lword`: N bits, values from 0 to `2^N - 1`, no arithmetic |
+  | `:real` | `real` and `lreal` |
+
+  The generic types of IEC that a slot of an instruction takes are data also. Each is a set
+  of kinds: `:any_int`, `:any_num`, `:any_real`, `:any_bitwise` (a bool among them) and
+  `:any_elementary` (`is_class/1`).
+
+  A new section or elementary type is a row in this module. A new built-in function block
+  type is a key of `Logex.FbType.builtins/0`. Each needs a stanza in `docs/naming.md`, and
+  no second parser of declarations.
+
+  ## Instances and blocks
+
+  An instance of a function block, `var t1 ton` or `var s1 seal`, is declared with `var`
+  and takes no initial value. The name of a user function block is a type word only if the
+  compile gets that block (`types:` of `Logex.compile/2`). It is not reserved, because each
+  compile builds it, and it is not a row.
+
+  ## `var_external`
+
+  A `var_external` names a global of a configuration, which the configuration declares with
+  `var_global` (IEC Ed 2, 2.4.3).
+
+  - Its type is an elementary type or an array of one, with the type and sizes of its global.
+  - It has no initial value (IEC Ed 2, 2.4.3.2) and is not an instance.
+  - No keyword of a configuration file is its name
+    (`Logex.Configuration.Text.keywords/0`), because its name is also the name of a global.
+  - Logic reads and writes it.
+  - The file of a function block refuses it (`Logex.Compiler`).
+  - A program that runs alone keeps it as a separate tag, at 0, which its host cannot set
+    (`Logex.Runtime`).
 
   Outside the host contract, this module takes logex's own data unguarded, and anything
   else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
@@ -205,29 +275,38 @@ defmodule Logex.Declarations do
   }
   @class_atoms Map.keys(@classes)
 
+  # Published text: decision 267 (the qualifiers).
   @doc """
-  The section, qualifier and type words, lowercase. Each is reserved, in any case: since
-  M6-1 the qualifiers `retain` and `non_retain` (decision 267) among them.
+  Returns the section, qualifier and type words, in lowercase. Each is reserved in any
+  case, the qualifiers `retain` and `non_retain` among them.
   """
   def keywords,
     do:
       Map.keys(@sections) ++
         Map.keys(@qualifiers) ++ Map.keys(@types) ++ Map.keys(FbType.builtins())
 
+  # Published text: M2-5.
   @doc """
-  The words that head a file of a kind other than a program, lowercase (M2-5), each
-  surveyed like a keyword. Each is reserved in its kind of file only, in any case
-  (`docs/organisation.md` §4.8): `Logex.Compiler` refuses `function_block` as a tag's name
-  in a block's file and as a block's name, and takes it anywhere else as a name. A user
-  block's own name is no row here, and is not reserved: it is built per compile.
+  Returns the words that head a file of a kind other than a program, in lowercase. Each is
+  surveyed as a keyword is, and is reserved only in its kind of file, in any case.
+
+  `Logex.Compiler` refuses `function_block` as the name of a tag in the file of a block and
+  as the name of a block. It accepts it as a name in every other place. The name of a user
+  block is not a row here and is not reserved, because each compile builds it.
   """
   def kinds, do: ["function_block"]
 
+  # Published text: M2-5 and M3-2.
   @doc """
-  The words a message names an instance's type with (M2-5): `a ton` for a built-in type,
-  its article by `a_or_an/2` (`an rto`, M3-2), and `` an instance of `seal` `` for a user
-  function block, whose name is any name, so it takes no article of its own, as `an outer`
-  or `a user` would want.
+  Returns the words with which a message names the type of an instance.
+
+  | Type | Words |
+  |---|---|
+  | A built-in type | `a ton`, with the article of `a_or_an/2`, such as `an rto` |
+  | A user function block | `` an instance of `seal` `` |
+
+  The name of a user block is any name, so the words give it no article. A name such as
+  `outer` or `user` does not fit a fixed article.
   """
   def instance_of(%FbType{name: name, body: nil}), do: a_or_an(name)
   def instance_of(%FbType{name: name}), do: "an instance of `#{name}`"
@@ -251,14 +330,21 @@ defmodule Logex.Declarations do
               "ctud" => "a"
             })
 
+  # Published text: M3-2.
   @doc """
-  A type word with its indefinite article, by how the word is said (M3-2): `a ton`,
-  `a tp`, `a ctud`, and `an rto`, said letter by letter. `shown` is the word as the message
-  writes it, `` an `rto` `` where it quotes the mnemonic. Each of logex's own type words
-  that takes `an`, and the elementary ones and the plain built-ins, has its row; any other,
-  a typed counter, `a ctu_int`, or one only a type built by hand can name, takes `a`. A user block's name is never given
-  one: `instance_of/1` names its instance's type `` an instance of `seal` ``, whatever its
-  sound. A word or a shown word that is no binary raises `ArgumentError`.
+  Returns a type word with its indefinite article, by how a person says the word:
+  `a ton`, `a tp`, `a ctud` and `an rto` (said letter by letter).
+
+  `shown` is the word as the message writes it, such as `` an `rto` `` for a quoted
+  mnemonic.
+
+  Each type word of logex that takes `an` has a row in a table here, as do the elementary
+  words and the plain built-ins. Every other word takes `a`: a typed counter,
+  `a ctu_int`, or a word that only a type built by hand can have. No message gives this
+  function the name of a user block: `instance_of/1` names the type of its instance
+  `` an instance of `seal` `` for every sound of the name.
+
+  A word or a shown word that is not a binary raises `ArgumentError`.
   """
   def a_or_an(word, shown \\ nil)
   def a_or_an(word, nil) when is_binary(word), do: a_or_an(word, word)
@@ -276,11 +362,15 @@ defmodule Logex.Declarations do
           "#{Logex.Lexer.inspected(word)} and #{Logex.Lexer.inspected(shown)}"
       )
 
+  # Published text: M2-5.
   @doc """
-  What a function block type given where a program goes is told, after its name (M2-5):
-  the one message of every entry point that takes a program, `Logex.Runtime`,
-  `Logex.Edit.accept/3` and `Logex.Configuration`, which runs inside a program through the
-  instruction that runs it, `cal` for a user block and a built-in's own mnemonic.
+  Returns the message that a function block type gets where a program is necessary, without
+  its name.
+
+  Each entry point that takes a program uses this one message: `Logex.Runtime`,
+  `Logex.Edit.accept/3` and `Logex.Configuration`. The message states that the type runs in
+  a program through an instruction. That is `cal` for a user block, and the mnemonic of a
+  built-in type for a built-in type.
   """
   def not_a_program(type),
     do:
@@ -311,9 +401,10 @@ defmodule Logex.Declarations do
   defp builtin_or(nil, word, types), do: Map.get(types, word)
   defp builtin_or(builtin, _word, _types), do: builtin
 
+  # Published text: decision 267.
   @doc """
-  What a word is reserved as, in any case: `:mnemonic`, `:section`, `:qualifier` (M6-1,
-  `retain` and `non_retain`), `:type` or nil.
+  Returns what a word is reserved as, in any case: `:mnemonic`, `:section`, `:qualifier`
+  (`retain` and `non_retain`), `:type` or `nil`.
   """
   def reserved(word) do
     key = String.downcase(word)
@@ -330,16 +421,18 @@ defmodule Logex.Declarations do
   defp fb_word(%FbType{}), do: :type
 
   @doc """
-  Whether `word` is shaped like a name: a letter or `_`, then letters, digits or `_`. The
-  one rule for a program's name, and the lexer's for a tag.
+  Returns `true` if `word` has the shape of a name: a letter or `_`, then letters, digits or
+  `_`. This is the only rule for the name of a program, and the rule of the lexer for the
+  name of a tag.
   """
   def name?(word) when is_binary(word), do: String.match?(word, ~r/\A[A-Za-z_][A-Za-z0-9_]*\z/)
   def name?(_word), do: false
 
+  # Published text: M2-5.
   @doc """
-  Whether `word` may name a user function block (M2-5): a name, spelled as a type word in
-  the files that hold the block, so no reserved word, in any case, and not the word that
-  heads a block's file, which is reserved in one (`docs/organisation.md` §4.8).
+  Returns `true` if `word` can name a user function block. It must be a name, spelled as a
+  type word in the files that hold the block. So it is not a reserved word in any case.
+  It is also not the word that heads the file of a block, which is reserved in such a file.
   """
   def block_name?(word),
     do:
@@ -349,14 +442,22 @@ defmodule Logex.Declarations do
   # Decision 613: the longest text a refusal quotes whole, `Logex.Lexer.quoted_text/1`'s.
   @longest_text Logex.Lexer.longest_text()
 
+  # Published text: decisions 613 and 631.
   @doc """
-  A did-you-mean for `name` among `names`, as a suffix for a message, or "". A name
-  differing only in case is always the suggestion; otherwise the nearest by Jaro distance,
-  if it is near enough. A `name` that is not valid UTF-8 gets none, and since decision 613
-  neither does one past 4,096 bytes, nor is one past them among `names` ever the
-  suggestion (decision 631). `shown` renders the
-  name chosen, so a member is matched on its own name and shown whole, as `t1.dn`, and
-  `kind` says what is case-sensitive: `"tags"`, or `"members"`.
+  Returns a did-you-mean for `name` among `names`, as a suffix for a message, or `""`.
+
+  A name that is different from `name` only in case is always the suggestion. If there is
+  none, the suggestion is the nearest name by Jaro distance, if it is near enough (0.8 or
+  more).
+
+  These get no suggestion:
+
+  - A `name` that is not valid UTF-8.
+  - A `name` of more than 4,096 bytes. A name in `names` of more than 4,096 bytes is never
+    the suggestion.
+
+  `shown` renders the chosen name. So a member is matched on its own name and shown in
+  full, such as `t1.dn`. `kind` says what is case-sensitive: `"tags"` or `"members"`.
   """
   def suggest(name, names, shown \\ & &1, kind \\ "tags")
 
@@ -553,27 +654,36 @@ defmodule Logex.Declarations do
   defp named_list(quoted, more, {_last, between}),
     do: Enum.join(quoted, between) <> " and #{more} more, not listed"
 
+  # Published text: decision 147 and M5-1, M5-3, M5-8, M5-10.
   @doc """
-  The elementary types, one row each of the table in `docs/organisation.md` §4.12 ("The
-  types", M5-1), in its order: `word`, `type`, `kind` (`:boolean`, `:signed` or
-  `:unsigned`, M5-3), `width` in bits, `range`, `zero`, `article`, and since M5-3 `widens`,
-  the types Ed 3 Figure 11 converts it into implicitly (decision 147).
+  Returns the elementary types, 1 row for each. Each row has these keys:
+
+  | Key | Value |
+  |---|---|
+  | `word` | The type word |
+  | `type` | The value in a tag |
+  | `kind` | `:boolean`, `:signed`, `:unsigned`, `:bit_string` or `:real` |
+  | `width` | The width in bits |
+  | `range` | The range of values, `nil` for a real |
+  | `zero` | The value before anything sets it |
+  | `article` | The article that a message uses |
+  | `widens` | The types that IEC Ed 3 Figure 11 converts it into implicitly |
   """
   def table, do: @table
 
-  @doc "The elementary types' values in a tag, `:bool`, `:sint` and the rest, in the table's order."
+  @doc "Returns the values of the elementary types in a tag, `:bool`, `:sint` and so on, in the order of the table."
   def elementary, do: @type_atoms
 
-  @doc "The elementary types' words, `bool`, `sint` and the rest, in the table's order."
+  @doc "Returns the words of the elementary types, `bool`, `sint` and so on, in the order of the table."
   def type_words, do: Enum.map(@table, & &1.word)
 
-  @doc "The integer types, signed and unsigned, in the table's order (M5-3)."
+  @doc "Returns the integer types, signed and unsigned, in the order of the table."
   def integers, do: @integers
 
-  @doc "The bit-string types, `byte word dword lword`, in the table's order (M5-8)."
+  @doc "Returns the bit-string types, `byte word dword lword`, in the order of the table."
   def bit_strings, do: @bit_strings
 
-  @doc "The real types, `real` and `lreal`, in the table's order (M5-10)."
+  @doc "Returns the real types, `real` and `lreal`, in the order of the table."
   def reals, do: @reals
 
   @typedoc "An elementary type, a row of `table/0`."
@@ -584,14 +694,17 @@ defmodule Logex.Declarations do
             |> Enum.reduce(fn type, union -> quote(do: unquote(type) | unquote(union)) end)
           )
 
-  @doc "Whether `type` is an elementary type, a row of `table/0`: a guard."
+  @doc "A guard: `type` is an elementary type, a row of `table/0`."
   defguard is_elementary(type) when type in @type_atoms
 
+  # Published text: decision 171.
   @doc """
-  A guard: whether `value` is an integer that fits the elementary type `type`, as
-  `fits?/2` says, built from the table's ranges (decision 171), so that a check of every
-  value a state holds costs a guard a value. A real, which has no integer range, never
-  passes it: its value is checked by `Logex.Real.value?/2` (M5-10).
+  A guard: `value` is an integer that fits the elementary type `type`, as `fits?/2` says.
+  The guard is built from the ranges of the table. So a check of each value that a state
+  holds costs 1 guard for each value.
+
+  A real has no integer range and never passes this guard. `lib/logex/real.ex` checks its
+  value.
   """
   defmacro is_fitting(type, value) do
     @ranged
@@ -610,37 +723,43 @@ defmodule Logex.Declarations do
   @doc "An elementary type's kind: `:boolean`, `:signed`, `:unsigned`, `:real` or `:bit_string`."
   def kind(type) when type in @type_atoms, do: Map.fetch!(@rows, type).kind
 
-  @doc "An elementary type's range of values."
+  @doc "Returns the range of values of an elementary type, `nil` for a real."
   def range(type) when type in @type_atoms, do: Map.fetch!(@rows, type).range
 
-  @doc "An elementary type's width in bits, 32 for a dint: the bits a wrap keeps (M5-2)."
+  # Published text: M5-2.
+  @doc "Returns the width of an elementary type in bits, 32 for a `dint`: the bits that a wrap keeps."
   def width(type) when type in @type_atoms, do: Map.fetch!(@rows, type).width
 
   @doc "An elementary type's value before anything sets it."
   def zero(type) when type in @type_atoms, do: Map.fetch!(@rows, type).zero
 
   @doc """
-  A type's word with its article, as a message names it: `a dint`, the elementary types'
-  from the table, and any other atom's, a member's `:clock` among them, by `a_or_an/2`.
+  Returns the word of a type with its article, as a message names it, such as `a dint`.
+
+  The article of an elementary type comes from the table, and an array is named by its
+  sizes, such as `an array of 8 ints`. Any other atom, such as the `:clock` of a member,
+  gets its article from `a_or_an/2`.
   """
   def a_type(type) when type in @type_atoms, do: a_or_an(word(type))
   def a_type(type) when is_atom(type), do: a_or_an(to_string(type))
   # M5-11 (decision 151): an array by its sizes and its elements' type, `an array of 8 ints`.
   def a_type(type) when is_array(type), do: Logex.Array.a_type(type)
 
+  # Published text: M5-11.
   @doc """
-  A global of `type` as a message names it, `a dint global`, and since M5-11 an array
-  global by its sizes, `a global array of 8 ints`.
+  Returns a global of `type` as a message names it: `a dint global`, and for an array
+  global its sizes, `a global array of 8 ints`.
   """
   def a_global(type) when is_array(type),
     do: "a global " <> String.replace_prefix(a_type(type), "an ", "")
 
   def a_global(type), do: a_type(type) <> " global"
 
+  # Published text: decision 147.
   @doc """
-  Whether a value of the elementary type `from` widens into `to` with no word (M5-3,
-  decision 147): the same type, or one of `from`'s `widens`, Ed 3 Figure 11's "i" cells, so
-  that every value of `from` is one of `to`.
+  Returns `true` if a value of the elementary type `from` widens into `to` with no word of
+  conversion. The types are the same, or `to` is in the `widens` of `from`, the "i" cells of
+  IEC Ed 3 Figure 11. So each value of `from` is a value of `to`.
   """
   def widens?(type, type) when type in @type_atoms, do: true
 
@@ -648,26 +767,30 @@ defmodule Logex.Declarations do
     do: to in Map.fetch!(@rows, from).widens
 
   @doc """
-  Whether `class` is one of IEC's generic types a slot takes, `:any_int`, `:any_num`,
-  `:any_real`, `:any_bitwise` or `:any_elementary`: a guard.
+  A guard: `class` is one of IEC's generic types that a slot takes, `:any_int`,
+  `:any_num`, `:any_real`, `:any_bitwise` or `:any_elementary`.
   """
   defguard is_class(class) when class in @class_atoms
 
+  # Published text: decision 147.
   @doc """
-  Whether the elementary type `type` is one of the generic type `class`'s (M5-4, decision
-  147), by its kind: an `int` is ANY_INT's and ANY_NUM's, a bool neither's.
+  Returns `true` if the elementary type `type` is in the generic type `class`, by its kind.
+  An `int` is in `ANY_INT` and in `ANY_NUM`, and a bool is in neither.
   """
   def in_class?(type, class) when type in @type_atoms and class in @class_atoms,
     do: Map.fetch!(@rows, type).kind in Map.fetch!(@classes, class).kinds
 
-  @doc "A generic type as a message names it, `an integer` for `:any_int` (M5-4)."
+  @doc "Returns a generic type as a message names it, such as `an integer` for `:any_int`."
   def a_class(class) when class in @class_atoms, do: Map.fetch!(@classes, class).word
 
   @doc """
-  The values of the generic type `class`'s integer types together, from the least of
-  their ranges' firsts to the greatest of their lasts (M5-4): -2^63 to 2^64 - 1, what an
-  integer literal must fit where no type is known for it, a comparison's of two literals.
-  A class's bit strings hold no value its unsigned integers do not, so they add nothing.
+  Returns the range of the integer types of the generic type `class` together. It goes
+  from the smallest first value to the largest last value, `-2^63` to `2^64 - 1`. An
+  integer literal must fit this range where no type is known for it, such as in a
+  comparison of 2 literals. The bit strings of a class add no value that its unsigned
+  integers do not hold.
+
+  A class with no integer type, `:any_real`, has the range `nil`.
   """
   def class_range(class) when class in @class_atoms do
     ranges = for type <- @integers, in_class?(type, class), do: range(type)
@@ -681,13 +804,19 @@ defmodule Logex.Declarations do
   defp ranged(ranges),
     do: Enum.min(Enum.map(ranges, & &1.first))..Enum.max(Enum.map(ranges, & &1.last))//1
 
+  # Published text: decision 148.
   @doc """
-  The conversion that takes a value of `from` into `to`, its mnemonic, `dint_to_int`, or
-  nil where logex has none (M5-3, decision 148): one for each ordered pair of two integer
-  types, and none with a bool, whose conversions IEC's Tables 24 and 25 give and logex
-  defers, a contact and a coil doing the work. Since M5-8 one for each ordered pair of two
-  bit strings, and of a bit string and an integer type either way, `word_to_int` and
-  `int_to_word`, the binary transfers of IEC's Tables 24 and 25.
+  Returns the mnemonic of the conversion that takes a value of `from` into `to`, such as
+  `dint_to_int`, or `nil` where logex has none. There is 1 for each ordered pair of these:
+
+  - 2 different integer types.
+  - 2 different bit strings.
+  - A bit string and an integer type, in each direction, such as `word_to_int` and
+    `int_to_word`. These are the binary transfers of IEC Ed 3 Tables 24 and 25.
+  - A real and an integer type, in each direction, and 2 different reals (IEC Ed 3 Table 23).
+
+  There is none for a bool. IEC's Tables 24 and 25 give such conversions, and logex defers
+  them: a contact and a coil do the work. There is none between a real and a bit string.
   """
   def conversion(from, to) when from in @convertible and to in @convertible and from != to,
     do: "#{word(from)}_to_#{word(to)}"
@@ -701,7 +830,7 @@ defmodule Logex.Declarations do
 
   def conversion(_from, _to), do: nil
 
-  @doc "The types a conversion runs between, the integers and then the bit strings (M5-8)."
+  @doc "Returns the integers and then the bit strings. The reals convert too, but this list does not hold them."
   def convertible, do: @convertible
 
   # M5-8: each bit string's unsigned integer of its own width, the integer IEC compares it
@@ -716,16 +845,20 @@ defmodule Logex.Declarations do
                       end)}
 
   @doc """
-  A bit string's unsigned integer type of its own width, `:uint` for a `:word` (M5-8): the
-  integer a refusal names the conversion to, `word_to_uint`, where a bit string meets an
-  instruction that takes no bit string, `add` among them.
+  Returns the unsigned integer type of the width of a bit string, such as `:uint` for
+  `:word`. A refusal names the conversion to this integer, `word_to_uint`, where a bit
+  string meets an instruction that takes no bit string, such as `add`.
   """
   def unsigned_of(bits) when bits in @bit_strings, do: Map.fetch!(@unsigned_of, bits)
 
+  # Published text: decision 166.
   @doc """
-  Whether a value fits a type, the rule for a value a host, a device or a force gives: an
-  integer of the type's range, and since M5-10 for a real a number, integer or float, whose
-  nearest value of the real is finite, its precision lost silently (decision 166).
+  Returns `true` if a value fits a type. This is the rule for a value that a host, a device
+  or a force gives:
+
+  - For a type with a range, an integer in the range.
+  - For a real, a number, integer or float, whose nearest value of the real is finite. The
+    loss of precision is not reported.
   """
   for %{type: type, range: range} <- @ranged do
     def fits?(unquote(type), value), do: value in unquote(Macro.escape(range))
@@ -733,13 +866,18 @@ defmodule Logex.Declarations do
 
   def fits?(type, value) when type in @reals, do: Logex.Real.in_range?(type, value)
 
+  # Published text: decisions 147 and 216.
   @doc """
-  Whether a literal's value is one of a type's (M5-10, decision 147's literal rules): an
-  integer type's, a bool's and a bit string's as `fits?/2` has it, an integer, so a real
-  literal is never one; a real's an integer it holds exactly, 16777216 and never 16777217
-  for a `real`, or a real literal whose nearest value is finite, which a write rounds, and
-  since decision 216 not nearer 0.0 than the type's smallest normal value, so that a write
-  would flush it to 0.0, `1.0e-40` in a `real`, 0.0 itself taken.
+  Returns `true` if the value of a literal is a value of a type.
+
+  | Type | A literal fits |
+  |---|---|
+  | An integer, a bool or a bit string | As `fits?/2` says, so only an integer. A real literal never fits |
+  | A real | An integer that the real holds exactly: 16777216 for a `real` and never 16777217 |
+  | A real | A real literal whose nearest value is finite. A write rounds it. It is not nearer 0.0 than the smallest normal value of the type |
+
+  A real literal nearer 0.0 than that value, such as `1.0e-40` in a `real`, does not fit,
+  because a write gives 0.0. The literal 0.0 fits.
   """
   for %{type: type, range: range} <- @ranged do
     def holds?(unquote(type), value), do: value in unquote(Macro.escape(range))
@@ -751,15 +889,25 @@ defmodule Logex.Declarations do
   def holds?(type, value) when type in @reals,
     do: Logex.Real.in_range?(type, value) and not Logex.Real.flushed?(type, value)
 
+  # Published text: decision 263.
   @doc """
-  What a message says of a literal's value that `holds?/2` refuses, after the type is
-  named (M5-10): a real literal where an integer or a bit string is wanted, `` `1.5` is a
-  real, and an int holds integers ``; an integer a real holds only to the nearest, ``
-  `16777217` is no real's: the nearest is 16777216.0 ``; and otherwise `misfit/2`'s words.
-  `shown` is the literal as written. `use` is how its slot takes it, `:written`, the
-  default, where it is written or computed with, or `:read`, a comparison's, which writes
-  nothing: a literal a real would flush is told "it would be written as 0.0" or, since
-  decision 263, "it would be read as 0.0".
+  Returns what a message says of the value of a literal that `holds?/2` refuses, after the
+  message names the type.
+
+  | Case | Words |
+  |---|---|
+  | A real literal where an integer or a bit string is necessary | `` `1.5` is a real, and an int holds only integers `` |
+  | An integer that a real holds only as a near value | `` `16777217` is no value of a real, which holds integers exactly only to 2^24: the nearest it holds is 16777216.0 `` |
+  | A real literal that a real flushes to 0.0 | `` `1.0e-40` is too near 0.0 for a real, ... it would be written as 0.0 `` |
+  | Every other case | The words of `misfit/2` |
+
+  `shown` is the literal as the source has it. If it is `nil`, the words say `it`. `use`
+  says how the slot takes the literal:
+
+  | `use` | For | The flushed literal says |
+  |---|---|---|
+  | `:written`, the default | A literal that the slot writes or computes with | `it would be written as 0.0` |
+  | `:read` | A literal of a comparison, which writes nothing | `it would be read as 0.0` |
   """
   def literal_misfit(type, value, shown, use \\ :written)
 
@@ -778,9 +926,9 @@ defmodule Logex.Declarations do
   def literal_misfit(type, _value, shown, _use), do: misfit(type, shown)
 
   @doc """
-  Whether a literal's value is one of the generic type `class`'s, where no type is known
-  for it, a comparison's of two literals (M5-4): an integer within `class_range/1`, and
-  since M5-10 a real literal where the class holds a real.
+  Returns `true` if the value of a literal is a value of the generic type `class`. Use it
+  where no type is known for the literal, as in a comparison of 2 literals. The value is an
+  integer in `class_range/1`, or a real literal where the class holds a real.
   """
   def class_holds?(class, value) when is_integer(value),
     do: integer_held(class_range(class), value)
@@ -818,13 +966,20 @@ defmodule Logex.Declarations do
   defp integers_only(:boolean, type), do: "holds only #{values(type)}"
   defp integers_only(_integer_or_bits, _type), do: "holds only integers"
 
+  # Published text: decision 177.
   @doc """
-  What a message says of a value that does not fit a type, after the type is named, from
-  the table (M5-1): `` only 0 or 1 fit, found `2` `` for a bool, and for every integer
-  type its range, signed or unsigned (decision 177): `` `2147483648` is outside
-  -2147483648 to 2147483647 `` for a dint, `` `-1` is outside 0 to 255 `` for a usint,
-  `shown` being the value as the message shows it; with `shown` nil, the words where the
-  value was named before them, `only 0 or 1 fit` and `it is outside 0 to 255`.
+  Returns what a message says of a value that does not fit a type, after the message names
+  the type. The words come from the table.
+
+  | Type | Words |
+  |---|---|
+  | `bool` | `` only 0 or 1 fit, found `2` `` |
+  | An integer or a bit string | Its range: `` `2147483648` is outside -2147483648 to 2147483647 `` for a `dint`, `` `-1` is outside 0 to 255 `` for a `usint` |
+  | A real | `` `x` is beyond a real's range, -3.4028234663852886e38 to 3.4028234663852886e38 `` |
+
+  `shown` is the value as the message shows it. With `shown` `nil`, the words are for a
+  value that the message named before: `only 0 or 1 fit`, `it is outside 0 to 255`, or
+  `it is beyond a real's range, ...`.
   """
   def misfit(type, shown \\ nil) when type in @type_atoms,
     do: misfit_of(Map.fetch!(@rows, type), shown)
@@ -844,9 +999,10 @@ defmodule Logex.Declarations do
         "#{Float.to_string(Logex.Real.max(type))}"
 
   @doc """
-  What a message says of a declared initial value that does not fit a type, after the type
-  is named (M5-1): `` its initial value must be 0 or 1, found `2` `` for a bool, and for an
-  integer type `misfit/2`'s words.
+  Returns what a message says of a declared initial value that does not fit a type, after
+  the message names the type. For a `bool`, the words are
+  `` its initial value must be 0 or 1, found `2` ``. For every other type, they are the
+  words of `misfit/2`.
   """
   def initial_misfit(type, shown) when type in @type_atoms,
     do: initial_of(Map.fetch!(@rows, type), type, shown)
@@ -857,8 +1013,13 @@ defmodule Logex.Declarations do
   defp initial_of(_row, type, shown), do: misfit(type, shown)
 
   @doc """
-  A type's values in words (M5-1): `0 or 1` for a bool, `an integer from -2147483648 to
-  2147483647` for a dint, and so for every integer type.
+  Returns the values of a type in words.
+
+  | Type | Words |
+  |---|---|
+  | `bool` | `0 or 1` |
+  | An integer or a bit string | `an integer from -2147483648 to 2147483647` for a `dint` |
+  | A real | `a number from` and its range |
   """
   def values(type) when type in @type_atoms, do: values(Map.fetch!(@rows, type))
 
@@ -871,44 +1032,61 @@ defmodule Logex.Declarations do
   def values(%{range: first..last//1}), do: "an integer from #{first} to #{last}"
 
   @doc """
-  The elementary types each shown by `shown`, joined by commas and an `or` before the last
-  (M5-1): `` :bool, :sint, … or :ulint `` with `&Logex.Lexer.inspected/1`.
+  Returns the elementary types, each shown by `shown`, with commas between them and `or`
+  before the last: `` :bool, :sint, … or :lword `` with `&Logex.Lexer.inspected/1`.
   """
   def either(shown), do: either_of(Enum.map(@type_atoms, shown))
 
   defp either_of([one]), do: one
   defp either_of(words), do: Enum.join(Enum.drop(words, -1), ", ") <> " or " <> List.last(words)
 
+  # Published text: decisions 54, 247, 268 and M2-5, M5-13, M6-1.
   @doc """
-  Splits parsed rungs into a tag table and the rungs of logic:
-  `{tags, logic_rungs, diagnostics, untyped}`, the diagnostics in line order.
+  Splits parsed rungs into a tag table and the rungs of logic. It returns
+  `{tags, logic_rungs, diagnostics, untyped}`, with the diagnostics in line order.
 
-  `declared` are tags built in Elixir with `Logex.Tag.new!/4`. Each is checked again by
-  `validate!/1` and they enter the table first; anything invalid among them, a clash
-  included, raises `ArgumentError`. A function block type is checked once a call, however
-  many of them hold it: one given in `types` is known by being the one given, and another
-  is known once a tag before it held that very type, by value. Another is the one its
-  source text compiles to (`Logex.FbType.check/2`, decision 54), and each type its table
-  shares with the types checked before it is compiled again no more: `checked` is what
-  `Logex.FbType.check/2` checked of the types this compile was given, `%{}` for none, and
-  each tag's check adds to it. A declaration after the first rung is
-  reported and still declared, so its tag is not also reported as undeclared wherever it
-  is used.
+  ## Declared tags
 
-  `untyped` is the `MapSet` of the names declared by a line refused for its type word
-  alone (M2-5): a word that names no type this compile knows, or a function block that
-  would hold the block being compiled. Such a line declares nothing, and
-  `Logex.Compiler` excuses its name's uses rather than report each as undeclared: one
-  mistake, one message, so a misspelled block name gives the unknown type alone. A line
-  refused for anything else, such as two names before its type or `retain`, excuses
-  nothing; since M5-13's review a scalar's line refused for its initial value alone,
-  `var r int 40000` or `var r real 1.0e-40`, declares its tag with none, so that its uses
-  are checked and not each told it is undeclared, as an array refused for its initial list
-  is (decision 247).
+  `declared` are tags that you build in Elixir with `Logex.Tag.new!/4`. `validate!/1` checks
+  each of them again, and they go into the table first. An invalid tag among them, a clash
+  included, raises `ArgumentError`.
 
-  `kind` is the routine's, `:program` or `{:block, name}` (`Logex.Compiler`): since M6-1 a
-  program's `var_input` takes no qualifier, a block's does (decision 268), refused at its
-  line, its tag declared with none, and from Elixir as a host's mistake.
+  The function checks each function block type 1 time in a call, also when many tags hold
+  it:
+
+  - A type that is given in `types` is known, because it is the one that was given.
+  - A type that a tag before this one held, by value, is known.
+  - Each other type must be the one that its source text compiles to
+    (`Logex.FbType.check/2`). A type that its table shares with a type checked before is not
+    compiled again.
+
+  `checked` is what `Logex.FbType.check/2` checked of the types that this compile got,
+  `%{}` for none. Each check of a tag adds to it.
+
+  A declaration after the first rung is reported and is still declared. So its tag is not
+  also reported as not declared where it is used.
+
+  ## `untyped`
+
+  `untyped` is the `MapSet` of the names of each line that is refused only for its type
+  word. Such a word names no type that this compile knows, or names a function block that
+  holds the block that is compiled. Such a line declares nothing.
+  `Logex.Compiler` gives no message for the uses of its name, so a misspelled name of a
+  block gives only the message about the unknown type.
+
+  | A line refused | The uses of its name |
+  |---|---|
+  | For its type word | Get no message |
+  | For something else, such as 2 names before its type or `retain` | Get messages |
+  | A scalar, only for its initial value, `var r int 40000` or `var r real 1.0e-40` | The tag is declared with no initial value, so its uses are checked and not reported as not declared |
+  | An array, for its initial list | The same as for the scalar |
+
+  ## `kind`
+
+  `kind` is the kind of the routine, `:program` or `{:block, name}` (`Logex.Compiler`). A
+  `var_input` of a program takes no qualifier. A `var_input` of a block takes one. logex
+  refuses the qualifier of a program's `var_input` at its line and declares the tag with
+  none. From Elixir it is a wrong argument of the host.
   """
   def split(rungs, declared \\ [], types \\ %{}, checked \\ %{}, kind \\ :program)
 
@@ -950,10 +1128,12 @@ defmodule Logex.Declarations do
       )
 
   @doc """
-  A tag declared from Elixir, checked by `check/1`: the tag itself, or `ArgumentError`
-  with the first rule it breaks. It can be applied twice, as `Logex.Tag.new!/4` and
-  `split/2` both do. Such a tag has no `line`: a line is what marks a tag declared in
-  source, which the warnings and every "declared on line" message rely on.
+  Returns a tag that is declared from Elixir, checked by `check/1`. If it breaks a rule, the
+  function raises `ArgumentError` with the first rule that it breaks.
+
+  You can apply it 2 times to a tag, as `Logex.Tag.new!/4` and `split/2` do. Such a tag has
+  no `line`. A line marks a tag that is declared in the source, and the warnings and each
+  "declared on line" message depend on it.
   """
   def validate!(%Tag{line: nil} = tag), do: validated(check(tag), tag)
 
@@ -1063,13 +1243,18 @@ defmodule Logex.Declarations do
     declared(shape(rest, keyword, types), {section, nil}, line, diagnostics, types)
   end
 
+  # Published text: decision 267, M6-1 and M6-2.
   @doc """
-  M6-1 (decision 267): a declaration's rung with its qualifier taken out, `var retain s1
-  seal` read as `var s1 seal`, for a reader of a declaration's words by their place, the
-  loader's and the warnings'; and since M6-2's review one out of its place before the type
-  word, `var s1 retain seal`, which the compiler tells where it goes and reads without it;
-  any other rung as it is. A word is told a qualifier by its length and first letter
-  first, so that a rung of none is passed over in a clause head.
+  Returns a rung of a declaration with its qualifier taken out: `var retain s1 seal` reads
+  as `var s1 seal`. So a reader can take the words of a declaration by their place. The
+  loader and the warnings use it.
+
+  It also takes out a qualifier that is in the wrong place before the type word,
+  `var s1 retain seal`. The compiler reports where the qualifier goes and reads the line
+  without it. Every other rung is returned as it is.
+
+  logex tells a qualifier first by its length and first letter. So a rung with none is
+  passed over in the head of a clause.
   """
   def unqualified({:rung, [{:name, _, _} = section, {:name, _, word} | rest]} = rung)
       when may_qualify(word),
@@ -1633,12 +1818,15 @@ defmodule Logex.Declarations do
   defp describe({:name, _, word}), do: "`#{word}`"
   defp describe(literal) when is_literal(literal), do: "`#{Parser.spelling(literal)}`"
 
+  # Published text: decision 151.
   @doc """
-  M5-11 (decision 151): an array's type word, `int[8]`, as a configuration file's
-  `var_global` line reads it, `{:ok, {:array, type, dims}}` for an elementary type and
-  literal sizes, whatever their values, which `array_misfits/3` judges, or `:error` for
-  any other: a type word with no sizes, an unknown base, sizes held in tags, or an
-  instance's type.
+  Returns the type of an array from its type word, such as `int[8]`, as the `var_global`
+  line of a configuration file reads it.
+
+  It returns `{:ok, {:array, type, dims}}` for an elementary type and literal sizes. The
+  sizes can have every value: `array_misfits/3` judges them. It returns `:error` for
+  any other word: a type word with no sizes, an unknown base, sizes that tags hold, or the
+  type of an instance.
   """
   def array_word(word) when is_binary(word), do: array_word_of(declared_type(word, %{}), word)
 
@@ -1647,11 +1835,14 @@ defmodule Logex.Declarations do
 
   defp array_word_of(_other, _word), do: :error
 
+  # Published text: decision 151.
   @doc """
-  M5-11 (decision 151): what an array named `name`, of `type` and the initial list
-  `initial`, nil for none, breaks of the rules every array meets, as messages naming it: its
-  dimensions and sizes, and its initial list, its length and each element's value. The
-  rules a declaration line's array meets, which a configuration's global array meets too.
+  Returns the messages for the rules of every array that an array breaks. The array has the
+  name `name`, the type `type` and the initial list `initial`, or `nil` for none.
+
+  The rules are its dimensions and sizes, and its initial list: its length and the value of
+  each element. The array of a declaration line and the global array of a configuration
+  must meet them.
   """
   def array_misfits(name, {:array, _, _} = type, initial) do
     typed = array_type(name, type)
@@ -1660,17 +1851,18 @@ defmodule Logex.Declarations do
       judged_initial(typed, %Tag{name: name, type: type, section: :var, initial: initial}, nil)
   end
 
+  # Published text: OE-1; decisions 24, 28 and 97.
   @doc """
-  The rules a tag must meet however it is declared, as messages: the one validator for a
-  declaration line and for `Logex.Tag.new!/4`.
+  Returns the messages for the rules that a tag breaks. This is the only validator of a
+  declaration line and of `Logex.Tag.new!/4`.
 
-  So it refuses, from Elixir too, what no declaration line can say (OE-1;
-  `docs/organisation.md` §4.9, decisions 24 and 28): any initial value on an instance,
-  whose preset is the number on the `ton` that runs it, with the message `var t1 ton 5`
-  gets. A negative initial value it refused too, until a negative literal lexed (M3-3,
-  decision 97): a dint's may now be negative, as `var offset dint -5` says.
-  A compiled timer carries its preset as an initial value (`Logex.Compiler`), which no
-  declaration may give, so this refuses it too.
+  So it refuses from Elixir also what no declaration line can say: an initial value on an
+  instance. The preset of a timer is the number on the `ton` that runs it. The message is
+  the one that `var t1 ton 5` gets.
+
+  A compiled timer holds its preset as an initial value (`Logex.Compiler`), which no
+  declaration can give, so `check/1` refuses it also. A `dint` can have a negative initial
+  value, as in `var offset dint -5`.
   """
   def check(%Tag{} = tag) do
     {messages, _checked} = check(tag, %{}, %{})
