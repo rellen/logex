@@ -1,68 +1,110 @@
 defmodule Logex.FbType do
+  # Published text: PLAN.md M1-6; decisions 3, 9, 53, 54, 86, 90, 158, 163, 370, 403
+  # and 514.
+
   @moduledoc """
-  A function block type: the schema every instance of it shares (PLAN.md M1-6, decision
-  3). An instance is a tag whose type is the schema itself, `var t1 ton` or `var s1 seal`,
-  and its state is a map from each member's name to its value, nested in the env under the
-  instance's name, so that `.acc` and `.dn` change together in one scan. Every key is a
-  string.
+  A function block type: the schema that every instance of it shares.
 
-  Each member has a `role`, after IEC's declaration sections inside a function block:
+  An instance is a tag whose type is the schema itself, such as `var t1 ton` or
+  `var s1 seal`. Its state is a map from the name of each member to its value, inside the
+  `env` under the name of the instance. So `.acc` and `.dn` change together in 1 scan.
+  Every key is a string.
 
-  - `:input`, a value the block is given (IEC's VAR_INPUT);
-  - `:output`, a value the block sets (VAR_OUTPUT);
-  - `:local`, a user block's own `var`, an instance it holds included (IEC's VAR): in the
-    state, and named only inside the block's own body (M2-5);
-  - `:internal`, a built-in block's bookkeeping: in the state, but no name in a program
-    reaches it.
+  ## Members and roles
 
-  Every input and output may be read from outside, anywhere an operand of its type may go.
-  `write: true` marks the members logic outside the block may also write: of a `ton`,
-  `.pre` and `.acc` (decision 9), and of an `rto` its reset `r` too (decision 90); of a
-  counter, its inputs `r`, `ld` and `pv` (decision 86); of a user block, none (M2-5). `initial` is the member's
-  value in a new instance; for a member whose type is itself a `%Logex.FbType{}`, it is a
-  map of that nested instance's own initial values, by member name.
+  Each member has a `role`, after the declaration sections of IEC in a function block:
 
-  A member holding an instance of a user block has the type `{:block, name}`, as the
-  instance's tag in the body has, and the block's type itself is held once per outermost
-  type (decision 53; `docs/organisation.md` §4.10, "Held types"): the type a compile gives
-  holds, in its body's `blocks`, every user block type its instances are of at any depth,
-  by name, each held with no table of its own (`held/1`), and every instance at any depth
-  names its type, so that a `cal` finds it there and `type_of/2` gives it. A program holds
-  its types so too (`Logex.Program`). A copy of a type that keeps no sharing (a message,
-  `:erlang.term_to_binary/1`, `:erlang.phash2/1`) then grows with the number of distinct
-  types it holds, whatever the shape: a type reached through two holders at every level,
-  as when each level has two types and each holds both of the level below, is written out
-  once, as one reached through one is. An instance's state still grows with the instances
-  it nests, at any depth.
+  | `role` | The member is | IEC |
+  |---|---|---|
+  | `:input` | A value that the block gets | VAR_INPUT |
+  | `:output` | A value that the block sets | VAR_OUTPUT |
+  | `:local` | A `var` of a user block, also an instance that it holds. It is in the state, and only the body of the block names it | VAR |
+  | `:internal` | The bookkeeping of a built-in block. It is in the state, but no name in a program reaches it | |
 
-  `body` is nil for a built-in type: the `ton`, since M3-1 the counters `ctu`, `ctd` and
-  `ctud`, since M3-2 the timers `tof`, `tp` and `rto`, and since M5-5 IEC's typed
-  counters, `ctu_int` to `ctud_ulint`, each its kind's members with `pv` and `cv` of its
-  integer type, named by its word (decision 158), and since M5-6 the long timers,
-  `ton_ltime`, `tof_ltime`, `tp_ltime` and `rto_ltime`, each its kind's members with `pre`
-  and `acc` lint counts of nanoseconds, a millisecond of the scan's clock adding 1,000,000
-  to its `acc`, so its resolution is a millisecond (decision 158) (`rules/1`). `ctu_dint`, `ctd_dint` and
-  `ctud_dint` are no types of their own: each word gives the type of `ctu`, `ctd` or
-  `ctud` (`builtins/0`, decision 163), so an instance keeps no spelling. For a user function block (M2-5) it is the block's compiled body,
-  a `%Logex.Program{}` named after the block, whose tags are its members, whose `blocks`
-  holds the types of the instances it declares at any depth, whose rungs `cal` runs over
-  an instance's map, and whose `source` is the block's text. `of/1` builds the type from
-  it. A user type is valid exactly when it is the one its text compiles to
-  (decision 54; `user?/1`): `of/1` of the body `Logex.compile/2` gives for its `source`, a
-  block of its name, the file it was read from aside, and every type its table holds the
-  one its own text compiles to in turn, each under its own name, with no table of its own,
-  and none holding an instance of a type of its own name, at any depth.
+  Every input and output can be read from outside, anywhere an operand of its type can go.
 
-  `elements` is what an instance of the type holds at every depth, since RV-9 (decision
-  370), counted since RV-12 as decision 403 has it: every tag, element and instance its
-  members hold, summed, each elementary tag one, each array its elements, a timer or a
-  counter one, its members not counted, and an instance of a user block one and what its
-  own type holds, so a block of `var t ton[256]` alone holds 256, one of two single
-  timers 2, and 0 for a built-in. `of/1` counts it from the members, each type an
-  instance names read in the table, so each type is counted once, as it is built, and a
-  declaration reads it in constant time (`Logex.Declarations.check/1`, which counts the
-  instance itself too and refuses one past 65,536). It is part of the type a check
-  compares, so a type handed in with another count is not the one its text compiles to.
+  `write: true` marks the members that logic outside the block can also write:
+
+  | Type | Members |
+  |---|---|
+  | `ton`, `tof`, `tp` and their long forms | `.pre` and `.acc` |
+  | `rto` and `rto_ltime` | `.pre`, `.acc` and the reset `r` |
+  | A counter | Its inputs `r`, `ld` and `pv`, as many of them as it has |
+  | A user block | None |
+
+  `initial` is the value of the member in a new instance. For a member that is itself a
+  `%Logex.FbType{}`, it is a map of the initial values of that nested instance, by member
+  name.
+
+  ## Held types
+
+  A member that holds an instance of a user block has the type `{:block, name}`, as the tag
+  of the instance in the body has. The type of the block is held 1 time for each outermost
+  type. The `blocks` of its body holds every user block type that an instance in it is of,
+  at any depth, by name. Each one has an empty table (`held/1`).
+
+  Every instance at any depth names its type, so a `cal` finds it there, and `type_of/2`
+  gives it. A program holds its types in the same way (`Logex.Program`).
+
+  Some copies do not keep sharing: a message, `:erlang.term_to_binary/1` and
+  `:erlang.phash2/1`. Such a copy grows with the number of different types in the type. The
+  shape does not matter: a type reached through 2 holders is written out 1 time.
+  The state of an instance still grows with the instances that it holds, at any depth.
+
+  ## `body`
+
+  `body` is `nil` for a built-in type:
+
+  | Built-in types | Words | Members |
+  |---|---|---|
+  | Timers | `ton`, `tof`, `tp`, `rto` | The members of a `ton` (`rto` also has `r`) |
+  | Long timers | `ton_ltime`, `tof_ltime`, `tp_ltime`, `rto_ltime` | Those of the plain timer, with `pre` and `acc` as lint counts of ns |
+  | Counters | `ctu`, `ctd`, `ctud` | `pv` and `cv` are dints |
+  | Typed counters | `ctu_int` to `ctud_ulint` | Those of the counter, with `pv` and `cv` of the integer type |
+  | Second names | `ctu_dint`, `ctd_dint`, `ctud_dint` | The types of `ctu`, `ctd` and `ctud` |
+
+  For a long timer, 1 ms of the clock of the scan adds 1,000,000 to its `acc`, so its
+  resolution is 1 ms. A second name is not a new type, so an instance keeps no record
+  of the spelling (`builtins/0`). `rules/1` gives what each built-in type is to the
+  instructions that run it.
+
+  For a user function block, `body` is the compiled body of the block, a
+  `%Logex.Program{}` with the name of the block. Then:
+
+  - Its tags are the members of the type.
+  - Its `blocks` holds the types of the instances that it declares, at any depth.
+  - A `cal` runs its rungs on the map of an instance.
+  - Its `source` is the text of the block.
+  - `of/1` builds the type from it.
+
+  A user type is valid only if it is the type that its source text compiles to
+  (`user?/1`).
+
+  ## `elements`
+
+  `elements` is what an instance of the type holds at every depth. It is the sum over all
+  tags, elements and instances of the members:
+
+  | A member | Counts |
+  |---|---|
+  | An elementary tag | 1 |
+  | An array | Its elements |
+  | A timer or a counter | 1. Its members do not count |
+  | An instance of a user block | 1, and what its own type holds |
+
+  So a block with only `var t ton[256]` holds 256, a block with 2 single timers holds 2,
+  and a built-in type holds 0. `of/1` counts it from the members and reads each type that
+  an instance names in the table. So each type is counted 1 time, when it is built, and a
+  declaration reads the count at constant cost (`Logex.Declarations.check/1`). That check
+  also counts the instance itself, and refuses a declaration of more than 65,536.
+
+  `elements` is part of the type that a check compares. So a type with a different count is
+  not the type that its text compiles to.
+
+  ## See also
+
+  - [Function blocks](function-blocks.md)
+  - [Timers and counters](instructions-timers-and-counters.md)
 
   Outside the host contract, this module takes logex's own data unguarded, and anything
   else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
@@ -78,6 +120,17 @@ defmodule Logex.FbType do
     @moduledoc """
     One member of a function block type. See `Logex.FbType`.
 
+    | Field | Value |
+    |---|---|
+    | `name` | The name of the member |
+    | `type` | A type, as for a tag, or `:clock` for a built-in's bookkeeping |
+    | `role` | `:input`, `:output`, `:local` or `:internal` |
+    | `write` | `true` if logic outside the block can write the member |
+    | `initial` | The value in a new instance |
+    | `retain` | The qualifier of the tag, `:retain`, `:non_retain` or `nil` |
+
+    A member of a built-in type has no `retain`: it follows its instance.
+
     Outside the host contract, this module takes logex's own data unguarded, and anything
     else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`,
     `Logex.Edit`, `Logex.Configuration` and `Logex.Configuration.Edit`, `Logex.Runner`,
@@ -88,6 +141,7 @@ defmodule Logex.FbType do
 
     # RV-24's review (F3): a member's type and initial value are a tag's, an array's among
     # them, its initial list or nil, a real's a float, and a built-in's own `:clock`.
+    @typedoc "A member, with the fields that the documentation of the module gives."
     @type t :: %__MODULE__{
             name: String.t(),
             type: Logex.Tag.type() | :clock,
@@ -101,6 +155,7 @@ defmodule Logex.FbType do
   @enforce_keys [:name, :members]
   defstruct [:name, :members, body: nil, elements: 0]
 
+  @typedoc "A function block type, with the fields that the documentation of the module gives."
   @type t :: %__MODULE__{
           name: String.t(),
           members: [Member.t()],
@@ -113,7 +168,7 @@ defmodule Logex.FbType do
   # docs/organisation.md §8 records; `.tt` and `.en` are the conventional set's. `last` is
   # the time its `ton` last ran, energised or not (docs/organisation.md §4.6): a `:clock`,
   # an unbounded count of milliseconds, which no declaration can give a tag.
-  @doc "The built-in on-delay timer, as `var t1 ton` declares it."
+  @doc "Returns the built-in on-delay timer, as `var t1 ton` declares it."
   def ton,
     do: %__MODULE__{
       name: "ton",
@@ -130,19 +185,19 @@ defmodule Logex.FbType do
   # M3-2: the off-delay timer (docs/naming.md, `tof`), with the `ton`'s members (decision
   # 68): `.dn` is IEC's Q, set while the rung is true and through the delay, `.tt` while the
   # delay runs, and `last` the time its `tof` last ran, as the `ton`'s.
-  @doc "The built-in off-delay timer, as `var run_on tof` declares it (M3-2)."
+  @doc "Returns the built-in off-delay timer, as `var run_on tof` declares it."
   def tof, do: %{ton() | name: "tof"}
 
   # M3-2: the pulse timer (docs/naming.md, `tp`), with the `ton`'s members (decision 68):
   # its pulse is `.tt`, `.dn` set as the pulse ends while the rung holds (decision 74), and
   # `.en` the rung's power at its last run, its edge memory.
-  @doc "The built-in pulse timer, as `var horn_pulse tp` declares it (M3-2)."
+  @doc "Returns the built-in pulse timer, as `var horn_pulse tp` declares it."
   def tp, do: %{ton() | name: "tp"}
 
   # M3-2: the retentive timer (docs/naming.md, `rto`), the `ton`'s members (decision 68) and
   # a reset input, `r`, which logic writes and the timer reads at its next run (decisions
   # 90 and 95).
-  @doc "The built-in retentive timer, as `var lube rto` declares it (M3-2)."
+  @doc "Returns the built-in retentive timer, as `var lube rto` declares it."
   def rto do
     %__MODULE__{members: members} = ton = ton()
     {timer, [last]} = Enum.split(members, -1)
@@ -160,7 +215,7 @@ defmodule Logex.FbType do
   # power into a `ctu` and a `ctd` drives, held from the last run as the edge memory; `r`,
   # `ld` and `pv` the inputs logic writes, read at the counter's next run (decision 84);
   # and logic writes nothing else (decision 86).
-  @doc "The built-in up counter, as `var boxes ctu` declares it (M3-1)."
+  @doc "Returns the built-in up counter, as `var boxes ctu` declares it."
   def ctu,
     do: %__MODULE__{
       name: "ctu",
@@ -174,7 +229,7 @@ defmodule Logex.FbType do
       ]
     }
 
-  @doc "The built-in down counter, as `var hopper ctd` declares it (M3-1)."
+  @doc "Returns the built-in down counter, as `var hopper ctd` declares it."
   def ctd,
     do: %__MODULE__{
       name: "ctd",
@@ -188,7 +243,7 @@ defmodule Logex.FbType do
       ]
     }
 
-  @doc "The built-in up-down counter, as `var stock ctud` declares it (M3-1)."
+  @doc "Returns the built-in up-down counter, as `var stock ctud` declares it."
   def ctud,
     do: %__MODULE__{
       name: "ctud",
@@ -214,7 +269,7 @@ defmodule Logex.FbType do
   @counter_kinds [:ctu, :ctd, :ctud]
 
   for kind <- @counter_kinds, count <- @counts do
-    @doc "The built-in #{kind} whose `pv` and `cv` are #{count}s, as `var c #{kind}_#{count}` declares it (M5-5)."
+    @doc "Returns the built-in #{kind} whose `pv` and `cv` have the type `#{count}`, as `var c #{kind}_#{count}` declares it."
     def unquote(:"#{kind}_#{count}")(), do: counting(unquote(kind)(), unquote(count))
   end
 
@@ -233,7 +288,7 @@ defmodule Logex.FbType do
   @timer_kinds [:ton, :tof, :tp, :rto]
 
   for kind <- @timer_kinds do
-    @doc "The built-in #{kind} whose `pre` and `acc` are lint nanoseconds, as `var t #{kind}_ltime` declares it (M5-6)."
+    @doc "Returns the built-in #{kind} whose `pre` and `acc` are lint counts of ns, as `var t #{kind}_ltime` declares it."
     def unquote(:"#{kind}_ltime")(), do: long(unquote(kind)())
   end
 
@@ -264,11 +319,18 @@ defmodule Logex.FbType do
   # type, and keeps no spelling.
   @aliases %{"ctu_dint" => "ctu", "ctd_dint" => "ctd", "ctud_dint" => "ctud"}
 
+  # Published text: decisions 158 and 163.
+
   @doc """
-  The built-in function block types, by their lowercase type word. Since M5-5 the typed
-  counters are among them, `ctu_int` and the rest (decision 158), and `ctu_dint`,
-  `ctd_dint` and `ctud_dint`, each the very type its plain word gives (decision 163); and
-  since M5-6 the long timers, `ton_ltime`, `tof_ltime`, `tp_ltime` and `rto_ltime`.
+  Returns every built-in function block type, by its lowercase type word.
+
+  | Kind | Type words |
+  |---|---|
+  | Timers | `ton`, `tof`, `tp`, `rto` |
+  | Long timers | `ton_ltime`, `tof_ltime`, `tp_ltime`, `rto_ltime` |
+  | Counters | `ctu`, `ctd`, `ctud` |
+  | Typed counters | `ctu_int` to `ctud_ulint`, for `int`, `lint`, `udint` and `ulint` |
+  | Second names | `ctu_dint`, `ctd_dint`, `ctud_dint`, each the same type as its plain word |
   """
   def builtins, do: Logex.FbType.Builtins.table()
 
@@ -415,27 +477,33 @@ defmodule Logex.FbType do
            end)
          )
 
+  # Published text: decisions 85, 95, 158 (M3-1, M3-2, M5-5, M5-6).
+
   @doc """
-  What a built-in function block type is to the instructions that run it (M3-1), or nil
-  for a user function block: `%{kind:, preset:, done:, times:, forecast:, runs:}`. `kind`
-  is `:timer` for a type that keeps time and `:counter` for a counter; `preset` the member
-  the number on its instruction starts, `"pre"` for a `ton` and `"pv"` for a counter;
-  `done` the member a moved preset changes at its next run, `"dn"`, `"q"` or a `ctud`'s
-  `"qu"`, nil for a `ctd`, whose `q` is `cv <= 0`; `times` the member whose 1 says a timer
-  adds time between its runs, `"en"` for a `ton` and an `rto`, `"tt"` for a `tof` and a
-  `tp`, nil for a counter (M3-2); `forecast` the rule a moved preset's forecast follows,
-  `:on_delay` for a `ton`, `:off_delay` for a `tof`, `:pulse` for a `tp`, `:retentive` for
-  an `rto` and `:count` for a counter (M3-2); and `runs`
-  each instruction that runs it, by its IR symbol, to `{edge, reads}`, the member that is
-  that instruction's edge memory, nil for none, and the member a rung below reads it by.
-  Since M5-5, `family`, the word of the kind of instance an instruction's slot takes,
-  `"ctu"` for a `ctu` and for each typed up counter, `ctu_int` among them (decision 158),
-  and each type's own word for every other; and `counts`, a counter's integer type, that
-  of its `pv` and `cv`, whose limits it stops at, `:dint` for a `ctu` and `:int` for a
-  `ctu_int`. Since M5-6 a timer's `counts` is the type of its `pre` and `acc`, `:dint` for
-  a `ton` and `:lint` for a `ton_ltime`, whose `family` is `"ton"` (decision 158); and
-  `per_ms` is what a millisecond adds to a timer's `acc`, 1 for a timer counted in
-  milliseconds and 1,000,000 for a long timer, counted in nanoseconds, nil for a counter.
+  Returns what a built-in function block type is to the instructions that run it, or `nil`
+  for a user function block.
+
+  The result is a map:
+
+  | Key | Value |
+  |---|---|
+  | `kind` | `:timer` for a type that keeps time, `:counter` for a counter |
+  | `preset` | The member that the number on its instruction starts: `"pre"` for a `ton`, `"pv"` for a counter |
+  | `done` | The member that a moved preset changes at its next run: `"dn"`, `"q"` or `"qu"`. It is `nil` for a `ctd`, whose `q` is `cv <= 0` |
+  | `times` | The member whose 1 says that a timer adds time between its runs. It is `"en"` for a `ton` and an `rto`, and `"tt"` for a `tof` and a `tp`. It is `nil` for a counter |
+  | `forecast` | The rule of the forecast for a moved preset: `:on_delay` (`ton`), `:off_delay` (`tof`), `:pulse` (`tp`), `:retentive` (`rto`) or `:count` (a counter) |
+  | `runs` | Each instruction that runs it, by its IR symbol, to `{edge, reads}` |
+  | `family` | The word of the kind of instance that an instruction's slot takes |
+  | `counts` | The integer type of the `pv` and `cv` of a counter, or of the `pre` and `acc` of a timer |
+  | `per_ms` | What 1 ms adds to the `acc` of a timer. It is 1 for a timer in ms and 1,000,000 for a long timer in ns. It is `nil` for a counter |
+
+  In `runs`, `edge` is the member that is the edge memory of the instruction, or `nil`.
+  `reads` is the member that a rung under it reads it by.
+
+  `family` is `"ctu"` for a `ctu` and each typed up counter, such as `ctu_int`, and
+  `"ton"` for a `ton` and a `ton_ltime`. So it is the plain word of the kind. A counter
+  stops at the limits of `counts`: `:dint` for a `ctu`, `:int` for a `ctu_int`. For a
+  timer, `counts` is `:dint` for a `ton` and `:lint` for a `ton_ltime`.
   """
   def rules(%__MODULE__{name: name, body: nil}) when is_map_key(@rules, name),
     do: Map.fetch!(@rules, name)
@@ -443,33 +511,37 @@ defmodule Logex.FbType do
   def rules(_type), do: nil
 
   @doc """
-  The IR symbols of the instructions that run a built-in instance, each once, in order:
-  every key of a built-in type's `runs` (`rules/1`).
+  Returns the IR symbols of the instructions that run a built-in instance, in order and
+  with no repeat. They are the keys of the `runs` of every built-in type (`rules/1`).
   """
   def runners,
     do: @rules |> Map.values() |> Enum.flat_map(&Map.keys(&1.runs)) |> Enum.uniq() |> Enum.sort()
 
   @doc """
-  The word of the kind of instance `type` is to the instructions that run it (M5-5): its
-  `rules/1`'s `family`, `"ctu"` for a `ctu_int`, or nil for a user block's.
+  Returns the word of the kind of instance that `type` is to the instructions that run it.
+
+  This is the `family` of `rules/1`, `"ctu"` for a `ctu_int`, or `nil` for a user block's
+  type.
   """
   def family(type), do: family_of(rules(type))
 
   defp family_of(%{family: family}), do: family
   defp family_of(nil), do: nil
 
-  @doc "Whether the instruction `symbol` runs an instance of `type` (`rules/1`)."
+  @doc "Returns `true` if the instruction `symbol` runs an instance of `type` (`rules/1`)."
   def runs?(type, symbol), do: runs_in?(rules(type), symbol)
 
   defp runs_in?(%{runs: runs}, symbol), do: is_map_key(runs, symbol)
   defp runs_in?(nil, _symbol), do: false
 
-  @doc "The built-in type a word names, in any case, or nil."
+  @doc "Returns the built-in type that a word names, in any case, or `nil`."
   def builtin(word) when is_binary(word), do: Map.get(builtins(), String.downcase(word))
 
   @doc """
-  A new instance's state: every member at its initial value, a nested instance at its
-  own, and each member named in `overrides` at the value given there instead.
+  Returns the state of a new instance: every member at its initial value, and each nested
+  instance at its own.
+
+  Each member that `overrides` names gets the value given there.
   """
   def initial(%__MODULE__{members: members} = type, overrides \\ %{}),
     do:
@@ -503,9 +575,13 @@ defmodule Logex.FbType do
   defp start(%Member{initial: initial}, _owner), do: initial
 
   @doc """
-  The type of `member`, a member of `type`: its own, or for one holding an instance of a
-  user block, `{:block, name}`, the block's type, which `type`'s body holds (M2-5), as it
-  reads inside `type` (`within/2`), so that the types it holds are found in turn.
+  Returns the type of `member`, a member of `type`.
+
+  A member that holds an instance of a user block has the type `{:block, name}`. For it,
+  the function returns that block's type from the body of `type`, as it reads inside `type`
+  (`within/2`).
+  So the types that it holds are found in turn. For an array of such instances, it returns
+  the array of that type. For each other member, it returns the type of the member.
   """
   def type_of(%__MODULE__{body: %Program{blocks: blocks}}, %Member{type: {:block, name}}),
     do: within(Map.fetch!(blocks, name), blocks)
@@ -518,12 +594,15 @@ defmodule Logex.FbType do
 
   def type_of(_type, %Member{type: type}), do: type
 
+  # Published text: decision 154.
+
   @doc """
-  M5-14 (decision 154): an array of instances' first value, the one rule for it, a tuple
-  of tuples in the elements' order as any array's (`Logex.Array`), each element a new
-  instance of `type` (`initial/2`), its members named in `presets` by its index, a list of
-  subscripts, at the values given there: the preset the compiler gives the element from
-  the instruction that runs it.
+  Returns the first value of an array of instances: a tuple of tuples in the order of the
+  elements, as for any array (`lib/logex/array.ex`).
+
+  Each element is a new instance of `type` (`initial/2`). `presets` names the members of
+  an element by its index, a list of subscripts, and gives their values. These are the
+  presets that the compiler gives the element from the instruction that runs it.
   """
   def started({:array, %__MODULE__{} = type, dims}, presets),
     do:
@@ -533,46 +612,64 @@ defmodule Logex.FbType do
       |> Logex.Array.from_flat(dims)
 
   @doc """
-  A type as a table holds it (decision 53): its body with no table of its own, `blocks`
-  empty, since the outermost type or program that holds it holds every type below it
-  once. A type that holds no instance of a user block is its own held form.
+  Returns a type as a table holds it: its body with an empty `blocks` table.
+
+  The outermost type or program that holds it holds every type inside it 1 time. A type
+  that holds no instance of a user block is its own held form.
   """
   def held(%__MODULE__{body: %Program{} = body} = type), do: %{type | body: %{body | blocks: %{}}}
 
   @doc """
-  A held type as it reads inside the outermost type or program whose table is `blocks`:
-  its body given that table, so that each type its instances name is found there, at any
-  depth (decision 53). It builds no copy of the table, which every type read so shares.
+  Returns a held type as it reads inside the outermost type or program whose table is
+  `blocks`: its body with that table.
+
+  So each type that its instances name is found there, at any depth. It makes no copy of
+  the table, which every type read in this way shares.
   """
   def within(%__MODULE__{body: %Program{} = body} = type, blocks),
     do: %{type | body: %{body | blocks: blocks}}
 
-  @doc "The member a program may name, `{:ok, member}`, or `:error` for none or a hidden one."
+  @doc "Returns `{:ok, member}` for a member that a program can name, or `:error` for none or a hidden one."
   def member(%__MODULE__{} = type, name), do: found(Enum.find(public(type), &(&1.name == name)))
 
   defp found(nil), do: :error
   defp found(member), do: {:ok, member}
 
   @doc """
-  The members a program may name, in the type's order: its inputs and outputs, an
-  allowlist, so neither an internal member nor a user block's own `var` is among them.
+  Returns the members that a program can name, in the order of the type: its inputs and
+  outputs.
+
+  It is a list of the allowed roles, so it has no internal member and no `var` of a user
+  block.
   """
   def public(%__MODULE__{members: members}),
     do: Enum.filter(members, &(&1.role in [:input, :output]))
 
-  @doc "The members logic outside the block may write, in the type's order."
+  @doc "Returns the members that logic outside the block can write, in the order of the type."
   def writable(%__MODULE__{} = type), do: Enum.filter(public(type), & &1.write)
 
+  # Published text: decisions 270, 370 and 403.
+
   @doc """
-  A user function block's type, from its compiled body (M2-5): the body's tags become its
-  members, a `var_input` an `:input`, a `var_output` an `:output` and a `var` a `:local`,
-  each of its tag's type, so a member holding an instance of a user block names it,
-  `{:block, name}`, as its tag does, and since M6-1 of its tag's qualifier, `retain`
-  (decision 270). A built-in's members have none: they follow their instance. Their order is `cal`'s positional order: the tags
-  declared from Elixir first, which have no line, by name, then the source's in the order
-  they are declared. No member of a user block is written from outside it. Its `elements`
-  are counted from its members, each type an instance names read in the body's `blocks`
-  (decisions 370 and 403).
+  Returns the type of a user function block from its compiled body.
+
+  The tags of the body become the members:
+
+  | Tag of the body | Member |
+  |---|---|
+  | `var_input` | `:input` |
+  | `var_output` | `:output` |
+  | `var` | `:local` |
+
+  Each member has the type of its tag, so a member that holds an instance of a user block
+  names it, `{:block, name}`. It also has the qualifier of its tag, `retain`. A built-in's
+  members have none, because they follow their instance.
+
+  The order of the members is the order of the operands of `cal`. First come the tags that
+  were declared from Elixir, which have no line, by name. Then come the tags of the source,
+  in the order of their declarations. Nothing outside the block writes a member of a user
+  block. `elements` is counted from the members, and each type that an instance names is
+  read in the `blocks` of the body.
   """
   # M5-11: a block's own `var` may be an array, a member of its array type, which starts
   # at its initial list or its elements' zero (`Logex.Array.started/2`).
@@ -618,10 +715,15 @@ defmodule Logex.FbType do
   defp starts(_type, initial), do: initial
 
   @doc """
-  What `cal` takes for an instance of a user block (M2-5): the instance, then each
-  var_input as a value and each var_output as a tag it writes, in declaration order, as
-  IL's non-formal CAL (docs/organisation.md §4.3). Each slot is `{access, type}`, as a
-  mnemonic's are in `Logex.Compiler.instructions/0`, with the formal it fills.
+  Returns what `cal` takes for an instance of a user block. First the instance, then each
+  `var_input` as a value, then each `var_output` as a tag that it writes.
+
+  The inputs and the outputs are in the order of their declarations. This is the
+  non-formal CAL of IL.
+
+  Each slot is `{{access, type}, member}`, as the slots of a mnemonic are in
+  `Logex.Compiler.instructions/0`, with the member that it fills. The first slot is
+  `{{:instance, name}, nil}`.
   """
   def signature(%__MODULE__{name: name, members: members}),
     do: [
@@ -630,18 +732,28 @@ defmodule Logex.FbType do
           for(%Member{role: :output} = m <- members, do: {{:write, m.type}, m})
     ]
 
+  # Published text: decision 53 and the rules of "Types given".
+
   @doc """
-  Whether two user function block types are one version of one block, as a compile takes
-  them (M2-5; `docs/organisation.md` §4.10, "Types given"): one name and the same members,
-  and bodies of one name, source text, rungs and tag table, each type the first holds one
-  version with the type of its name the second holds. Their warnings are no part of a
-  version, nor is the file a body was read from: a block compiled from its file stamps each
-  warning with the path, under whatever spelling of it, and one compiled from its text has
-  none. A type compared with itself, the usual case, is one term, so no walk is made. Two
-  held types (`held/1`) hold no table, so comparing them compares their own bodies: a
-  compile takes the types of each name across the tables it is given one name at a time
-  (decision 53). It is the one definition of a version, for a compile's one-version check
-  (`Logex.Compiler`), and expects two types a compile could give, or their held forms.
+  Returns `true` if 2 user function block types are 1 version of 1 block, as a compile
+  takes them.
+
+  They must have:
+
+  - 1 name and the same members
+  - bodies of 1 name, source text, rungs and tag table
+  - each type that the first holds in 1 version with the type of its name in the second
+
+  The warnings are no part of a version, and nor is the file that a body was read from. A
+  block compiled from its file stamps each warning with the path, in your spelling. A
+  block compiled from its text has no path.
+
+  A type compared with itself is 1 term, so the function walks nothing. 2 held types
+  (`held/1`) hold no table, so this compares their own bodies. A compile takes the types of
+  each name across the tables that it gets, 1 name at a time.
+
+  This is the only definition of a version, for the one-version check of a compile
+  (`Logex.Compiler`). It expects 2 types that a compile can give, or their held forms.
   """
   def same?(type, type), do: true
 
@@ -656,49 +768,82 @@ defmodule Logex.FbType do
 
   def same?(_one, _other), do: false
 
-  @doc """
-  Whether `type` is a user function block type `Logex.compile/2` gives (decision 54): one
-  whose body is the one its own source text compiles to. Each type the value holds, the
-  outermost and every type in its body's `blocks`, is compiled again from its body's
-  `source`, as a block of its name, over the types its instances name, as the table holds
-  them (`Logex.Compiler.recompiled/4`), and must be exactly what that compile gives: its
-  members, and its body's name, rungs, tag table and warnings, with the file its body
-  keeps, which no text gives: nil, or a path to a file named after the block, as
-  `Logex.compile_file/1` reads one, which stamps each warning with it. The table must be
-  the one a compile holds (decision 53): each user block type the instances reach at any
-  depth, once, under the name they give it, and no other, none reaching itself. Each is
-  compiled again before any type that names it, since a body is lowered over the members
-  of the types it names.
+  # Published text: decisions 53, 54 and 436.
 
-  So a type edited by hand is refused where it is given, whether or not text could say
-  what it holds: a rung edited into another that text could say, the text left as it
-  was; a tag, a member or a warning edited, added or dropped; a source text edited, the
-  body left as it was; a file that is no such path; or a table that lacks a type, holds
-  one no instance reaches, or holds one with a table of its own. A block that
-  `Logex.Compiler.instructionize/3` builds from a parse tree keeps a source text that
-  gives its rungs on their lines, its members declared from Elixir not in it: those, the
-  tags with no line, are handed to the recompile again, so such a type is one a compile
-  takes, and a member from Elixir edited by hand is refused like any other tag. A type
-  with no source text at all is refused. Total: a hand-built value of any shape is `false`, never an exception. The
-  table holds each type once, so each is compiled again once a call, however many paths
-  of holders reach it, and the check is linear in the source text of the types a value
-  holds, but every call compiles them all again (`check/2`).
+  @doc """
+  Returns `true` if `type` is a user function block type that `Logex.compile/2` gives: its
+  body is the one that its own source text compiles to.
+
+  For any other value, it returns `false`. It never raises.
+
+  ## What is compiled again
+
+  Each type that the value holds is compiled again from the `source` of its body. These
+  are the outermost type and every type in the `blocks` of its body. Each one is compiled as a
+  block of its name, over the types that its instances name, as the table holds them
+  (`Logex.Compiler.recompiled/4`).
+
+  The result must be exactly what that compile gives. This covers the members, and the
+  name, rungs, tag table and warnings of the body. The body also keeps a file. No text gives a file.
+  So it is `nil`, or a path to a file named after the block, `<name>.ld`, as
+  `Logex.compile_file/1` reads one. That function stamps each warning with it.
+
+  The table must be as a compile makes it:
+
+  - Each user block type that the instances reach, at any depth, 1 time, under the name
+    that they give it.
+  - No other type, and no type that reaches itself.
+
+  Each type is compiled again before any type that names it, because a body is lowered over
+  the members of the types that it names.
+
+  ## What is refused
+
+  A type that was edited by hand is refused where you give it. This applies even if a text
+  can express its content:
+
+  - a rung edited into another rung, with the text as it was
+  - a tag, a member or a warning that was edited, added or removed
+  - a source text that was edited, with the body as it was
+  - a file that is not such a path
+  - a table that lacks a type, holds a type that no instance reaches, or holds a type with a
+    table inside it
+  - a type with no source text
+
+  A block that `Logex.Compiler.instructionize/3` builds from a parse tree keeps a source
+  text that gives its rungs on their lines. The members declared from Elixir are not in it.
+  Those are the tags with no line, and they go to the compile again. So a compile takes
+  such a type, and a member from Elixir that was edited by hand is refused like any tag.
+
+  ## Cost
+
+  The table holds each type 1 time, so each type is compiled 1 time in a call. The number of
+  paths of holders that reach it does not matter. The check is linear in the source text of the types that a
+  value holds. Each call compiles them all again (`check/2`).
   """
   def user?(type), do: check(type, %{}) != :error
 
+  # Published text: decisions 53, 54, 432 and 436.
+
   @doc """
-  `user?/1` for one of several types a compile is given, or holds through its tags
-  declared from Elixir (decisions 53 and 54): `{:ok, checked}` where `type` is one
-  `user?/1` takes, or `:error`. `checked` is what the calls before it in the same compile
-  checked, `%{}` for the first: each type compiled again, under every version of the types
-  it names that it was compiled again over. So a type the table holds that an earlier
-  type's table held too, the same term over the same types it names, is not compiled
-  again: a compile given types, or tags, that share what they hold compiles each shared
-  type's source once, and stays linear in the distinct types (`Logex.Declarations.split/4`
-  shares it with the tags). Every type given is still walked, and compiled again at full
-  depth where it holds anything new. `checked` is trusted as the calls before it made it:
-  one a host builds that names a type edited by hand answers for that type, and a
-  compile, which starts its own at `%{}`, refuses it (decision 436, since decision 432).
+  Returns `{:ok, checked}` if `user?/1` takes `type`, or `:error`.
+
+  Use it when a compile gets several types, or holds them through its tags declared from
+  Elixir. `checked` is what the calls before in the same compile checked. Give `%{}` to the
+  first call. It maps each type to every version of the types that it names with which it
+  was compiled again.
+
+  An earlier type's table can hold the same term, over the same types that it names. Then
+  the function does not compile it again. A compile that gets types, or tags, that
+  share what they hold compiles the source of each shared type 1 time. It stays linear in
+  the number of different types (`Logex.Declarations.split/4` shares it with the tags).
+
+  Every type that you give is still walked. It is compiled again at full depth where it
+  holds something new.
+
+  `checked` is trusted as the calls before made it. A `checked` that a host builds, with a
+  type that was edited by hand, answers for that type. A compile starts its own at `%{}`
+  and refuses such a type.
   """
   def check(%__MODULE__{body: %Program{tags: tags, blocks: blocks}} = type, checked)
       when is_map(tags) and not is_struct(tags) and is_map(blocks) and is_map(checked),
