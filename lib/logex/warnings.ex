@@ -1,100 +1,179 @@
 defmodule Logex.Warnings do
+  # Published text: decisions 101 (coils), 107 (jumps), 155, 178, 187, 196, 208, 219, 221,
+  # 227, 246, 253, 257, 288, 372, 405, 431 to 435, 514 (the host contract), 598, 626, 637
+  # and 645; M1-5, M1-6, M2-5, M3-1, M3-3 to M3-5, M5-6, M5-8, M5-11 and M5-12; the
+  # reviews RV-9, RV-12, RV-15 and RV-34. The maintainer confirmed decision 107 after
+  # M3-5's review, also for sections that jump over each other.
   @moduledoc """
-  What compiles but is probably a mistake (M1-5), as `%Logex.Diagnostic{severity:
-  :warning}` in line order. A program that does not compile gets none.
+  The warnings of a program: things that compile but are probably errors.
 
-  - a tag declared but used by no rung;
-  - a `var_output` a rung reads but none writes: it stays at its initial value;
-  - a second `ote` on one tag: only the last one in the scan decides it; and since
-    decision 626 (RV-34) a `cal`'s write of a tag beside a coil on it or another `cal`'s
-    write, and any other write but a latch's of a bool a coil writes, `move 1 belt` beside
-    `ote belt`, told "is already written by the `move`" where the coil comes second, the
-    pairs `shared_writes/3` gives; since RV-34's review a `cal`'s write of a bool, a bit or
-    an element among them, is its coil in every rule of two coils below, `cal s1 b w.3`
-    beside `move 0 w` told as `ote w.3` is (decision 645);
-  - an `ons` storage bit that another instruction writes (M1-6): the one-shot then fires
-    on the wrong scans. A second `ons` on it is an error (`Logex.Compiler`). Since M3-4 so
-    is an `osr`'s or an `osf`'s storage bit, and a coil's pulse bit is written as an
-    `ote` writes its tag, so a second coil on it is the second-`ote` warning;
-  - a comparison of two literals (M1-6): its result never changes; since M3-3 so is an
-    arithmetic instruction whose every source is a literal, `add 2 3 x` or `neg 5 x`, and
-    since M5-8 a bitwise one, `and 16#0f 3 x`, `not 0 x` or `shl 1 3 x`,
-    and since decision 178 a conversion of a literal, `dint_to_sint 129 trim`; and since
-    decision 187 a comparison of a tag with a literal at its type's limit whose result
-    never changes, `ge count 0` with a `usint` `count`;
-  - a timer no `ton` runs (M1-6): it never times; since M3-1 any built-in instance no
-    instruction of its type runs, in its type's words, a counter no `ctu` or `ctd` runs:
-    it never counts;
-  - an instance of a user function block no `cal` runs (M2-5): it never runs;
-  - a long timer's preset that is no whole number of milliseconds (M5-6, §4.12's routine
-    choice), `ton t 1500000` on a `ton_ltime`: it times as the next whole millisecond; and
-    since decision 196 a literal that is no whole number of them taken beside a long
-    timer's `.pre` or `.acc` by `move`, a conversion, a comparison, `add` or `sub`, `ge
-    cure.acc 3000`, and since decision 637 (RV-34) a real literal a conversion writes
-    there, by the integer it gives, `lreal_to_lint 1.5e6 cure.pre`;
-  - a label no `jmp` names (M3-5): nothing jumps to its rung;
-  - since decision 219, a real literal with more digits than the real its slot computes
-    in keeps, `move 16777217.0 r` into a `real`: it is held as 16777216.0, where `0.1` and
-    `37.1`, each the shortest text of the single nearest it, are not warned of; and since
-    decision 227 a declaration's real initial value so, `var sp real 16777217.0`
-    (`initials/2`, which the compiler calls with the parse tree's declaration lines).
+  Each warning is a `%Logex.Diagnostic{severity: :warning}`, in line order. A program that
+  does not compile gets no warning.
 
-  Since decision 221 a bit of an element, `faults[2].3`, is a bit of the element's word
-  for each of them, keyed by its subscripts' and number's values, a write of the element
-  whole, `move x faults[2]`, a whole write of that word.
+  ## The warnings
 
-  Since M5-11 an element, `lamps[2]`, is a tag of its own for each of them, keyed by its
-  subscripts' values and quoted as written, so a second `ote` on `lamps[2]` and `lamps[02]`
-  is the second-`ote` warning, and an array is used where any of its elements is.
+  | Warning | When |
+  |---|---|
+  | A tag that no rung uses | A tag is declared but no rung uses it |
+  | A `var_output` that no rung writes | A rung reads it and no rung writes it. It stays at its initial value |
+  | 2 writes of 1 tag | See [2 writes of 1 tag](#module-2-writes-of-1-tag) |
+  | A write of the storage bit of a one-shot | See [The storage bit of a one-shot](#module-the-storage-bit-of-a-one-shot) |
+  | A result that never changes | See [A result that never changes](#module-a-result-that-never-changes) |
+  | A built-in instance that does not run | No instruction of its type runs it. The words are those of its type: a timer that no `ton` runs never times, a counter that no `ctu` or `ctd` runs never counts |
+  | An instance of a user block that does not run | No `cal` runs it, so it never runs |
+  | Elements of an array of instances that do not run | No instruction runs them. 1 warning at the line of the array names the first 10 and the count of the others |
+  | A preset of a long timer that is not a full number of milliseconds | `ton t 1500000` on a `ton_ltime`. It times as the next full millisecond |
+  | A time of a long timer that is not a full number of milliseconds | A literal beside the `.pre` or `.acc` of a long timer, in `move`, a conversion, a comparison, `add` or `sub`: `ge cure.acc 3000`. For a real literal that a conversion writes there, the value is the integer that the conversion gives: `lreal_to_lint 1.5e6 cure.pre` |
+  | A label that no `jmp` names | Nothing jumps to its rung |
+  | A real literal with more digits than its real keeps | `move 16777217.0 r` into a `real`: it is held as 16777216.0 |
+  | A real initial value with more digits than its real keeps | `var sp real 16777217.0` (`initials/2`, which the compiler calls with the declaration lines of the parse tree) |
 
-  A write through a tag subscript, `ote lamps[slot]`, may write any element of its array,
-  so beside another write of the array it is the second-`ote` warning, told the array it
-  may write through a tag subscript (M5-12). Since RV-9 (decision 372) two writes of one
-  array whose literal subscripts differ in any place never share an element and are not
-  warned, the rows of a lamp panel `ote ee[1,i]` and `ote ee[0,i]`, or `ote ee[0,i]` and
-  `ote ee[1,3]`; two that may meet, `ee[i,0]` and `ee[j,0]`, or `ee[i]` and `ee[1]`, are
-  warned as before, a write told the earliest that may meet it. So for an element's bit,
-  `g[1,c].3` and `g[0,c].3`, and an element's member, `lc[0,i].r` and `lc[1,i].r`. Since
-  RV-12 (decision 405) a bit's literal number is one more place, a bit a tag numbers and
-  an element written whole a tag's, so two bits of one word array whose numbers differ,
-  `w[i].3` and `w[j].4`, or `g[1,j].3` and `g[1,2].4`, never meet, in an array of one
-  dimension too, and `w[i].3` and `w[j].[n]`, or `move x w[j]`, may; a member's bits are
-  told apart by its path, the bit's number one more part of it (decision 257). And a
-  one-shot's storage bit is judged as a write is: a write through a tag subscript writes
-  only the storage bits its places may meet, so `ote e[i,0]` beside `ons e[1,1]`, or
-  `ote w[i].4` beside `ons w[1].3`, is not warned, and `ote e[i,1]` or `ote w[i].3` is.
+  `0.1` and `37.1` get no warning: each is the shortest text of the single nearest it.
 
-  Since RV-15 (decision 431) a member's word of an element, of an array of timers or
-  counters, `l1[1].pv`, that some write reaches through a tag subscript is judged as a
-  word array of its shape is, the member's word an element of the word array and its bits
-  the element's bits: each write of the word, of a literal element or through a tag
-  subscript, is told every first a word array's write of its shape would be told, in a
-  word array's words, either first. So `ote l1[i].pv.3` beside `ote l1[j].pv.[n]`, `ote
-  l1[1].pv.[n]` beside `ote l1[i].pv.3` or `move 5 l1[i].pv`, and `ote l1[1].pv.3` beside
-  `move 5 l1[i].pv` are warned, and `ote l1[1].pv.[n]` beside `ote l1[2].pv.3`, whose
-  literal places differ, is not. The member rules (decisions 253, 257 and 288) judge the
-  member's writes as before, and a warning both give in the same words is told once;
-  where a member rule cites another first than the word array's would, the write is told
-  both, so a write may be told of three firsts where a word array's is told of two at
-  most (decision 434). Two coils through the very tags are told the bit already has one,
-  and a coil beside another write through them is not warned (decision 246); a bit a tag
-  numbers beside its word written whole through the very tags is warned, as a word
-  array's is (decision 435), where a literal bit beside it stays quiet (decision 288). A
-  latch of a literal element's literal bit, which a word array's rules compare with
-  nothing, is warned beside a coil through a tag subscript on that bit (decision 257) and
-  beside one on a bit a tag numbers (decision 433), and is quiet beside a coil a tag
-  numbers of its own literal element, as a word array's is. A member's word no write
-  reaches through a tag subscript has only literal elements' writes, which the member
-  rules judge as a word array's are, and costs what it did. A one-shot keeps no storage
-  bit in a member, so no write of one meets a storage bit.
+  ## 2 writes of 1 tag
 
-  A write on a rung a jump may skip is still a write (decision 107): two `ote`s on one tag,
-  one in a section a `jmp` skips and one outside it, are still two, the warning saying the
-  last one in the scan decides it, which is the one that ran last. The maintainer
-  confirmed it after M3-5's review, for sections that jump over each other too: the
-  warnings read the program's text, not which rungs run.
+  A second `ote` on a tag gets a warning: only the last one in the scan decides the tag.
+  These also get a warning:
 
-  A tag declared from Elixir (`Logex.Tag.new!/4`) has no line and is never warned about.
+  - A `cal` that writes a tag, beside a coil on the tag or beside the write of a different
+    `cal`.
+  - A write of a bool that a coil writes, other than the write of a latch: `move 1 belt`
+    beside `ote belt`. If the coil comes second, the message says that the tag "is already
+    written by the `move`".
+  - A `cal` that writes a bool, a bit or an element. That write is the coil of the `cal` in
+    each rule for 2 coils on this page. So `cal s1 b w.3` beside `move 0 w` is reported as
+    `ote w.3` is.
+
+  A coil writes its pulse bit as an `ote` writes its tag. So a second coil on the pulse bit
+  is the same warning as a second `ote`.
+
+  ## The storage bit of a one-shot
+
+  The storage bit of an `ons`, `osr` or `osf` that another instruction writes gets a
+  warning: the one-shot then fires on the wrong scans. A second `ons` on 1 storage bit is
+  an error (`Logex.Compiler`).
+
+  ## A result that never changes
+
+  | Instruction | Example |
+  |---|---|
+  | A comparison of 2 literals | `eq 1 1` |
+  | An arithmetic instruction with a literal as each source | `add 2 3 x`, `neg 5 x` |
+  | A bitwise instruction with a literal as each source | `and 16#0f 3 x`, `not 0 x`, `shl 1 3 x` |
+  | A conversion of a literal | `dint_to_sint 129 trim` |
+  | A comparison of a tag with a literal at the limit of its type, where the result never changes | `ge count 0` with a `usint` `count`, `ge speed -3.4028235e38` with a `real` |
+
+  ## Elements and bits
+
+  An element, `lamps[2]`, is a separate tag for each warning. logex keys it by the values
+  of its subscripts and quotes it as the source has it. So a second `ote` on `lamps[2]` and
+  `lamps[02]` is the warning of a second `ote`. An array is used where any of its elements
+  is used.
+
+  A bit of an element, `faults[2].3`, is a bit of the word of the element for each warning.
+  logex keys it by the values of its subscripts and of its number. A write of the full
+  element, `move x faults[2]`, is a full write of that word.
+
+  ## Writes through a tag subscript
+
+  A write through a tag subscript, `ote lamps[slot]`, can write any element of its array.
+  So a coil beside a different write of the array gets the warning of a second `ote`, where
+  1 of the 2 writes is through a tag subscript. The message gives the array that the write
+  can reach through a tag subscript.
+
+  2 writes get no warning if neither is a coil, such as 2 `move`s or a latch and its
+  reset. 2 `cal`s that write get the warning.
+
+  2 writes of 1 array whose literal subscripts differ in any place never share an element,
+  so they get no warning. 2 coils that can meet get the warning. A write is reported
+  against the earliest write that can meet it.
+
+  | Writes | Warning |
+  |---|---|
+  | The rows of a lamp panel, `ote ee[1,i]` and `ote ee[0,i]` | No |
+  | `ote ee[0,i]` and `ote ee[1,3]` | No |
+  | `ee[i,0]` and `ee[j,0]` | Yes |
+  | `ee[i]` and `ee[1]` | Yes |
+
+  The same applies to the bit of an element, `g[1,c].3` and `g[0,c].3`, and to the member
+  of an element, `lc[0,i].r` and `lc[1,i].r`.
+
+  A literal number of a bit is 1 more place. A bit that a tag numbers, and an element
+  that is written in full, take the place of a tag. So 2 bits of 1 word array whose
+  numbers differ, `w[i].3` and `w[j].4`, or `g[1,j].3` and `g[1,2].4`, never meet. This is
+  true for an array of 1 dimension also. `w[i].3` and `w[j].[n]`, or `move x w[j]`, can
+  meet. The path of a member tells its bits apart, and the number of the bit is 1 more
+  part of it.
+
+  logex judges the storage bit of a one-shot as it judges a write. A write through a tag
+  subscript writes only the storage bits that its places can meet:
+
+  | Beside | Write | Warning |
+  |---|---|---|
+  | `ons e[1,1]` | `ote e[i,0]` | No |
+  | `ons e[1,1]` | `ote e[i,1]` | Yes |
+  | `ons w[1].3` | `ote w[i].4` | No |
+  | `ons w[1].3` | `ote w[i].3` | Yes |
+
+  ## Member words of arrays of timers and counters
+
+  A member word of an element of an array of timers or counters, `l1[1].pv`, can have a
+  write through a tag subscript. logex then judges it as a word array of its shape. The
+  member word is an element of the word array, and its bits are the bits of the element.
+
+  This applies to each write of the word, of a literal element or through a tag subscript.
+  It is reported against each earlier write that a word array reports for a write of its
+  shape. The message has the words of a word array. This is true for both orders of the 2
+  writes.
+
+  | Writes | Warning |
+  |---|---|
+  | `ote l1[i].pv.3` and `ote l1[j].pv.[n]` | Yes |
+  | `ote l1[1].pv.[n]` and `ote l1[i].pv.3` | Yes |
+  | `ote l1[1].pv.[n]` and `move 5 l1[i].pv` | Yes |
+  | `ote l1[1].pv.3` and `move 5 l1[i].pv` | Yes |
+  | `ote l1[1].pv.[n]` and `ote l1[2].pv.3`, whose literal places differ | No |
+
+  The rules for members also judge the writes of the member. logex reports a warning 1
+  time where both give it in the same words. A rule for members can name a different
+  earlier write than the word array does. Then the write is reported against both. So a
+  write can be reported against 3 earlier writes, where the write of a word array is
+  reported against 2 at most.
+
+  For 2 writes through the same tags:
+
+  | Writes | Warning |
+  |---|---|
+  | 2 coils | The bit already has 1 |
+  | A coil and a different write | No |
+  | A bit that a tag numbers, beside a full write of its word | Yes, as for a word array |
+  | A literal bit beside a full write of its word | No |
+
+  A latch of a literal bit of a literal element is compared with nothing by the rules for a
+  word array. For a member word:
+
+  | Beside the latch | Warning |
+  |---|---|
+  | A coil through a tag subscript on that bit | Yes |
+  | A coil on a bit that a tag numbers, through a tag subscript | Yes |
+  | A coil that a tag numbers, on the same literal element | No, as for a word array |
+
+  A member word that no write reaches through a tag subscript has only writes of literal
+  elements. The rules for members judge them as a word array judges its writes. A one-shot
+  keeps no storage bit in a member, so no write of a member meets a storage bit.
+
+  ## Jumps
+
+  A write on a rung that a jump can skip is a write. So 2 `ote`s on a tag, with 1 in a
+  section that a `jmp` skips and 1 outside it, are 2 writes. The warning says that the last
+  one in the scan decides the tag: that is the one that ran last. This is also true for
+  sections that jump over each other. The warnings read the text of the program, not which
+  rungs run.
+
+  ## Tags from Elixir
+
+  A tag that is declared from Elixir (`Logex.Tag.new!/4`) has no line and never gets a
+  warning.
 
   Outside the host contract, this module takes logex's own data unguarded, and anything
   else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
@@ -113,9 +192,11 @@ defmodule Logex.Warnings do
 
   @one_shots Walk.one_shots()
 
+  # Published text: M2-5.
   @doc """
-  The warnings for lowered `rungs` checked against the tag table `tags`, each instance's
-  type itself: for a block's body, `Logex.Program.typed_tags/1`'s table (M2-5).
+  Returns the warnings for lowered `rungs`, checked against the tag table `tags` with the
+  type of each instance. For the body of a block, that is the table of
+  `Logex.Program.typed_tags/1`.
   """
   def of(rungs, tags) do
     instructions = Walk.instructions(rungs)
@@ -149,15 +230,22 @@ defmodule Logex.Warnings do
     |> Enum.sort_by(& &1.line)
   end
 
+  # Published text: decisions 202, 219 and 227.
   @doc """
-  Decision 227: the warnings of a routine's declaration lines, a real initial value with
-  more digits than its tag's real keeps, `var sp real 16777217.0`, told as decision 219
-  tells a literal in a rung, "`16777217.0` is more precise than a real keeps: it is held
-  as 16777216.0", at its declaration's line, an array's initial list element by element.
-  `rungs` are the routine's rungs as `Logex.Parser.parse/1` gives them, whose literal
-  leaves keep each value's spelling, which the tag table does not (decision 202); `reals`
-  is the routine's real tags, by name, `Logex.Program`'s `reals`, nil for none, so a
-  routine of no real looks at nothing.
+  Returns the warnings of the declaration lines of a routine. There is 1 for each real
+  initial value with more digits than the real of its tag keeps, such as
+  `var sp real 16777217.0`.
+
+  The message is the same as for a literal in a rung:
+  `` `16777217.0` is more precise than a real keeps: it is held as 16777216.0 ``. It is at
+  the line of the declaration. An
+  initial list of an array gets 1 warning for each element, up to 10 literals, and then
+  1 warning that counts the others.
+
+  | Argument | Value |
+  |---|---|
+  | `rungs` | The rungs of the routine as `Logex.Parser.parse/1` gives them. Their literal leaves keep the spelling of each value, which the tag table does not |
+  | `reals` | The real tags of the routine, by name (the `reals` of `Logex.Program`), or `nil` for none. A routine with no real is not looked at |
   """
   def initials(_rungs, nil), do: []
 
