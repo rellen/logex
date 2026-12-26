@@ -20,8 +20,8 @@ defmodule Logex.Runner.Clock.Manual do
   longest that the VM waits for an answer.
 
   `advance/2` moves the time on by a number of milliseconds. It delivers each timer that is
-  due on the way, the earliest first. Timers that are due at 1 time go in the order in which
-  they were set. While a receiver handles a timer, the clock reads the time of that timer. If
+  due on the way, the earliest first. Timers that are due at the same time go in the order in
+  which they were set. While a receiver handles a timer, the clock reads the time of that timer. If
   the clock passed that time before, it reads the later time.
 
   `advance/2` runs in the process of the caller. That process sends each message and then
@@ -71,7 +71,8 @@ defmodule Logex.Runner.Clock.Manual do
 
   That `advance/2` delivers from the process of the receiver. Each other receiver handles its
   timer as usual, and a timer for this receiver stays in its mailbox. After the receiver
-  handles its first message, the first `advance/2` continues from there.
+  handles its first message, the first `advance/2` continues from there. An example is a
+  runner that is stuck in the run of a task, while its devices get their deadlines.
   """
 
   use GenServer

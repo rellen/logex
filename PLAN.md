@@ -24502,6 +24502,50 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   file reads and of `:io_init`'s reasons, a list read as complete, and two sentences about
   a restart and a test's clock. All are mended.
 
+  **DOC-2 as built, piece 7** (2026-12-26, branch `rv48` over `8d21e9c`), the last. The
+  `@moduledoc`, `@doc` and `@typedoc` text of `Logex.IO`, `Logex.IO.Point`,
+  `Logex.IO.Sim` and the three clocks, rewritten; no code and no code comment changed but
+  a comment above each moduledoc naming the decisions it cited. About 4,700 words before
+  and 5,700 after, as compiled. `scripts/prose.exs --kind reference` passes each. No
+  module with published text is left: the 32 documented modules are those of pieces 1
+  to 7 (a `child_spec/1`'s text is Elixir's own).
+
+  The contract sentence is reworded in the 15 moduledocs and the pin together: "This module
+  is outside the host contract. It takes the data of logex and does not check it. Other data
+  can raise an exception, as in any Elixir code. The entry points for a host are ...",
+  decision 514 left to the comments. With it changed
+  `examples/0022-typespecs-and-dialyzer.exs` and its page, which look the text up, the two
+  decision records that quote it, and the second's count of internal modules, 13 to 30. The
+  pin of `Logex.IO.Point`'s place in the contract changed with its text.
+  `docs/site-warnings.txt` lost its last two lines, `Logex.IO.Sim` naming
+  `Logex.Runner.Device` by its file, and `docs_test.exs` asserts an empty list. Five
+  sentences of pieces 2, 4 and 6, which their meaning reviews left over the writing rules,
+  are cut in two or reworded. `CHANGELOG.md` has DOC-2's line.
+
+  Text that was wrong or stale, mended, each run:
+
+  - A device's death was said to stop it through a last 0 and a close; one hung in a
+    callback is killed after the idle watchdog and a poll period, with neither.
+  - A failing callback was said to give `{:error, reason, state}`; `init/3` gives
+    `{:error, reason}`. A raise in "a callback" was said to trip; one in `close/1` is
+    passed over.
+  - An I/O fault's address was "no point of the device"; an output's is one too.
+  - `close/1`'s times left out a start that fails on another device.
+  - `bind!/2` put first "a key that is not a device's name"; it is a key that is no
+    string. An `io` that is no map was not said to be refused alone, nor a device's points
+    cut at 100.
+  - The manual clock was said to read each timer's time as it is handled; one `pass/2` took
+    past reads the later time.
+  - The runner's check of a clock left out `now_ms/1`'s range, and took "no `DateTime`
+    holds" for `wall_ms/1`'s, where the range is year 0 to 9999.
+  - The simulator's `writes/1` gave "every write"; it keeps the newest.
+
+  Added, run: the outputs are written again at each poll (decision 130), and a failure told
+  to the simulator's `:report` waits for a report of its own. The history of each rule left
+  the text, with `bind!/2`'s measured 4 KB and 4.5 MB (decision 610 keeps them). The
+  meaning review was the writer's own, the new text read against the old; no separate
+  reviewer ran. No code defect was found.
+
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run
 by hand and in CI (549); `-Wunmatched_returns` on beside the flags as built, the 24 sites

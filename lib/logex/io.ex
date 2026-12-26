@@ -124,8 +124,8 @@ defmodule Logex.IO do
   point.
 
   `Logex.IO.Sim` is the only adapter that logex includes. It is a device in memory, for tests
-  and demos. An adapter for real hardware needs libraries. Put it in the application of the
-  host or in a separate package.
+  and demos. An adapter for real hardware needs libraries, so it is part of the application
+  of the host or of a separate package.
   """
 
   @typedoc """
@@ -246,7 +246,7 @@ defmodule Logex.IO do
   `io` maps the name of each device to its adapter. An adapter is a module that implements
   this behaviour, or `{module, options}`, where `options` is a keyword list. The result has 1
   tuple `{device, module, options, points}` for each device. The tuples are in the order of
-  the device names, so that the devices open in 1 order.
+  the device names, so that the devices always open in the same order.
 
   Each device that a point names must be bound, and each bound device must have a point. An
   error here is an error of the host. `bind!/2` raises them in 1 `ArgumentError`, 1 line

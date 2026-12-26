@@ -98,8 +98,8 @@ defmodule Logex.IO.Sim do
   ## Failures that a test asks for
 
   `fail/3` makes the sim act 1 failure on the next call of the callback that it names:
-  `:init`, `:read`, `:write`, `:report` or `:close`. The failures for 1 callback occur in the
-  order in which `fail/3` got them, each 1 time. For `:report`, only the call for a report
+  `:init`, `:read`, `:write`, `:report` or `:close`. The failures for the same callback occur
+  in the order in which `fail/3` got them, each 1 time. For `:report`, only the call for a report
   that the sim sent counts. The failures are these:
 
   - `{:error, reason}`: the callback returns it as its error.
