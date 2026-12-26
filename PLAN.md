@@ -24217,6 +24217,72 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   text rewritten by DOC-1's style guide, each sentence the suite pins changed with its
   pin, after RV-24 and RV-25.
 
+  **DOC-2 in seven pieces.**
+
+  1. `lib/logex.ex`, and `tag.ex`, `diagnostic.ex`, `program.ex`, `fb_type.ex` (with
+     `FbType.Member`), `instance.ex`, `scan.ex` and `fault.ex` under `lib/logex/`.
+  2. The lexer, the parser, the printer, the compiler, the declarations, the walk and the
+     warnings.
+  3. The runtime.
+  4. `Logex.Edit` and `Logex.Configuration.Edit`.
+  5. `Logex.Configuration` and `Logex.Configuration.Text`.
+  6. The runner.
+  7. `Logex.IO`, `Logex.IO.Sim`, `Logex.IO.Point`, the clocks, and any module left.
+
+  **DOC-2 as built, piece 1** (2026-12-26, branch `rv41` over `2c4ae4a`). The
+  `@moduledoc`, `@doc` and `@typedoc` text of piece 1's eight files, rewritten; no code
+  and no code comment changed but a comment above each text naming the decisions it
+  cited. About 11,150 words before and 11,730 after. `scripts/prose.exs --kind reference`
+  passes each module but for the contract sentence (below). The pins of `Logex`'s two
+  headings in `runtime_test.exs` changed with them. `docs/site-warnings.txt` lost one
+  warning and two dead links the new text no longer gives, and `docs_test.exs`'s counts
+  with them, 6 and 7 to 5 and 5. A `CHANGELOG.md` line waits for the last piece.
+
+  Text that was wrong, mended: a kept value's `:initial_changed` is of any elementary tag
+  or array element, not a bool or an integer only; an arithmetic instruction computes in
+  a real as well as an integer; `Logex.compile/2` with `types:` carries the blocks'
+  warnings; an env holds floats and tuples too, and the runtime's `:open` beside its
+  other keys; `ons_blocked` names a `tp`'s edge memory; a diagnostic of an `:edit` has no
+  line for a part only the running configuration has too; a compile killed from outside
+  is an exit a caller that traps exits can catch.
+
+  *How a later piece is done.*
+
+  - Read the text as compiled: `mix compile`, then a script that writes each item of
+    `Code.fetch_docs/1` to one file a module. Before `elixir scripts/prose.exs --review
+    --kind reference <file>`, drop the indented `iex>` blocks, which it refuses, and add
+    `## See also` at the end, which a reference must end with.
+  - A reference refuses a decision's number and a plan label: they go to a comment above
+    the attribute.
+  - Verify each claim by running it (`mix run --no-start probe.exs`).
+  - Show the code unchanged: each file's syntax tree with the three attributes removed,
+    against the base commit's.
+  - What the checker catches most: "of its own", "zero", "once", "above" and "below",
+    "may", "however", "one that a ...", and a sentence of more than 25 words.
+  - A module's first paragraph is copied to the site's list of modules: a link to a
+    function there is a dead link. A hidden module is named by its file. Either change
+    makes a line of `docs/site-warnings.txt` stale; `scripts/docs.sh` says which.
+  - **The contract sentence** ("Outside the host contract, ...") is one string that
+    `runtime_test.exs` pins in fifteen modules. It holds "may" and "decision 514", three
+    failures of the checker in each. Piece 1 kept it; piece 7 changes it in all fifteen
+    and the pin together.
+  - The other pins: `runtime_test.exs`, "the docs decisions 513, 518 and 520 owe"
+    ("**Its cost** (decision 513)" in three accepts, "(decision 518)" in the runner, "**The
+    cost that remains** (decision 520)" in `Logex.Configuration.compile/3`) and
+    "`Logex.IO.Point`'s moduledoc puts it inside the host contract".
+
+  *Found, not changed.*
+
+  - A program edited by hand so that a `sqrt` writes an integer passes
+    `Logex.Program.edited_by_hand/1` (`computing/2` takes an integer for every kind), and
+    its scan then raises `ArgumentError` with Erlang's words, "construction of binary
+    failed".
+  - Pages that say what decision 598 changed: `guides/reference/function-blocks.md` says
+    the warnings of a block in `types:` do not come back and a `%Logex.FbType{}` has no
+    field for them, `guides/reference/host-contract.md` that a function block type holds
+    no warnings, and `docs/architecture/loader-and-compiler.md` that a block's warnings go
+    to the first program that holds it.
+
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run
 by hand and in CI (549); `-Wunmatched_returns` on beside the flags as built, the 24 sites
