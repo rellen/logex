@@ -1,43 +1,68 @@
 defmodule Logex.Walk do
+  # Published text: decisions 48 (the writers of a global array), 96 (member writes), 107
+  # (a rung a jump may skip), 155 (bits), 221 (a bit of an element) and 514 (the host
+  # contract). Items: PLAN.md B5, M2-4 and M2-5, M5-11; docs/organisation.md §4.7, §4.10.
   @moduledoc """
-  The one walk of a program's IR (`PLAN.md` B5, M2-4; `docs/organisation.md` §4.10): what
-  a compiled program's rungs do, read from the rungs alone, as public functions rather
-  than a field of `%Logex.Program{}` that a program built by hand could get wrong.
-  Since M5-11 an element, `temps[3]`, is a use and a write of its array, `temps`, as a bit
-  is of its word, and is named by its subscripts' values, `temps[3]`, where a one-shot or a
-  coil keeps it (`bit_name/1`, `storage_bits/1`) and in `bit_writes/1`, so that the
-  warnings and an edit read an element as a bool or a bit is read. Since decision 221 a bit
-  of an element, `faults[2].3`, is a use and a write of its array too, named so by
-  `bit_name/1`, and `element_writes/1` gives each element a program writes, a write of a bit
-  of one among them.
+  The walk of the IR of a program: what the rungs of a compiled program do, read from the
+  rungs only.
 
-  `Logex.Compiler`, `Logex.Warnings` and `Logex.Edit` read their instructions, uses,
-  writes and timers here, and `Logex.Configuration.check/1` what each program type writes
-  through its var_externals (M2-4), each instruction's slots through
-  `Logex.Compiler.signature/2`, the one lookup (M2-5).
+  These are public functions and not a field of `%Logex.Program{}`, because a program built
+  by hand can hold a wrong field.
 
-  - `instructions/1`: every instruction of a routine's rungs, in rung order;
-  - `uses/2`: every tag operand, with what its slot does to it, and `uses_of/2` one
-    instruction's;
-  - `storage_bits/1`: each one-shot's storage bit, an `ons`'s, an `osr`'s or an `osf`'s
-    (M3-4), and `one_shots/0`, the instructions that keep one;
-  - `one_shots/1`: which one-shots a program runs, at any depth (M3-4);
-  - `writes/1`: which tags a program writes, and where;
-  - `member_writes/1`: which members of its instances it writes, and where (decision 96);
-  - `bit_writes/1` and `element_writes/1`: which bits of its tags, and which elements of
-    its arrays, it writes, and where (M5-8, decision 221);
-  - `presets/1`: which built-in instances a program runs, and at what preset (M3-1);
-  - `timers/1`: which of them are timers;
-  - `counters/1`: which of them are counters.
+  ## Who reads it
 
-  `writes/1`, `member_writes/1`, `presets/1`, `timers/1`, `counters/1` and `one_shots/1` know `cal`: a `cal` writes the instance it runs and each tag
-  its block's var_outputs fill, as its slots say, and they reach into each block a `cal`
-  runs, at any depth, naming what its body writes or runs by its path, `s1.t1`, as an
-  access path does (§4.7). Each block type's body is read once a call, however many
-  instances run it, so the walk is linear in the program's text and its instances. A
-  `cal` of what its table holds as no user block's instance, which only a program built by
-  hand can hold, has no slots and reaches nothing, as it runs nothing (`Logex.Runtime`).
-  A rung a jump may skip is walked as any rung, its writes writes (decision 107).
+  | Caller | What it reads |
+  |---|---|
+  | `Logex.Compiler`, `Logex.Warnings` and `Logex.Edit` | Instructions, uses, writes and timers |
+  | `Logex.Configuration.check/1` | What each program type writes through its `var_external` tags |
+
+  Each instruction gets its slots from `Logex.Compiler.signature/2`.
+
+  ## The functions
+
+  | Function | Gives |
+  |---|---|
+  | `instructions/1` | Each instruction of the rungs of a routine, in rung order |
+  | `uses/2` | Each tag operand, with what its slot does to it. `uses_of/2` gives those of 1 instruction |
+  | `storage_bits/1` | The storage bit of each one-shot: `ons`, `osr` or `osf` |
+  | `one_shots/0` | The instructions that keep a storage bit |
+  | `one_shots/1` | The one-shots that a program runs, at any depth |
+  | `writes/1` | The tags that a program writes, and where |
+  | `member_writes/1` | The members of its instances that it writes, and where |
+  | `bit_writes/1` | The bits of its tags that it writes, and where |
+  | `element_writes/1` | The elements of its arrays that it writes, and where |
+  | `presets/1` | The built-in instances that a program runs, and their presets |
+  | `timers/1` | Those that are timers |
+  | `counters/1` | Those that are counters |
+
+  ## Elements
+
+  An element of an array, such as `temps[3]`, is a use and a write of its array, `temps`.
+  A bit is a use and a write of its word in the same way. Where a one-shot or a coil keeps
+  an element, its name has the values of its subscripts, `temps[3]` (`bit_name/1`,
+  `storage_bits/1`, `bit_writes/1`). So the warnings and an edit read an element as they
+  read a bool or a bit.
+
+  A bit of an element, `faults[2].3`, is a use and a write of its array also, and
+  `bit_name/1` names it so. `element_writes/1` gives each element that a program writes,
+  and a write of a bit of an element is among them.
+
+  ## `cal`
+
+  `writes/1`, `member_writes/1`, `bit_writes/1`, `element_writes/1`, `presets/1`,
+  `timers/1`, `counters/1` and `one_shots/1` know `cal`:
+
+  - A `cal` writes the instance that it runs, and each tag that the `var_output` of its
+    block fills, as its slots say.
+  - These functions go into each block that a `cal` runs, at any depth. They name what the
+    body writes or runs by its path, `s1.t1`, as an access path does.
+  - The body of each block type is read 1 time in a call, for every number of instances. So
+    the cost of the walk is linear in the text of the program and in its instances.
+  - A `cal` can name a thing that is not an instance of a user block in its table. It has
+    no slots and reaches nothing, as it runs nothing (`Logex.Runtime`). Only a program
+    built by hand can hold one.
+
+  A rung that a jump can skip is walked as each other rung: its writes are writes.
 
   Outside the host contract, this module takes logex's own data unguarded, and anything
   else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
@@ -50,9 +75,11 @@ defmodule Logex.Walk do
   @one_shots [:ons, :osr, :osf]
 
   @doc """
-  Every instruction of `rungs`, in order: each rung's left to right, the legs of a group,
-  however deeply nested, in turn, where they stand. Gathered newest first and reversed
-  once, so it stays linear in the depth of nesting too.
+  Returns each instruction of `rungs`, in order. In each rung the order is left to right.
+  The legs of a group are in turn, where the group is, at each depth of nesting.
+
+  The function collects the newest instruction first and reverses the list 1 time. So its
+  cost is linear in the depth of nesting also.
   """
   def instructions(rungs) do
     rungs
@@ -65,20 +92,30 @@ defmodule Logex.Walk do
   defp gathered({:branches, legs}, gathered), do: Enum.reduce(legs, gathered, &gather/2)
   defp gathered(instruction, gathered), do: [instruction | gathered]
 
+  # Published text: M1-6 and M3-5.
   @doc """
-  Each tag operand of each instruction of `rungs`, in order, as `{access, name, line,
-  symbol}`: its slot's access (`:read`, `:write`, `:value` or `:instance`), the tag it
-  names, and its instruction's line and symbol. A member is a use of its instance, `t1.dn`
-  of `t1`, with its slot's access (M1-6), and a literal is no use, nor since M3-5 a label,
-  `jmp done`'s, which names no tag. `tags` is the tag table
-  of the routine that holds the rungs, each instance's type itself
-  (`Logex.Program.typed_tags/1`), from which a `cal`'s slots are its block's.
+  Returns each tag operand of each instruction of `rungs`, in order, as
+  `{access, name, line, symbol}`:
+
+  | Part | Value |
+  |---|---|
+  | `access` | The access of its slot: `:read`, `:write`, `:value` or `:instance` |
+  | `name` | The tag that the operand names |
+  | `line` | The line of the instruction |
+  | `symbol` | The symbol of the instruction |
+
+  A member is a use of its instance, `t1.dn` of `t1`, with the access of its slot. A
+  literal is not a use. A label, as in `jmp done`, is not a use, because it names no tag.
+
+  `tags` is the tag table of the routine that holds the rungs, with the type of each
+  instance (`Logex.Program.typed_tags/1`). From it, the slots of a `cal` are those of its
+  block.
   """
   def uses(rungs, tags), do: Enum.flat_map(instructions(rungs), &uses_of(&1, tags))
 
   @doc """
-  The uses of one instruction, as `uses/2` gives them, in its operands' order: a
-  one-shot's first is its storage bit's write (`one_shots/0`).
+  Returns the uses of 1 instruction, as `uses/2` gives them, in the order of its operands.
+  The first use of a one-shot is the write of its storage bit (`one_shots/0`).
   """
   def uses_of({symbol, line, operands} = instruction, tags),
     do: used(Compiler.signature(instruction, tags), operands, {line, symbol})
@@ -163,20 +200,37 @@ defmodule Logex.Walk do
 
   defp numbered_in(array, index), do: {:numbered, array, index}
 
+  # Published text: M1-6 and M3-4; decisions 21 and 80.
   @doc """
-  The instructions that keep an edge in a storage bit, a bool of the routine they stand in,
-  each naming it as its first operand: `ons`, the one-shot on the rung condition (M1-6),
-  and the pulse coils `osr` and `osf` (M3-4), whose second operand is the pulse bit. A
-  storage bit is under one rule whichever of the three keeps it: one one-shot to a bit
-  (`Logex.Compiler`), any other write a warning (`Logex.Warnings`), and on an online
-  edit's block list by name (`Logex.Edit`, decisions 21 and 80).
+  Returns the instructions that keep an edge in a storage bit: `ons`, `osr` and `osf`.
+
+  A storage bit is a bool of the routine that holds the instruction, and each of these
+  instructions names it as its first operand.
+
+  | Instruction | What it is |
+  |---|---|
+  | `ons` | The one-shot on the rung condition |
+  | `osr`, `osf` | The pulse coils. Their second operand is the pulse bit |
+
+  The same rules apply to a storage bit of each of the 3:
+
+  - A bit has 1 one-shot (`Logex.Compiler`).
+  - Each other write of it is a warning (`Logex.Warnings`).
+  - An online edit lists it by name (`Logex.Edit`).
   """
   def one_shots, do: @one_shots
 
+  # Published text: decision 155.
   @doc """
-  The name of a bool an operand names, as a storage bit, a pulse bit or a coil's target is
-  named: a tag's own, `edge`, and since M5-8 a bit's path, `status.3` or `t1.pre.3`
-  (decision 155); any other operand is itself, equal to no name.
+  Returns the name of the bool that an operand names, as a storage bit, a pulse bit or the
+  target of a coil.
+
+  | Operand | Name |
+  |---|---|
+  | A tag | Its own, `edge` |
+  | A bit | Its path, `status.3` or `t1.pre.3` |
+  | An element with literal subscripts, or a bit of one | By the values of its subscripts, `temps[3]` or `faults[2].3` |
+  | Each other operand | The operand itself, which is equal to no name |
   """
   def bit_name({:name, _, name}), do: name
 
@@ -206,11 +260,14 @@ defmodule Logex.Walk do
 
   def bit_name(operand), do: operand
 
+  # Published text: decision 155.
   @doc """
-  Each one-shot of `rungs` whose storage bit is a tag, in rung order, as `{bit, line,
-  symbol}`: the bit it names, and its instruction's line and symbol (`one_shots/0`). A
-  one-shot on a member, which the compiler refuses, is none. Since M5-8 a storage bit may
-  be a bit of a tag, named by its path, `status.3` (decision 155).
+  Returns each one-shot of `rungs` whose storage bit is a tag, in rung order, as
+  `{bit, line, symbol}`. The parts are the bit that it names, and the line and symbol of
+  its instruction (`one_shots/0`).
+
+  A one-shot on a member, which the compiler refuses, is not in the list. A storage bit can
+  be a bit of a tag, named by its path, `status.3`.
   """
   def storage_bits(rungs), do: bits_of(instructions(rungs))
 
@@ -230,87 +287,143 @@ defmodule Logex.Walk do
   defp own_bit(_member), do: nil
 
   @doc """
-  Which tags `program` writes: each to the lines of its writes, in rung order, one line a
-  write, so a tag written twice on one line has that line twice. A tag is written by an
-  operand in a `:write` slot, a one-shot's storage bit, a pulse coil's pulse bit and a tag
-  a `cal`'s var_output fills among them, a member written counting as its instance's (`uses/2`), and by an
-  `:instance` slot, whose instruction runs it: `ton t1` writes `t1`, `cal s1` writes `s1`.
+  Returns the tags that `program` writes. Each tag maps to the lines of its writes, in rung
+  order, with 1 line for each write. So a tag that is written 2 times on 1 line has that
+  line 2 times.
 
-  It reaches into each block a `cal` runs, at any depth: what the block's body writes is
-  written too, by its path from the program, `s1.q` for the body's `q`, `s1.inner.q` a
-  level down, with the lines of the body's writes, in the block's own text.
+  A tag is written by these:
+
+  - An operand in a `:write` slot. A one-shot's storage bit, a pulse coil's pulse bit and a
+    tag that the `var_output` of a `cal` fills are such operands.
+  - A written member, which counts as the write of its instance (`uses/2`).
+  - An `:instance` slot, whose instruction runs the instance: `ton t1` writes `t1`, and
+    `cal s1` writes `s1`.
+
+  The function goes into each block that a `cal` runs, at any depth. What the body of the
+  block writes is written also, by its path from the program:
+
+  - `s1.q` for the `q` of the body.
+  - `s1.inner.q` for a path one level down.
+
+  The lines are those of the writes of the body, in the text of the block.
   """
   def writes(%Program{} = program), do: reach(program, &written/2)
 
+  # Published text: decision 96.
   @doc """
-  Which members of its instances `program` writes (decision 96): each member an operand in
-  a `:write` slot names, by its path, `lube.r` for `ote lube.r`, to the lines of its writes,
-  in rung order, one line a write, as `writes/1` gives a tag's, where `writes/1` counts the
-  write as its instance's. The compiler lets logic write a member only where its type does
-  (`Logex.FbType`), so each is a built-in's: a counter's `r`, `ld` or `pv`, an `rto`'s `r`,
-  or a timer's `.pre` or `.acc`. A `cal`'s var_output filling a member writes it too.
+  Returns the members of its instances that `program` writes.
 
-  It reaches into each block a `cal` runs, at any depth, as `writes/1` does: a member the
-  body writes is written by its path from the program, `s1.c.r` for the body's `c.r`.
-  `Logex.Edit` reads it, for a member input an edit leaves unwritten.
+  Each member that an operand in a `:write` slot names maps, by its path, such as `lube.r`
+  for `ote lube.r`, to the lines of its writes. They are in rung order, with 1 line for
+  each write, as `writes/1` gives those of a tag. `writes/1` counts the write as the write
+  of its instance.
+
+  The compiler lets logic write a member only where its type does (`Logex.FbType`). So each
+  is a member of a built-in:
+
+  - The `r`, `ld` or `pv` of a counter.
+  - The `r` of an `rto`.
+  - The `.pre` or `.acc` of a timer.
+
+  A `var_output` of a `cal` that fills a member writes it also.
+
+  The function goes into each block that a `cal` runs, at any depth, as `writes/1` does. A
+  member that the body writes is written by its path from the program: `s1.c.r` for the
+  `c.r` of the body. `Logex.Edit` reads it, for a member input that an edit leaves with no
+  writer.
   """
   def member_writes(%Program{} = program), do: reach(program, &members_written/2)
 
+  # Published text: decision 155.
   @doc """
-  Which bits of its tags `program` writes (M5-8, decision 155): each bit an operand in a
-  `:write` slot names, by its path, `status.3`, to the lines of its writes, in rung order,
-  one line a write, where `writes/1` counts the write as its word's, `status`. It reaches
-  into each block a `cal` runs, as `writes/1` does, `s1.status.3` for the body's
-  `status.3`. `Logex.Edit` reads it, for a storage bit of a word written by its one-shot
-  alone.
+  Returns the bits of its tags that `program` writes.
+
+  Each bit that an operand in a `:write` slot names maps, by its path, to the lines of its
+  writes. An example of a path is `status.3`. The lines are in rung order, with 1 line for
+  each write. An element of an array that such a slot names is in the result also, such as
+  `g[1]`. `writes/1` counts the write of a bit as the write of its word, `status`.
+
+  The function goes into each block that a `cal` runs, as `writes/1` does: `s1.status.3`
+  for the `status.3` of the body. `Logex.Edit` reads it, for a storage bit of a word that
+  only its one-shot writes.
   """
   def bit_writes(%Program{} = program), do: reach(program, &bits_written/2)
 
+  # Published text: decisions 48 and 221.
   @doc """
-  Which elements of its arrays `program` writes (decision 221): each element an operand in
-  a `:write` slot names, by its subscripts' values, `g[1]`, a bit of one, `g[1].3` or
-  `g[1].[n]`, a write of its element, to the lines of its writes, in rung order, as
-  `bit_writes/1` gives a bit's. `Logex.Configuration.check/1` reads it, for the writers of
-  a global array element by element (decision 48).
+  Returns the elements of its arrays that `program` writes.
+
+  Each element that an operand in a `:write` slot names maps to the lines of its writes.
+  They are in rung order, as `bit_writes/1` gives those of a bit.
+
+  | Operand | Key |
+  |---|---|
+  | An element with literal subscripts | The values of its subscripts, `g[1]` |
+  | A bit of one, `g[1].3` or `g[1].[n]` | The same: it is a write of its element |
+  | An element with a tag as a subscript | The name of the array, because the write can change each of its elements |
+
+  `Logex.Configuration.check/1` reads it, for the writers of a global array element by
+  element.
   """
   def element_writes(%Program{} = program), do: reach(program, &elements_written/2)
 
+  # Published text: M3-2.
   @doc """
-  Which timers `program` runs: each timer a `ton` runs, or since M3-2 a `tof`, a `tp` or an `rto`, to
-  `{line, preset}`, the instruction's line and its preset in milliseconds, nil where the preset is no literal, which a program
-  that compiles never has. A timer is run by one `ton` in a program that compiles; where
-  several name it, the first in rung order is given. It reaches into each block a `cal`
-  runs, as `writes/1` does: a timer the body runs is run too, by its path, `s1.t1`, at the
-  line of the body's `ton`, in the block's own text, and its preset.
+  Returns the timers that `program` runs: each timer that a `ton`, `tof`, `tp` or `rto`
+  runs, mapped to `{line, preset}`.
+
+  | Part | Value |
+  |---|---|
+  | `line` | The line of the instruction |
+  | `preset` | The preset, in milliseconds, or in nanoseconds for a long timer. `nil` where it is not a literal, which a program that compiles never has |
+
+  1 instruction runs a timer in a program that compiles. Where more than 1 names it, the
+  function gives the first in rung order.
+
+  The function goes into each block that a `cal` runs, as `writes/1` does. A timer that
+  the body runs is run also, by its path, `s1.t1`. Its line is that of the `ton` in the
+  body, in the text of the block, and it keeps its preset.
   """
   def timers(%Program{} = program), do: reach(program, &timed/2)
 
+  # Published text: M3-1 and M2-6.
   @doc """
-  Which built-in instances `program` runs (M3-1): each instance an instruction that runs a
-  built-in type runs (`Logex.FbType.rules/1`), a timer a `ton` runs among them, to
-  `{line, preset}`, as `timers/1` gives a timer's: the first such instruction in rung order,
-  its line and its preset, nil where it is no literal. It reaches into each block a `cal`
-  runs, as `timers/1` does. `Logex.Edit` reads it, whose preset rules are every built-in's,
-  and `timers/1` is the part of it that keeps time, which M2-6's event-task warning reads.
+  Returns the built-in instances that `program` runs: each instance that an instruction of
+  a built-in type runs (`Logex.FbType.rules/1`), mapped to `{line, preset}`. A timer that a
+  `ton` runs is among them.
+
+  The function gives the first such instruction in rung order, with its line and preset.
+  The preset is `nil` where it is not a literal, as with `timers/1`. It goes into each block that
+  a `cal` runs, as `timers/1` does. `Logex.Edit` reads it, for the preset rules of each
+  built-in. `timers/1` is the part of it that keeps time, which the warning of an event
+  task reads.
   """
   def presets(%Program{} = program), do: reach(program, &preset_runs/2)
 
+  # Published text: M3-1; decision 72.
   @doc """
-  Which counters `program` runs (M3-1): the part of `presets/1` whose type is a counter
-  (`Logex.FbType.rules/1`), each to `{line, preset}`, the first `ctu` or `ctd` that runs
-  it, a block's by its path. `Logex.Configuration.check/1`'s event-task warning reads it
-  (decision 72).
+  Returns the counters that `program` runs: the part of `presets/1` whose type is a counter
+  (`Logex.FbType.rules/1`). Each maps to `{line, preset}`, of the first `ctu` or `ctd` that
+  runs it. A counter in a block is named by its path. The event task warning of
+  `Logex.Configuration.check/1` reads it.
   """
   def counters(%Program{} = program), do: reach(program, &counted/2)
 
+  # Published text: M3-4.
   @doc """
-  Which one-shots `program` runs (M3-4): each storage bit `storage_bits/1` gives, to
-  `{line, symbol}`, its instruction's line and symbol, `:ons`, `:osr` or `:osf`. A storage
-  bit has one one-shot in a program that compiles; where several name it, the first in
-  rung order is given. It reaches into each block a `cal` runs, as `timers/1` does: a
-  one-shot the body runs is run too, by its storage bit's path, `s1.edge`, at the line of
-  the body's instruction, in the block's own text. `Logex.Configuration.check/1`'s
-  event-task warning reads it beside `timers/1` and `counters/1`.
+  Returns the one-shots that `program` runs. Each storage bit that `storage_bits/1` gives
+  maps to `{line, symbol}`: the line of its instruction and its symbol, `:ons`, `:osr` or
+  `:osf`.
+
+  A storage bit has 1 one-shot in a program that compiles. Where more than 1 names it, the
+  function gives the first in rung order.
+
+  The function goes into each block that a `cal` runs, as `timers/1` does. A one-shot that
+  the body runs is run also, by the path of its storage bit, `s1.edge`. Its line is that
+  of the instruction in the body, in the text of the block.
+
+  The event task warning of `Logex.Configuration.check/1` reads it, with `timers/1` and
+  `counters/1`.
   """
   def one_shots(%Program{} = program), do: reach(program, &oned/2)
 
