@@ -1,66 +1,115 @@
 defmodule Logex.Compiler do
+  # Published text: decisions 53 and 54 (a type handed in), 81, 104 and 105 (jumps, M3-5),
+  # 151 to 154 (arrays and subscripts, M5-11 and M5-12), 221 (a bit of an element), 227
+  # (initial values of reals), 351, 367, 368 and 373 (a rung that writes nothing, RV-2),
+  # 371, 430 and 432 (the loader's compile is private), 514 (the host contract). Items:
+  # M1-2, M1-3, M1-6, M2-5 and OE-1.
   @moduledoc """
-  The stages from a routine's text to a program type (M1-2, M1-3, M1-6, M2-5).
+  The compiler of logex: the stages that take the text of a routine to a program type.
 
-  `tokenize/1` and `parse/1` are `Logex.Lexer`'s and `Logex.Parser`'s. `instructionize/3`
-  takes the parse tree, first checking it against `Logex.Parser.well_formed!/1` and
-  raising `ArgumentError` on a tree no text could say (OE-1); takes the declaration lines
-  off into a tag table, with any tags declared from Elixir (`Logex.Tag.new!/4`); checks
-  every instruction against its operand signature, `instructions/0`, and every operand
-  against the table, members included; and returns `{:ok, %Logex.Program{}}`, its
-  warnings included, `{:ok, %Logex.FbType{}}` for a routine headed `function_block
-  <name>`, or `{:error, [%Logex.Diagnostic{}]}`, every mistake in the routine, in line
-  order. The function block types a routine may hold are given as its third argument,
-  each checked at full depth (decision 54). The loader alone compiles a file over types
-  it does not check again, the blocks it compiled itself in the same load (decision 371),
-  and it is this module's private code since decision 432: no token, no mark and no
-  entry a host can call reaches its own compile, so every type a host hands in, to
-  `instructionize/3`, to `Logex.compile/2`'s `types` or to the internal `loaded/2`, is
-  checked as decision 54 has it, and a closure handed in is refused, never called
-  (decision 430). Since M3-5
-  it checks a routine's labels and jumps too: each `lbl` first on its rung, one label to
-  a rung, and each `jmp` naming a label of its own routine on a later rung, one to a rung
-  (decisions 81, 104 and 105).
+  `tokenize/1` and `parse/1` are those of `Logex.Lexer` and `Logex.Parser`.
 
-  Since RV-2 (decision 351) a rung that writes nothing and jumps nowhere, none of its
-  instructions writing a tag, a member, a bit or a one-shot's storage bit or running an
-  instance, and no `jmp` on it, is refused at its line, told that a newline ends a rung,
-  so `xic start xio stop` on one line and `ote motor` on the next are never a rung that
-  does nothing and one that runs the motor whatever stop does. A rung that is a label
-  alone, `lbl done`, is taken where a `jmp` of its routine names the label: it is a
-  jump's landing, and landing on it is landing on the rung after it, or on the routine's
-  end. Where no `jmp` names it, it is a rung that writes nothing, and refused (decision
-  367); a label and a contact, `lbl done xic a`, write nothing, named or not. A rung's
-  last instruction is looked at first, so most rungs cost one clause. A rung refused as it
-  is lowered is not told this too, and one the jump checks refuse is (decision 373). A
-  rung of empty groups alone, `( )`, holds no line, and is cited at the first line it can
-  stand on, after the rung before it (decision 368).
+  ## The stages
 
-  Since M5-11 (decision 151) an operand may be an element of an array, `temps[3]`, each
-  subscript a literal within its dimension, refused at its line otherwise, read and written
-  as a tag of its elements' type and lowered to `{:element, line, array, index, name}`,
-  its subscripts' values and its name as written; an array whole is no operand. Since
-  M5-12 (decision 152) a subscript may be an integer tag of any width, `weights[slot]` or
-  `grid[1,c]`, declared and of an integer type, a literal beside it judged as before,
-  lowered to `{:element_at, line, array, index, dims, name}`, each subscript a literal's
-  value or the tag's `{:name, line, tag}`, which a scan checks against `dims` (decision
-  153); one is refused as a one-shot's storage bit or a pulse coil's pulse bit, as a bit
-  whose number a tag holds is (decision 154). Since decision 221 a bit of an
-  element, `faults[2].3` or `faults[2].[n]`, is a bit as a tag's is, by every rule of a
-  tag's bit, its container the element's own operand, `{:bit, line, {:element, ...}, n,
-  mask, name}`. Since decision 227 a routine of real tags is warned of each real initial
-  value its declaration lines write with more digits than its real keeps
-  (`Logex.Warnings.initials/2`), read from the parse tree, which keeps each spelling.
+  `instructionize/3` takes the parse tree and does these steps:
+
+  1. It checks the tree with `Logex.Parser.well_formed!/1`. A tree that no text can give
+     raises `ArgumentError`.
+  2. It takes the declaration lines into a tag table, with each tag declared from Elixir
+     (`Logex.Tag.new!/4`).
+  3. It checks each instruction against its operand signature, `instructions/0`, and each
+     operand against the table, members included.
+
+  | Result | When |
+  |---|---|
+  | `{:ok, %Logex.Program{}}`, with its warnings | The routine is correct |
+  | `{:ok, %Logex.FbType{}}` | The routine is correct and starts with `function_block <name>` |
+  | `{:error, [%Logex.Diagnostic{}]}` | The routine has errors: every error, in line order |
+
+  The third argument of `instructionize/3` gives the function block types that the routine
+  can hold. The compiler checks each of them at full depth.
+
+  Only the loader compiles a file over types that it does not check again: the blocks that
+  it compiled in the same load. That compile is private to this module. No token, no mark
+  and no function that a host can call reaches it. So the compiler checks each type that a
+  host gives to `instructionize/3`, to the `types` option of `Logex.compile/2` or to the
+  internal `loaded/2`. It refuses a function given as a type, and never calls it.
+
+  ## Labels and jumps
+
+  The compiler also checks the labels and jumps of a routine:
+
+  - A `lbl` is first on its rung.
+  - A rung has 1 label or none.
+  - A `jmp` names a label on a later rung of the same routine.
+  - A rung has 1 `jmp` or none.
+
+  ## A rung that writes nothing
+
+  The compiler refuses a rung that writes nothing and jumps nowhere. In such a rung:
+
+  - No instruction writes a tag, a member, a bit or the storage bit of a one-shot.
+  - No instruction runs an instance.
+  - No `jmp` is on the rung.
+
+  The message is at the line of the rung. It states that a newline ends a rung.
+
+  This rule finds a divided rung. For example, `xic start xio stop` on 1 line and
+  `ote motor` on the next line are not accepted. They are a rung that does nothing and a
+  rung that runs the motor in all states of `stop`.
+
+  | Rung | Result |
+  |---|---|
+  | A label only, `lbl done`, that a `jmp` of its routine names | Accepted. A jump stops on it. That is the same as a stop on the next rung, or at the end of the routine |
+  | A label only that no `jmp` names | Refused: it writes nothing |
+  | A label and a contact, `lbl done xic a`, named or not | Refused: it writes nothing |
+
+  The compiler looks at the last instruction of a rung first, so most rungs cost 1 clause.
+  A rung that the compiler refuses as it lowers it does not get this second message. A rung
+  that the jump checks refuse does get it. A rung of empty groups only, `( )`, holds no
+  line. Its message is at the first line that it can be on, after the rung before it.
+
+  ## Elements of arrays
+
+  An operand can be an element of an array, such as `temps[3]`. The compiler reads and
+  writes it as a tag of the type of the elements. A full array is not an operand.
+
+  | Subscript | Rule | Lowered to |
+  |---|---|---|
+  | A literal | It must be within its dimension. If not, the compiler refuses it at its line | `{:element, line, array, index, name}`, with the values of the subscripts and the name of the source |
+  | A tag, `weights[slot]` or `grid[1,c]` | The tag must be declared, of an integer type of any width. A literal beside it is judged as a literal | `{:element_at, line, array, index, dims, name}`. Each subscript is the value of a literal or the `{:name, line, tag}` of the tag |
+
+  A scan checks the subscript of a tag against `dims`. An element with such a subscript
+  cannot be the storage bit of a one-shot or the pulse bit of a pulse coil. A bit whose
+  number a tag holds cannot be them either.
+
+  A bit of an element, `faults[2].3` or `faults[2].[n]`, is a bit as the bit of a tag is. It
+  follows each rule of the bit of a tag, and its container is the operand of the element,
+  `{:bit, line, {:element, ...}, n, mask, name}`.
+
+  ## Warnings on initial values
+
+  The compiler gives a warning for each initial value of a `real` or `lreal` tag that has
+  more digits than its type keeps. It reads them from the parse tree, which keeps each
+  spelling (`Logex.Warnings.initials/2`).
+
+  ## Who calls the compiler
 
   A host compiles through `Logex.compile/2`, `Logex.compile_file/1` and
-  `Logex.compile_files/1`, which since decision 432 are this module's `compile/2`,
-  `compile_file/1` and `compile_files/1`, internal, delegated: the loader is here, so that
-  its own compile of a file over the blocks it compiled itself is private, reached only
-  from `compile_file/1` and `compile_files/1`, which take paths, through private
-  functions and no closure. The stage functions stay public for the front end's golden
-  record, the Elixir-side declarer and the naming test; `signature/2` for the walks
-  (`Logex.Walk`), which look an instruction's slots up here; and `lowered?/1` and
-  `recompiled/4` for the check of a type given (`Logex.FbType.user?/1`, decision 54).
+  `Logex.compile_files/1`. They delegate to the internal `compile/2`, `compile_file/1` and
+  `compile_files/1` of this module. The loader is in this module so that its own compile of
+  a file, over the blocks that it compiled, is private. Only `compile_file/1` and
+  `compile_files/1` reach it. They take paths, and they reach it through private functions
+  and no function value.
+
+  These stage functions stay public:
+
+  - The stages: for the golden record of the front end, the declarer of tags from Elixir
+    and the naming test.
+  - `signature/2`: for the walks (`Logex.Walk`), which look up the slots of an instruction
+    here.
+  - `recompiled/4`: for the check of a type that is given (`Logex.FbType.user?/1`).
+  - `lowered?/1`: the definition of a compiled body.
 
   Outside the host contract, this module takes logex's own data unguarded, and anything
   else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
@@ -257,12 +306,14 @@ defmodule Logex.Compiler do
            do: {symbol, true}
          )
 
+  # Published text: M2-5 (`cal`'s signature is its block's).
   @doc """
-  The mnemonic table: each lowercase mnemonic to its IR symbol and operand signature, or
-  for `cal` the marker `:block`, since its signature is the block's (M2-5; `signature/2`).
+  Returns the table of mnemonics. Each mnemonic in lowercase maps to its IR symbol and its
+  operand signature. `cal` maps to the marker `:block`, because its signature is the
+  signature of the block (`signature/2`).
 
-  Every key must have a `### \\`mnemonic\\`` stanza in `docs/naming.md`;
-  `Logex.NamingTest` enforces it.
+  Each key must have a `### \`mnemonic\`` stanza in `docs/naming.md`.
+  `Logex.NamingTest` makes sure of this.
   """
   def instructions, do: @instructions
 
@@ -272,22 +323,28 @@ defmodule Logex.Compiler do
                   into: %{},
                   do: {symbol, signature}
 
+  # Published text: decision 53 (instances name their types), M2-4 and M2-5.
   @doc """
-  The slots of an instruction of the IR, `{symbol, line, operands}`: one `{access, type}`
-  per operand, in order, its mnemonic's signature in `instructions/0`. The one walk that
-  reads a program's IR for what each operand does, `Logex.Walk`, which `Logex.Warnings`
-  and `Logex.Edit` read, looks every instruction's slots up here, never in a table of its
-  own (M2-5, M2-4).
+  Returns the slots of an instruction of the IR, `{symbol, line, operands}`.
 
-  The slots are per instruction, given `tags`, the tag table of the program that holds it,
-  so that an instruction's slots may depend on what its operands name: a `cal`'s are its
-  instance's type's, `Logex.FbType.signature/1`'s, the instance first and then a slot per
-  formal, so a var_output it fills is written. In a compiled program or body, whose
-  instances name their types (decision 53), the table is `Logex.Program.typed_tags/1`'s,
-  each instance's type itself.
-  Total: an instruction no mnemonic gives, a `cal` of anything that is no user block's
-  instance in `tags`, or anything else that is not an instruction, which only a program
-  built by hand can hold, has none.
+  A slot is `{access, type}`. There is 1 slot for each operand, in order: the signature of
+  the mnemonic in `instructions/0`. `Logex.Walk` reads the IR of a program for what each
+  operand does, and `Logex.Warnings` and `Logex.Edit` use it. It looks up the slots of
+  each instruction here. It has no separate table.
+
+  The slots depend on the instruction and on `tags`, the tag table of the program that holds
+  it. So the slots of an instruction can depend on what its operands name. The slots of a
+  `cal` are those of the type of its instance (`Logex.FbType.signature/1`): the instance
+  first, then 1 slot for each formal. So a `var_output` that the block fills is written. In
+  a compiled program or body, the instances name their types. There, the table is that of
+  `Logex.Program.typed_tags/1`, with the type of each instance.
+
+  The function is total. These have no slots, and only a program built by hand can hold
+  them:
+
+  - An instruction that no mnemonic gives.
+  - A `cal` of a thing that is not an instance of a user block in `tags`.
+  - Any other value that is not an instruction.
   """
   def signature({:cal, _line, [{:name, _, instance} | _]}, tags) when is_map(tags),
     do: block_slots(Map.get(tags, instance))
@@ -309,28 +366,40 @@ defmodule Logex.Compiler do
 
   defp element_slots(_no_array), do: []
 
+  # Published text: decisions 28 (OE-1) and M2-5.
   @doc """
-  Lowers a parse AST to a `%Logex.Program{}`: its leading declaration lines become the tag
-  table (`Logex.Declarations`), and every other rung is lowered to the IR, each instruction
-  checked against its operand signature.
+  Lowers a parse AST to a program type.
 
-  Returns `{:ok, %Logex.Program{}}`, where an instruction in `rungs` is
-  `{symbol, line, operands}`, or `{:error, diagnostics}`: every `%Logex.Diagnostic{}` in
-  the routine, in line order. `declared` is a list of `%Logex.Tag{}` built in Elixir with
-  `Logex.Tag.new!/4`, entered in the table before the source's own.
+  The leading declaration lines become the tag table (`Logex.Declarations`). The compiler
+  lowers each other rung to the IR, and checks each instruction against its operand
+  signature.
 
-  After a word that cannot start an instruction (an unknown word, an old branch keyword, or
-  a number), the words after it are skipped up to the next instruction or branch group, so
-  its would-be operands are not each reported as unknown instructions too. An instruction's
-  operands stop early at an instruction or a branch group, which is then lowered as usual.
-  So too a declaration line refused for its type word, one no compile knows or a block
-  that would hold the block being compiled, declares nothing, and its name's uses are not
-  each reported as undeclared (M2-5): a misspelled block name is one message.
+  It returns one of these:
 
-  The routine is checked first, against `Logex.Parser.well_formed!/1`: a tree that
-  `Logex.Parser.parse/1` could not have produced, such as an empty group, a literal that
-  is no integer or a rung over two lines, raises `ArgumentError`, a host mistake, since no
-  source text says it and no diagnostic could cite it (OE-1). Then `declared`.
+  - `{:ok, %Logex.Program{}}`, where an instruction in `rungs` is
+    `{symbol, line, operands}`.
+  - `{:ok, %Logex.FbType{}}`, for a routine that starts with `function_block <name>`.
+  - `{:error, diagnostics}`: each `%Logex.Diagnostic{}` of the routine, in line order.
+
+  `declared` is a list of `%Logex.Tag{}` that you build in Elixir with `Logex.Tag.new!/4`.
+  Their entries go into the table before those of the source. `types` gives the function
+  block types that the routine can hold.
+
+  ## One message for 1 error
+
+  | Error | What the compiler does |
+  |---|---|
+  | A word that cannot start an instruction: an unknown word, an old branch keyword or a number | It skips the words up to the next instruction or branch group. So the operands of the word do not get messages as unknown instructions |
+  | The operands of an instruction stop early, at an instruction or a branch group | It lowers that instruction or group as usual |
+  | A declaration line with a type word that no compile knows, or a block that holds the block that is compiled | The line declares nothing. The uses of its name do not get messages as not declared. So a block name with a wrong spelling gives 1 message |
+
+  ## A routine that is not a tree
+
+  The compiler first checks the routine with `Logex.Parser.well_formed!/1`. A tree that
+  `Logex.Parser.parse/1` cannot return raises `ArgumentError`. Examples are a group with no
+  legs, an integer literal that holds no integer and a rung on 2 lines. It is a wrong
+  argument of the host: no source text gives it, and no diagnostic can point to it. The
+  compiler checks `declared` after the routine.
   """
   def instructionize(routine, declared \\ [], types \\ []),
     do: instructionized(Logex.Parser.well_formed!(routine), declared, library!(types))
@@ -379,25 +448,41 @@ defmodule Logex.Compiler do
        externals(kind, tags) ++ errors ++ calls ++ paths ++ jumps(rungs, kind)}
   end
 
+  # Published text: decisions 54 (a type's body is its source's), 432 and 436.
   @doc """
-  The body a function block's source text compiles to (decision 54): `{:ok, body}`, the
-  `%Logex.Program{}` `Logex.compile/2` gives as the type's `body` for `source` under the
-  name `name`, as an outermost type's table holds it (`Logex.FbType.held/1`), or `:error`
-  where the text is no such block's, does not lex or parse, or gives any diagnostic.
-  `held` are the user block types its declaration lines may name, by name, each as it
+  Returns the body that the source text of a function block compiles to.
+
+  The result is `{:ok, body}`. The body is the `%Logex.Program{}` that `Logex.compile/2`
+  gives as the `body` of the type for `source` under the name `name`. It has the form that
+  the table of an outermost type holds (`Logex.FbType.held/1`). The result is `:error` if
+  the text is not such a block,
+  does not lex or parse, or gives a diagnostic.
+
+  `held` gives the user block types that the declaration lines can name, by name, each as it
   reads inside the table that holds it (`Logex.FbType.within/2`).
 
-  Those types are trusted, as checked already: none is checked, marked for recursion or
-  compared with another version, and no table is built, so each instance's tag names its
-  type and `blocks` is empty. So nothing it gives holds a type it trusted, none of its
-  rungs, and a compile handed the body as a type checks it (decision 436, since decision
-  432). A type whose text names one `held` lacks, its own name among them, gives the
-  diagnostic a compile gives for an unknown type. `declared` are the block's members
-  declared from Elixir, which a block `instructionize/3` built keeps no text for; a tag
-  among them no host could give is `:error`. `source` and `file` are nil, and so is each
-  warning's file: they are the caller's to give. It is how
-  `Logex.FbType.check/2` asks that each type a compile is given be the one its source
-  gives, once a type, in time linear in the source and the members of the types it names.
+  The function trusts these types as checked:
+
+  - It does not check them, mark them for recursion or compare them with a different
+    version.
+  - It builds no table. So the tag of each instance names its type, and `blocks` is empty.
+
+  So the result holds no type that the function trusted, and none of its rungs. A compile
+  that gets the body as a type checks it.
+
+  A text can name a type that `held` does not have, its own name among them. It gives the
+  diagnostic that a compile gives for an unknown type.
+
+  `declared` are the members of the block that are declared from Elixir. A block that
+  `instructionize/3` built keeps no text for them. A tag among them that no host can give
+  makes the result `:error`.
+
+  `source` and `file` of the body are `nil`, as is the file of each warning. The caller
+  gives them.
+
+  `Logex.FbType.check/2` uses this function. It makes sure that each type that a compile
+  gets is the one that its source gives, 1 time for each type. The time is linear in the
+  source and in the members of the types that the source names.
   """
   def recompiled(source, name, held, declared \\ [])
 
@@ -445,32 +530,52 @@ defmodule Logex.Compiler do
 
   defp rebuilt(_kind, _name, _lowered, _diagnostics), do: :error
 
+  # Published text: decisions 54 and 197, M2-5 and M6-1.
   @doc """
-  Whether `body`'s rungs, tags and warnings are exactly what `instructionize/3` gives for
-  some text over that tag table (M2-5): every rung lowers again, through the checks a
-  compile makes, to itself, with no diagnostic; the one-per-bit, one-per-timer and
-  one-per-instance rules and the path after a `ton` hold; each timer's preset is the
-  number on the `ton` that runs it; the rungs are on rising lines, each on one line, after
-  the declarations; the warnings are the ones its rungs give, a file aside; and since
-  decision 197 its `units` are the ones its tags give (`Logex.Program.units/1`), and since
-  M6-1 its `retained` (`Logex.Program.retained/1`). Its tag
-  table is its tags with each instance's type itself (`Logex.Program.typed_tags/1`): a
-  tag naming a type its `blocks` does not hold, or an entry that is no `%Logex.Tag{}`,
-  makes it no compiled body.
+  Returns `true` if the rungs, tags and warnings of `body` are what `instructionize/3`
+  gives for some text over that tag table. The answer is `true` only if all these are true:
 
-  It is the definition of a compiled body, as `Logex.Parser.well_formed!/1` is of a parse
-  tree, which every type given to a compile or to `Logex.Tag.new!/4` has. Until decision
-  54 it was the check `Logex.FbType.user?/1` made of a type's body; that check now asks
-  more, that the body be the one its own source text compiles to (`recompiled/4`), which
-  implies this, so nothing calls it on the way in. It expects its tag table checked
-  already, every tag under its own name and every instance's type, once each held type is
-  given, the built-in `ton` or a type the table of a type `Logex.FbType.user?/1` takes
-  holds, its members what `Logex.FbType.of/1` gives. Over such a table it is total, `true`
-  or `false` and never an exception, and so it is for a value that is no
-  `%Logex.Program{}`, or whose rungs, tags, blocks or warnings are no list, map, map and
-  list, or whose tags are a struct. A direct call given another table, such as a tag under
-  a key that is no string or an instance whose type's members are no list of members, may
-  raise.
+  - Each rung lowers again, through the checks of a compile, to itself, with no diagnostic.
+  - The rules of 1 use for each bit, each timer and each instance hold, and the path after
+    a `ton` holds.
+  - The preset of each timer is the number on the `ton` that runs it.
+  - The line numbers of the rungs rise. Each rung is on 1 line. The rungs are after the
+    declarations.
+  - The warnings are those that its rungs give. The file is not compared.
+  - Its `units`, `reals`, `arrays` and `retained` are those that its tags give
+    (`Logex.Program.units/1`, `Logex.Program.retained/1`).
+
+  Its tag table is its tags with the type of each instance
+  (`Logex.Program.typed_tags/1`). A tag that names a type that `blocks` does not hold, or
+  an entry that is not a `%Logex.Tag{}`, makes it not a compiled body.
+
+  This function is the definition of a compiled body, as `Logex.Parser.well_formed!/1` is
+  of a parse tree. Each type that a compile or `Logex.Tag.new!/4` gets has such a body. The
+  check of `Logex.FbType.user?/1` asks more: the body must be the one that its source text
+  compiles to (`recompiled/4`), which includes this. So logex does not call this function
+  on a type that comes in.
+
+  ## The tag table that it expects
+
+  The function expects a tag table that is checked already:
+
+  - Each tag is under its own name.
+  - After each held type is given, each instance has a built-in type, or a type from the
+    table of a type that `Logex.FbType.user?/1` accepts.
+  - The members of each such type are those that `Logex.FbType.of/1` gives.
+
+  Over such a table the function is total: it returns `true` or `false` and raises no
+  exception. It is also total for these values:
+
+  - A value that is not a `%Logex.Program{}`.
+  - A program whose rungs, tags, blocks or warnings are not a list, a map, a map and a
+    list.
+  - A program whose tags are a struct.
+
+  A direct call with a different table can raise. 2 examples of such a table:
+
+  - A tag is under a key that is not a string.
+  - The members of an instance type are not a list of members.
   """
   def lowered?(
         %Program{
