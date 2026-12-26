@@ -24461,6 +24461,42 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   `-0.0` as `0.0`, `new!/1` taking it. The old text said what `entries!/1` takes is exactly
   what `read/1` reads back. The new text lists the three.
 
+  **DOC-2 as built, piece 6** (2026-12-26, branch `rv47` over `b4112b4`). The
+  `@moduledoc`, `@doc` and `@typedoc` text of `Logex.Runner`, rewritten; the other modules
+  under `lib/logex/runner/` publish no text but the clocks, which are piece 7's. No code
+  and no code comment changed but a comment above each text naming the decisions it cited.
+  About 19,000 words before and 20,400 after, as compiled. `scripts/prose.exs --kind
+  reference` passes it. The pins of the accept's cost heading and of the trip notice
+  during a restart's wait in `runtime_test.exs` changed with it. The history of each rule
+  left the text, and with it the old scan ratios of a large array, which the runtime's own
+  figures no longer give, a warm start's 7.2 s, lower than the match it holds, and each
+  comparison with Logix that gave no source.
+
+  Text that was wrong or stale, mended, the first 4 run:
+
+  - At most one round was said to run in a clock millisecond; a change of a trigger adds
+    rounds.
+  - With no untimed program a round was said to come only at a due time or when a device
+    changes a trigger; a force, a restart and the logic bring one too.
+  - The child spec's shutdown, in the moduledoc, left out the 2 write limits more of a
+    runner given `forces:`.
+  - `start_link/1`'s `{:retain, reason}` was for a failed write alone; a cold start's copy
+    and a warm start's match past the limit give it too. Its `:io_init` reasons left out a
+    first read's `{:error, reason}` and an address of no input point.
+  - A restart was said to put every other global back to its initial value; a warm restart
+    keeps the retained ones. A retained timer was said to resume from its last scan's
+    `now`; it takes the resource's `now` at the restart.
+  - A latched device was said to write nothing more; it writes again a 0 its adapter did
+    not take.
+  - `status/1`'s `copy` was nil where the start dropped nothing; a cold start over a store
+    a warm start refuses names its copy, though it drops nothing.
+  - The accept's cost was 4.2 s where `Logex.Configuration.Edit`, whose cost it is, gives
+    4.1 s.
+
+  The meaning review was the writer's own, the new text read whole against the old: a
+  dozen sentences that claimed more or less than the old ones were mended. No separate
+  reviewer ran. No code defect was found.
+
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run
 by hand and in CI (549); `-Wunmatched_returns` on beside the flags as built, the 24 sites
