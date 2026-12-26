@@ -24395,6 +24395,11 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   - A prune dropped what "a kept instance" held undeclared; it drops it from an instance
     the edit retyped too.
 
+  A meaning review found ten sentences that claimed more or less than the code does: the
+  refusals of a held point read as refusals of any connection, a list that read as
+  complete, `ctud` left out of the blocked counters and the rest of that kind. All are
+  mended.
+
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run
 by hand and in CI (549); `-Wunmatched_returns` on beside the flags as built, the 24 sites

@@ -348,8 +348,8 @@ defmodule Logex.Edit do
 
   ## Pulse coils
 
-  The storage bit of a pulse coil follows every rule of a one-shot. Its `osr` or `osf` sets
-  no pulse at the next scan that runs it, and it still writes its 2 bits. The switch lists
+  The storage bit of a pulse coil follows every rule of a one-shot. The `osr` or `osf` of a
+  listed coil sets no pulse at the next scan that runs it, and it still writes its 2 bits. The switch lists
   the coil in these cases:
 
   - The edit adds the coil.
@@ -487,7 +487,7 @@ defmodule Logex.Edit do
   | `:dn_drops`, `:dn_rises` | `{acc, pre}`, as `ton` counts them, a negative `.acc` as 0. For a counter, `{cv, pv}` | a switch |
   | `:resumed` | the time in ms that is not caught up: `last` moves on by that many. It is the time that the program that stops, which does not run the timer, held the instance. Or a resume that was given back is given back in turn | a switch |
   | `:resume_undone` | the ms of the resume that the last switch of this edit made: `last` moves back by that many | a switch |
-  | `:ons_blocked` | the value of the storage bit, unchanged. Its `ons` passes no power at the next scan that runs it, and its `osr` or `osf` sets no pulse. For an edge memory, its value. Its `ctu`, `ctd` or `tp` counts no edge at that scan | a switch |
+  | `:ons_blocked` | the value of the storage bit, unchanged. Its `ons` passes no power at the next scan that runs it, and its `osr` or `osf` sets no pulse. For an edge memory, its value. Its `ctu`, `ctd`, `ctud` or `tp` counts no edge at that scan | a switch |
   | `:held` | for an output that the next program shows, the value of the state, which its next scan gives. It can differ from the value that the point holds until that scan. If not, the value that the point received last | every step but a cancel from accept |
   | `:unwritten` | the value that it keeps: a member input that the program that stops writes and the program that starts does not | a switch |
   | `:pruned` | the value that it had | assemble, cancel |
@@ -530,8 +530,8 @@ defmodule Logex.Edit do
 
   ## Function blocks
 
-  An instance of a user function block keeps its type if the block keeps its name. Also, each
-  member that both versions declare must keep its kind, at any depth. So an edit can change the
+  An instance of a user function block keeps its type if the block keeps its name and each
+  member that both versions declare keeps its kind, at any depth. So an edit can change the
   body of a block and the sequence and roles of its members. It can also add or drop members.
 
   logex refuses a member whose kind changes. It cites the member by its path, at the line of

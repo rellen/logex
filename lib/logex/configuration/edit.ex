@@ -89,12 +89,12 @@ defmodule Logex.Configuration.Edit do
   A warning in the candidate does not stop the accept.
 
   The accept also refuses some connections with a held point, as
-  [A held point stays held](#module-a-held-point-stays-held) says. These are the cases:
+  [A held point stays held](#module-a-held-point-stays-held) says. These are the cases, for
+  the `var_output` that a switch sets to hold the point:
 
-  - The hold of the point must set a `var_output` whose type is not the type of the point.
-  - The hold must set a `var_output` that a rung of its program reads.
-  - The hold must set a `var_output` that the configuration that starts also wires to a
-    different point.
+  - Its type is not the type of the point.
+  - A rung of its program reads it.
+  - The configuration that starts also wires it to a different point.
 
   A refusal of a connection of the candidate is at its line, among the other refusals. A
   refusal of a connection of the running configuration that an untest holds comes after the
@@ -259,7 +259,7 @@ defmodule Logex.Configuration.Edit do
   A program that stops can write a `var_output` that the program that starts does not. A
   connection can copy it out, and it then copies out a frozen value. So its point holds too.
 
-  Each `var_output` of a kept instance is also reported by its path, as
+  Each held `var_output` of a kept instance is also reported by its path, as
   `Logex.Edit` reports it. So a held point is named 2 times: as the point that the operator
   sees, and as the output that the programmer changed.
 
@@ -276,7 +276,7 @@ defmodule Logex.Configuration.Edit do
   So the point holds, as the forecast and every report say, until a rung writes the
   `var_output`.
 
-  This applies to these:
+  These include:
 
   - A `var_output` that the candidate wires for the first time, in a kept instance.
   - A `var_output` in an instance that the switch adds or retypes.
@@ -323,7 +323,8 @@ defmodule Logex.Configuration.Edit do
   ### A `var_output` of a different type
 
   A `var_output` whose type is not the type of its point cannot hold every value of the
-  point. So accept refuses its connection. This includes a connection of a point of the
+  point. So accept refuses a connection where a hold must set such a `var_output`. This
+  includes a connection of a point of the
   [previous kind](#module-a-point-that-a-new-connection-copies-out). The message says that
   the candidate holds the global, or that an untest holds it.
 
@@ -339,7 +340,8 @@ defmodule Logex.Configuration.Edit do
 
   - A read of the tag in any slot that reads, for example by a compare, an add or a move.
   - For an element of an array: a read of `o[1]`, of `o[i]`, or of any element through a tag
-    subscript. A read of a bit of it, such as `w.3`, counts too.
+    subscript.
+  - A read of a bit of the `var_output`, such as `w.3`.
   - A read of the tag as a tag subscript or a bit number in any slot, a slot that writes
     included: `xic a[idx]`, `ote o[idx]` or `xic w.[n]`.
   - For an array `var_output` held whole: a read of any element of it.
@@ -368,8 +370,8 @@ defmodule Logex.Configuration.Edit do
 
   ### A `var_output` wired to 2 points
 
-  The accept refuses a connection whose `var_output`, or an element of it, the configuration
-  that starts also wires to a different point. For example, `m1.aux` is held at the 0 of
+  The accept refuses a connection that would hold a point, if the configuration that starts
+  also wires its `var_output`, or an element of it, to a different point. For example, `m1.aux` is held at the 0 of
   `k3` and wired to `k2` at 1. Such a hold moves `k2` while every report says only that `k3`
   holds, so the accept refuses it:
 
@@ -456,7 +458,7 @@ defmodule Logex.Configuration.Edit do
   | `:instance_back` | instance | its program type: back from aside as it was set aside, its timers resumed | a switch |
   | `:instance_pruned` | instance | its program type: its state dropped | assemble, cancel, and a first test for what a superseded edit set aside |
   | `:added` | global | the initial value at which it starts | a switch |
-  | `:initial_changed` | global | `{old, new}`: the running value stays until a restart | a switch |
+  | `:initial_changed` | global | `{old, new}`: the running value stays until a restart, and a warm restart keeps a retained global | a switch |
   | `:retain_added` | global | the value that it holds, which a warm restart then keeps. Nothing is written | a switch |
   | `:retain_removed` | global | the value that it holds, which a warm restart then does not keep. Nothing is written | a switch |
   | `:pruned` | global | the value that it had | assemble, cancel, and a first test for what a superseded edit kept unused |
