@@ -277,6 +277,8 @@ connection. The outputs of each cycle give each held point the value that it hol
 - A test, an untest, an assemble and a cancel after an untest, done while the runner is
   tripped, write the [store](glossary.md#store) before they return. [The
   store](store.md#when-the-runner-writes-the-store) gives the rules.
+- Such a step that stops retaining a value first keeps [a numbered
+  copy](store.md#the-numbered-copies) of the store.
 
 [The runner](runner.md) gives the rules of the rounds, the trip and the subscribers.
 

@@ -4,7 +4,8 @@ defmodule Logex.Runner.Store do
   # Decision 515 (d), RV-25: the store's writes while a runner runs and as it ends.
   # Internal.
   # A write of the whole store at a trip, a stop, a cold restart and an edit's step while
-  # tripped (decision 705), and the period's, on a grid from the start, handed to
+  # tripped (decision 705), its copy first where the step stops retaining a value
+  # (decision 714), and the period's, on a grid from the start, handed to
   # `Logex.Runner.Writer`; each write's failure reported in `status/1` and to the
   # subscribers (decisions 275, 276 and 391).
 
@@ -52,6 +53,10 @@ defmodule Logex.Runner.Store do
   # An event's write of the store, the owed copy first where one is (decision 360).
   defp store_written(%{owed: nil, at: path}, text, ms), do: Writer.written(path, text, ms)
   defp store_written(%{owed: owed, at: path}, text, ms), do: Writer.stored(path, text, owed, ms)
+
+  # Decision 714: a copy owed of a store that no longer stands is owed no more.
+  defp noted({:absent, result}, at, %{retain: retain} = state),
+    do: noted(result, at, %{state | retain: %{retain | owed: nil}})
 
   # Decision 391 (RV-11): a write that lands is the store's age, `written_at`, the last
   # write neither failed nor unknown.
@@ -104,6 +109,41 @@ defmodule Logex.Runner.Store do
 
     {{:error, {:retain, reason}}, %{state | retain: %{retain | failed: reason, unknown: nil}}}
   end
+
+  # Decision 714: an edit's step while tripped that stops retaining a value, one the
+  # resource before it retained and the resource after it does not, would write the store
+  # without it, so the store as it stands is first owed a copy, `:standing`, made by the
+  # step's write under decision 360's rules: the next `.dropped.<n>` (decision 418), none
+  # where the highest holds the same bytes (decision 456), and a copy that fails writes no
+  # store and stays owed, every later write making it first. A copy a start still owes is
+  # left as it is: no write has replaced the store since, so it is the store as it stands.
+  def copy_owed(%{retain: nil} = state, _held), do: state
+
+  def copy_owed(state, held),
+    do: owing(dropped?(Runtime.retained(held), Runtime.retained(state.runtime)), state)
+
+  defp owing(false, state), do: state
+
+  defp owing(true, %{retain: %{owed: nil} = retain} = state),
+    do: %{state | retain: %{retain | owed: :standing, copy: nil}}
+
+  defp owing(true, state), do: state
+
+  # Every value the first image holds, held by the second: a global by its name, and an
+  # instance's by its name, its program's and its path, so that an instance made another
+  # program type, its values new ones, holds none of the old.
+  defp dropped?(before, now), do: not MapSet.subset?(values_of(before), values_of(now))
+
+  defp values_of(%{globals: globals, instances: instances}),
+    do:
+      MapSet.new(
+        Map.keys(globals) ++
+          for(
+            {name, %{program: program, values: values}} <- instances,
+            path <- Map.keys(values),
+            do: {name, program, path}
+          )
+      )
 
   # A runner given a store writes it every `retain_period:` ms, on a grid from its start on
   # its clock, as a periodic task's due times are, a due time passed while it was busy or

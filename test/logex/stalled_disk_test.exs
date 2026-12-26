@@ -272,6 +272,14 @@ defmodule Logex.StalledDiskTest do
   end
 
   # The runner's status once a period's write has answered and been taken.
+  # The store as it stands before a step, or taken away, as File.read/1 gives it.
+  defp stored_as(true, store), do: File.read(store)
+
+  defp stored_as(false, store) do
+    File.rm!(store)
+    File.read(store)
+  end
+
   defp written(runner), do: written_status(Runner.status(runner), runner)
 
   # Decision 391 (RV-11), the leave for a timed-out write reported failed: the write past
@@ -611,6 +619,44 @@ defmodule Logex.StalledDiskTest do
 
       :sys.resume(server)
       assert Runner.stop(runner) == :ok
+    end
+
+    # Decision 714: the tally's count no longer retained, so that the step copies the
+    # store first, or finds none standing; the write cut is told by the file it was in.
+    for {title, standing, unknown} <- [
+          {"the copy of the store it drops from, the copy unknown and the store as it was", true,
+           ".dropped.1"},
+          {"its store's write where no store stands, the store unknown", false, ""}
+        ] do
+      test "an edit's test step while tripped that stops retaining, the disk stalled in " <>
+             title,
+           %{tmp_dir: dir} do
+        rig = rig(dir, forces: nil)
+        {:ok, runner} = Runner.start_link(rig.opts)
+        eye(rig, 1)
+        Sim.fail(rig.panel, :read, {:error, :eio})
+        Manual.advance(rig.clock, 10)
+        assert %{status: :tripped} = Runner.status(runner)
+        stored = stored_as(unquote(standing), rig.store)
+
+        {:ok, plain} =
+          Logex.compile(String.replace(@tally, "retain ", ""), name: "tally")
+
+        {:ok, config} = Configuration.compile("plant", @plant, %{"tally" => plain})
+        assert {:ok, _forecast} = Runner.accept(runner, config)
+        server = held()
+
+        {took, answer} = timed(fn -> Runner.test(runner) end)
+        assert {:ok, _report} = answer
+        assert took >= @limit and took < @answers
+
+        assert %{retain: %{failed: nil, unknown: unknown, copy: nil}} = Runner.status(runner)
+        assert unknown == rig.store <> unquote(unknown)
+        assert :prim_file.read_file(rig.store) == stored
+
+        :sys.resume(server)
+        assert Runner.stop(runner) == :ok
+      end
     end
 
     test "a period's write that does not end within its limit is reported :timeout, and " <>

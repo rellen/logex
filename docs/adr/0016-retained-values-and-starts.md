@@ -38,7 +38,7 @@ each change.
 ## Date
 
 2026-10-27, the date of decisions 266 to 284, from the design of retained values. The
-first decision of the record, 69, is of 2026-10-14. The last, 705, is of 2026-12-25.
+first decision of the record, 69, is of 2026-10-14. The last, 714, is of 2026-12-25.
 
 ## Context
 
@@ -165,7 +165,8 @@ The runner writes the store each `retain_period:`, 1000 ms by default, but not w
 tripped (decision 275). It also writes it at a trip, and at a cold restart before it reads
 a device (decision 317). It writes it at each orderly exit (decisions 316, 327 and 328). A
 fresh start with `start: :cold` writes it before it opens a device (decision 291). A step
-of an online edit of a tripped runner writes it too (decision 705).
+of an online edit of a tripped runner writes it too (decision 705). It first copies the
+store if a value goes (decision 714).
 
 A crash cannot run code, so it writes nothing (decision 292). A write each round costs the
 [share](../../guides/reference/glossary.md#share) of the round and wears a flash card. So a
@@ -226,7 +227,7 @@ Section 7 gives the other options of each decision.
 
 ## The decisions that this record sums up
 
-This record sums up 56 decisions of
+This record sums up 57 decisions of
 [`docs/organisation.md`](../organisation.md#7-decisions):
 
 - 69, 75, 274, 279, 305, 313 and 319: the first scan and its edges.
@@ -234,7 +235,7 @@ This record sums up 56 decisions of
 - 266 to 270, 280 to 283, 294 to 299, 301 to 304, 306, 379 and 383: what a program marks.
 - 271, 272 and 284: the table of starts, the output points and a value that trips the
   plant.
-- 275, 291, 292, 316, 317, 321 to 328, 342 and 705: the writes of the store.
+- 275, 291, 292, 316, 317, 321 to 328, 342, 705 and 714: the writes of the store.
 
 Later decisions replace parts of the first decisions:
 

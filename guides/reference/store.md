@@ -57,7 +57,7 @@ command in that directory.
 | A write at an event | The write of a [trip](glossary.md#trip), a stop, a shutdown, a [cold restart](glossary.md#cold-restart), a fresh start, or an [online edit](glossary.md#online-edit) step during a trip |
 | The write limit | The limit of real time for each read and each write of the store: the option `write_limit:`, 5000 ms if not set |
 | A refusal | An `ArgumentError` that a fresh start raises because of the store. Its message has 1 line for each problem. |
-| A copy | A file `<store>.dropped.<n>` that holds the store as a fresh start read it |
+| A copy | A file `<store>.dropped.<n>` that holds the store as it was before a write that does not keep each of its values |
 | An owed copy | A copy whose write failed. The runner writes it before its next write over the store. |
 | A shutdown | A process ends the runner with the reason `:normal`, `:shutdown` or `{:shutdown, term}`. |
 | A crash | The runner ends for a different reason, or a process kills it. |
@@ -869,7 +869,9 @@ When the warning comes:
 
 A warm start that drops a value copies the store, as it read it, to a separate file. It
 makes the copy at the start, before it opens a device. A cold start over a store that does
-not read whole also makes a copy first. Thus the old values stay after each later write.
+not read whole also makes a copy first. A step of an online edit during a trip that stops
+retaining a value also copies the store first. Thus the old values stay after each later
+write.
 
 - The name of a copy is `<store>.dropped.<n>`: `tally.retain.dropped.1`,
   `tally.retain.dropped.2` and so on.
@@ -888,6 +890,10 @@ not read whole also makes a copy first. Thus the old values stay after each late
 - A name with a different spelling at that number, such as `tally.retain.dropped.007`,
   counts for its number. The runner does not compare it.
 - A start that drops nothing makes no copy.
+- A step during a trip stops retaining a value if it removes `retain`, or removes a
+  retained global or instance. It also does so if it gives an instance a different program
+  type. Each other step makes no copy, and no step while the runner runs makes one.
+- A step during a trip that finds no store file writes the store, and makes no copy.
 
 ### How the runner writes a copy
 
@@ -900,7 +906,7 @@ not read whole also makes a copy first. Thus the old values stay after each late
   start continues, and the copy is owed.
 - While the copy is owed, each write over the store makes the copy first, under the next
   number. The write over the store comes only after the copy. Thus while the runner cannot
-  make the copy, each write fails, and the store stays as the start read it.
+  make the copy, each write fails, and the store stays as it was.
 
 ### Example: a mistaken deploy and its copy
 
@@ -1164,8 +1170,12 @@ start: {:error, {:retain, :enoent}}
 
 A candidate program can remove `retain` from a value. The next write of the store does
 not hold that value. This is true for a periodic write and for the write of a step during
-a trip. If the runner crashes before `untest`, the value is lost. Before you test such a
-candidate, copy the store.
+a trip. A step during a trip first keeps [a numbered copy](#the-numbered-copies) of the
+store.
+
+A step while the runner runs keeps no copy. If the runner then crashes before
+`untest`, the value is lost. Before you test such a candidate while the runner runs, copy
+the store.
 
 ### What a crash loses
 
@@ -1197,15 +1207,15 @@ start is a fresh start. It is warm unless the options give `start: :cold`.
 | `failed` | The reason of the last write that failed, or `nil` |
 | `unknown` | The file of a write that did not end in the write limit, for example `"tally.retain"` or `"tally.retain.dropped.1"`. `nil` if there is none. |
 | `dropped` | What the fresh start dropped from the store, as `{path, reason}` |
-| `copy` | The copy that the fresh start made, or `nil` |
+| `copy` | The latest copy that the runner made, at the fresh start or at a step during a trip, or `nil` |
 | `warning` | The warning of a different program, or `nil` |
 | `unchecked` | `true` if the fresh start read a store that holds no digest, of `logex retain 3`, `logex retain 2` or `logex retain 1`. Else `false` |
 
 - `unchecked` is `true` for a store of `logex retain 4` that a person changed to
   `logex retain 3` without its `digest` line. The start reads its values, with no check of
   a digest.
-- `copy` is `nil` while the copy is owed, and if the start dropped nothing. `dropped` and
-  `failed` tell the 2 cases apart.
+- `copy` is `nil` while the copy is owed, and if the runner made none. For the copy of a
+  start, `dropped` and `failed` tell the 2 cases apart.
 - `unknown` stays until a later write of that file succeeds or fails.
 
 ## The file of the store

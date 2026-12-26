@@ -6,7 +6,7 @@ defmodule Logex.Runner.Requests do
   # (decisions 122 and 442); a host's mistake is given back to be raised in the caller; one
   # slower than the idle watchdog trips the runner (decision 128); an edit's steps are taken
   # here, and while the runner is tripped each that changes the resource writes the store
-  # (decision 705).
+  # (decision 705), after a copy of it where it stops retaining a value (decision 714).
 
   alias Logex.Runtime
   alias Logex.Configuration.Edit
@@ -210,15 +210,17 @@ defmodule Logex.Runner.Requests do
 
   defp serve({:edit, step}, %{edit: edit} = state) when step in [:test, :untest] do
     {edit, runtime, report} = apply(Edit, step, [edit, state.runtime, step_time(state)])
+    held = state.runtime
     state = edited(state, step, edit, Edit.running(edit), runtime, report)
-    {{:ok, report}, stored(step, nil, state)}
+    {{:ok, report}, stored(step, nil, held, state)}
   end
 
   defp serve({:edit, step}, %{edit: edit} = state) when step in [:assemble, :cancel] do
     from = Edit.stage(edit)
     {configuration, runtime, report} = apply(Edit, step, [edit, state.runtime])
+    held = state.runtime
     state = edited(state, step, nil, configuration, runtime, report)
-    {{:ok, report}, stored(step, from, state)}
+    {{:ok, report}, stored(step, from, held, state)}
   end
 
   # A restart reads the forces file again, as every start does (decision 127): a force it
@@ -252,15 +254,19 @@ defmodule Logex.Runner.Requests do
   # is taken, nor its answer (provisional). A step that changes the resource writes: test,
   # untest, assemble, and a cancel from an untest, which prunes; a cancel from the accept
   # changes nothing and writes none (provisional). While running the period writes, and a
-  # step writes none; with no store there is none to write (Store.kept_store/2).
-  defp stored(:cancel, :accepted, state), do: state
+  # step writes none; with no store there is none to write (Store.kept_store/2). Decision
+  # 714: where the step stops retaining a value `held`, the resource before it, retained,
+  # the store as it stands is owed a `.dropped.<n>` copy before the write
+  # (Store.copy_owed/2).
+  defp stored(:cancel, :accepted, _held, state), do: state
 
-  defp stored(_step, _from, %{status: :tripped} = state) do
+  defp stored(_step, _from, held, %{status: :tripped} = state) do
+    state = Store.copy_owed(state, held)
     {_written, state} = Store.kept_store(state, state.runtime)
     state
   end
 
-  defp stored(_step, _from, state), do: state
+  defp stored(_step, _from, _held, state), do: state
 
   # A step taken: the edit held, or none once it ends, the resource the step returned,
   # which the next round runs, and, of the configuration it runs, each task's watchdog and

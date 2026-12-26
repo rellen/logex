@@ -975,6 +975,188 @@ defmodule Logex.RetainEditTest do
     end
   end
 
+  # ---- the copy before a step's write (decision 714) ---------------------------------------
+
+  # Every copy beside the store, and the store's own `.tmp`s left out.
+  defp copies(%{store: store}), do: Enum.sort(Path.wildcard(store <> ".dropped.?"))
+  defp copy(rig, n), do: rig.store <> ".dropped.#{n}"
+
+  # The candidate accepted and tested on the tripped runner.
+  defp stepped(runner, candidate) do
+    assert {:ok, _forecast} = Runner.accept(runner, candidate)
+    assert {:ok, _report} = Runner.test(runner)
+    runner
+  end
+
+  # The count newly retained, nothing taken away.
+  defp both, do: configured("retain ", "retain ", "retain ")
+
+  defp replanted(from, to) do
+    {:ok, tally} =
+      Logex.compile(String.replace(@tally, ["QL", "QB"], &%{"QL" => "retain ", "QB" => ""}[&1]),
+        name: "tally"
+      )
+
+    {:ok, other} =
+      Logex.compile(String.replace(@tally, ["QL", "QB"], &%{"QL" => "retain ", "QB" => ""}[&1]),
+        name: "other"
+      )
+
+    plant = String.replace(String.replace(@plant, "QT", "retain "), from, to)
+
+    {:ok, config} =
+      Configuration.compile("plant", plant, %{"tally" => tally, "other" => other})
+
+    config
+  end
+
+  describe "an edit's step while tripped that stops retaining a value copies the store first " <>
+             "(decision 714)" do
+    test "a test step copies the store as it stood, then writes; an untest that drops the " <>
+           "count the test retained copies it again",
+         %{tmp_dir: dir} do
+      {rig, runner} = counted_and_tripped(dir)
+      tripped_store = File.read!(rig.store)
+      assert {:ok, _forecast} = Runner.accept(runner, candidate())
+      assert copies(rig) == []
+
+      assert {:ok, _report} = Runner.test(runner)
+      assert copies(rig) == [copy(rig, 1)]
+      assert File.read!(copy(rig, 1)) == tripped_store
+      tested = File.read!(rig.store)
+      refute tested =~ "t1.lamp"
+
+      assert %{copy: copied, failed: nil, unknown: nil} = Runner.status(runner).retain
+      assert copied == copy(rig, 1)
+
+      assert {:ok, _report} = Runner.untest(runner)
+      assert copies(rig) == [copy(rig, 1), copy(rig, 2)]
+      assert File.read!(copy(rig, 2)) == tested
+      assert Runner.status(runner).retain.copy == copy(rig, 2)
+      assert Runner.stop(runner) == :ok
+    end
+
+    test "a global newly not retained, an instance removed and one made another program " <>
+           "type each copy",
+         %{tmp_dir: dir} do
+      for {name, candidate} <- [
+            global: configured("", "retain ", ""),
+            removed: replanted("t1", "t2"),
+            retyped: replanted("t1 tally", "t1 other")
+          ] do
+        sub = Path.join(dir, "#{name}")
+        File.mkdir!(sub)
+        {rig, runner} = counted_and_tripped(sub)
+        tripped_store = File.read!(rig.store)
+        stepped(runner, candidate)
+        assert {name, copies(rig)} == {name, [copy(rig, 1)]}
+        assert File.read!(copy(rig, 1)) == tripped_store
+        assert Runner.stop(runner) == :ok
+      end
+    end
+
+    test "a step that stops retaining nothing copies nothing", %{tmp_dir: dir} do
+      {rig, runner} = counted_and_tripped(dir)
+      stepped(runner, both())
+      assert File.read!(rig.store) =~ "t1.boxes.cv dint 2"
+      assert copies(rig) == []
+      assert Runner.status(runner).retain.copy == nil
+      assert Runner.stop(runner) == :ok
+      assert copies(rig) == []
+    end
+
+    test "a step taken while running that stops retaining copies nothing", %{tmp_dir: dir} do
+      rig = rig(dir)
+      {:ok, runner} = Runner.start_link(rig.opts)
+      pressed(rig, [1, 0, 1])
+      stepped(runner, candidate())
+      assert "boxes.cv" in stored(rig, runner)
+      assert Runner.stop(runner) == :ok
+      assert copies(rig) == []
+    end
+
+    test "a copy that fails writes no store and stays owed, the copy in status/1 nil, " <>
+           "until the next write makes it: a period's after a restart",
+         %{tmp_dir: dir} do
+      {rig, runner} = counted_and_tripped(dir)
+      stepped(runner, candidate())
+      tested = File.read!(rig.store)
+      assert Runner.status(runner).retain.copy == copy(rig, 1)
+      File.mkdir!(rig.store <> ".dropped.tmp")
+      :ok = Runner.subscribe(runner, [:retain])
+
+      assert {:ok, [_ | _]} = Runner.untest(runner)
+      assert_received {Runner, ^runner, {:retain, {:error, reason}}}
+      assert File.read!(rig.store) == tested
+      assert copies(rig) == [copy(rig, 1)]
+
+      assert %{status: :tripped, edit: :untested, retain: %{copy: nil, failed: ^reason}} =
+               Runner.status(runner)
+
+      File.rmdir!(rig.store <> ".dropped.tmp")
+      assert Runner.restart(runner, :warm) == :ok
+      assert File.read!(rig.store) == tested
+      assert "lamp" in stored(rig, runner)
+      assert copies(rig) == [copy(rig, 1), copy(rig, 2)]
+      assert File.read!(copy(rig, 2)) == tested
+      assert %{copy: copied, failed: nil} = Runner.status(runner).retain
+      assert copied == copy(rig, 2)
+      assert Runner.stop(runner) == :ok
+    end
+
+    test "a store that cannot be read is a copy that failed, nothing written over it",
+         %{tmp_dir: dir} do
+      {rig, runner} = counted_and_tripped(dir)
+      # A link to itself in the store's place: no read follows it, and a write would
+      # rename a file over it.
+      removed(rig)
+      File.ln_s!(rig.store, rig.store)
+      stepped(runner, candidate())
+      assert %File.Stat{type: :symlink} = File.lstat!(rig.store)
+      assert %{copy: nil, failed: :eloop, unknown: nil} = Runner.status(runner).retain
+      assert copies(rig) == []
+      removed(rig)
+      assert Runner.stop(runner) == :ok
+    end
+
+    test "a store no longer there is written, no copy made or owed", %{tmp_dir: dir} do
+      {rig, runner} = counted_and_tripped(dir)
+      removed(rig)
+      stepped(runner, candidate())
+      assert written?(rig)
+
+      assert %{copy: nil, failed: nil, unknown: nil, written_at: ~U[2026-10-30 14:00:01Z]} =
+               Runner.status(runner).retain
+
+      assert Runner.stop(runner) == :ok
+      assert copies(rig) == []
+    end
+
+    test "a copy a fresh start still owes is the one made, the start's store kept",
+         %{tmp_dir: dir} do
+      rig = rig(dir)
+      {:ok, runner} = Runner.start_link(rig.opts)
+      pressed(rig, [1, 0, 1])
+      assert Runner.stop(runner) == :ok
+      standing = File.read!(rig.store)
+      File.mkdir!(rig.store <> ".dropped.tmp")
+      opener_down(rig.panel)
+
+      # The candidate retains no lamp: the start drops it, and its copy fails and is owed.
+      {:ok, runner} = Runner.start_link(Keyword.put(rig.opts, :configuration, candidate()))
+      assert %{copy: nil, dropped: [_ | _]} = Runner.status(runner).retain
+      pressed(rig, [1, 0, 1])
+      trip(rig, runner)
+      assert File.read!(rig.store) == standing
+
+      File.rmdir!(rig.store <> ".dropped.tmp")
+      removed(rig)
+      stepped(runner, original())
+      assert File.read!(copy(rig, 1)) == standing
+      assert Runner.stop(runner) == :ok
+    end
+  end
+
   defp swapped(:retain_added), do: :retain_removed
   defp swapped(:retain_removed), do: :retain_added
 

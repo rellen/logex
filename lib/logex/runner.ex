@@ -386,7 +386,12 @@ defmodule Logex.Runner do
     answered, so that what it changed, a count it newly retains among it, survives a power
     cut, the step taken and answered `{:ok, report}` whether the write lands or not
     (provisional), and a `cancel/1` from the accept, which changes nothing, writing none
-    (provisional); and at a fresh start with `start: :cold`, or with no store file,
+    (provisional); since decision 714 a step so taken that stops retaining a value, a
+    `retain` taken away, a retained global or instance taken out, or an instance made
+    another program type, first keeps the store as it stands as the next of its numbered
+    copies, by the copy rules of "A fresh start" below, so that one that cannot be made
+    writes no store and stays owed, `status/1` naming the copy or the failure, a step
+    while running keeping none; and at a fresh start with `start: :cold`, or with no store file,
     in the runner's own process once its name is registered and its files claimed, before
     any device is opened, so that a start refused, `{:already_started, pid}` or a file
     another runner holds, writes nothing (M11). Each is synchronous, written whole to
@@ -1353,7 +1358,8 @@ defmodule Logex.Runner do
   first write, since decision 418 `<store>.dropped.<n>`, its own number, as the host
   spelled the store, nil where the start dropped nothing, and nil while the copy is owed,
   its write having failed, its reason then `failed` as any failed write's, until a write
-  over the store makes it first, `dropped` and `failed` telling the two nils apart;
+  over the store makes it first, `dropped` and `failed` telling the two nils apart, and
+  since decision 714 the latest copy made, a tripped edit step's in place of the start's;
   since decision 391 `unknown`, where the last write over the store or its copy ran past
   its limit and may yet land, that file's path as the host spelled it, `failed` then nil,
   until a later write lands or fails, and since decision 440 always there, nil where no

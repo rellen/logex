@@ -31,7 +31,8 @@ defmodule Logex.Runner.Writer do
   # the old or the new, never a mix (`Logex.Retain.written/2`). Since RV-5's review a copy a
   # fresh start owes is made before any write over the store (stored/4), and since decision
   # 418 (RV-13) each copy is a name of its own, `<store>.dropped.<n>`, numbered as it is
-  # made, inside the write's own process and its limit (copy/3).
+  # made, inside the write's own process and its limit (copy/3). Since decision 714 the
+  # owed copy may be of the store as it stands, `:standing`, read by the write itself.
   #
   # Since RV-4's review the one write's process is linked to the runner as the period's
   # writer is, so that a runner killed, or crashed, while it waits on a write takes the
@@ -133,6 +134,7 @@ defmodule Logex.Runner.Writer do
   defp in_flight({:error, :timeout}, {_caller, tag}) do
     receive do
       {^tag, {:copied, n}} -> flushed(tag, {:copied, n, {:error, :timeout}})
+      {^tag, :absent} -> flushed(tag, {:absent, {:error, :timeout}})
     after
       0 -> uncopied(tag)
     end
@@ -160,8 +162,23 @@ defmodule Logex.Runner.Writer do
 
   defp copied_first(path, text, nil, _told), do: Logex.Retain.written(path, made(text))
 
+  # Decision 714: the store as it stands, owed by an edit's step, read raw inside the
+  # write's own process and its limit, and then copied as any owed text is; a store that
+  # cannot be read is a copy that failed, the store not written.
+  defp copied_first(path, text, :standing, told),
+    do: standing(:prim_file.read_file(path), path, text, told)
+
   defp copied_first(path, text, owed, told),
     do: copy_then(copy(path, owed, told), path, text, told)
+
+  defp standing({:ok, owed}, path, text, told), do: copied_first(path, text, owed, told)
+
+  defp standing({:error, :enoent}, path, text, told) do
+    tell(told, :absent)
+    {:absent, Logex.Retain.written(path, made(text))}
+  end
+
+  defp standing({:error, reason}, _path, _text, _told), do: {:uncopied, reason}
 
   defp copy_then({:ok, n}, path, text, told) do
     tell(told, {:copied, n})

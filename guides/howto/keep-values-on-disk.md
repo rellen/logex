@@ -445,7 +445,7 @@ A warm start from a store that exists does not write it. A
 | `failed` | The reason of the last write that failed, or `nil` |
 | `unknown` | The path of a file that a late write can still change, or `nil` |
 | `warning` | The warning of the fresh start if a different program wrote the store, or `nil` |
-| `copy` | The copy that the fresh start made of a refused store, or `nil` |
+| `copy` | The latest numbered copy of the store that the runner made, or `nil` |
 
 On your operator panel, show `written_at`. Show an alarm if `failed` or `unknown` is not
 `nil`.
