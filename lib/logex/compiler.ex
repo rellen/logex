@@ -536,8 +536,9 @@ defmodule Logex.Compiler do
   gives for some text over that tag table. The answer is `true` only if all these are true:
 
   - Each rung lowers again, through the checks of a compile, to itself, with no diagnostic.
-  - The rules of 1 use for each bit, each timer and each instance hold, and the path after
-    a `ton` holds.
+  - There is 1 one-shot for each storage bit, 1 instruction for each timer and 1 `cal` for
+    each instance.
+  - The rule for the path after a `ton` holds.
   - The preset of each timer is the number on the `ton` that runs it.
   - The line numbers of the rungs rise. Each rung is on 1 line. The rungs are after the
     declarations.
