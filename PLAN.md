@@ -24325,6 +24325,35 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   `\\r`, and a backtick inside a code span keeps its two backslashes. A claim of the old
   text is run before it is kept: several that read well were wrong.
 
+  **DOC-2 as built, piece 3** (2026-12-26, branch `rv44` over `f75b216`). The
+  `@moduledoc`, `@doc` and `@typedoc` text of `lib/logex/runtime.ex`, rewritten; no code
+  and no code comment changed but a comment above each text naming the decisions it cited.
+  About 8,600 words before and 10,100 after, as compiled. `scripts/prose.exs --kind
+  reference` passes it. No pin and no line of `docs/site-warnings.txt` changed. The
+  measured scan times of a large array left the text for decision 352's record: run again,
+  `ton[65536]` scanned in some 390 ms where the text said 218, and 65,536 scalar timers in
+  356 where it said 133.
+
+  Text that was wrong or stale, mended:
+
+  - A plain swap: a timer or a counter was given as the one exception to "an added tag
+    reads 0", and a retained path a state lacks as starting at its initial value. An array
+    the state lacks is refused, by `restart/3` and `retained/2` too.
+  - A timer's map left under a bool was said to reach the outputs and the contacts; it is
+    refused, as any value outside its type is (decision 173).
+  - `start/1` was said to list every problem of a configuration; it lists the first 100
+    and counts the rest.
+  - A refusal of unknown keys was said to match each against every name, its message
+    linear in its problems; since decision 610 only the first 100 lines are made.
+  - `ons_blocked` left out a `tp`'s edge memory, `state.faults` a negative root, and
+    `retained/1`'s map its `triggers`.
+  - A hand edit's arithmetic destination with "no integer type" is one with no integer or
+    real type.
+  - `restart/2` and `restart/3` were summed up in the moduledoc as keeping the clock and
+    the inputs alone, a warm restart keeping the retained values too.
+  - `start/2`'s trigger takes a task's own sample only beside a different one of its
+    `single`, as `start/2`'s doc had it and the moduledoc did not.
+
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run
 by hand and in CI (549); `-Wunmatched_returns` on beside the flags as built, the 24 sites
