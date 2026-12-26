@@ -847,6 +847,157 @@ defmodule Logex.RealTest do
     end
   end
 
+  # A compiled program's every real is written into a real. One edited by hand may not be,
+  # and a scan of it computed a float in an integer: Erlang's "construction of binary
+  # failed" or ArithmeticError, or a float held in an integer tag. It is refused where the
+  # program is handed in, as decision 182 refuses a destination of no number.
+  describe "a program edited by hand never writes a real where no real is" do
+    # `d`, or `tag`, retyped, and the routine's reals made what its tags then give.
+    defp retyped(program, tag \\ "d", type) do
+      tags = Map.update!(program.tags, tag, &%{&1 | type: type})
+      %{program | tags: tags, reals: Logex.Program.reals(tags)}
+    end
+
+    defp blocks do
+      {:ok, half} =
+        Logex.compile(
+          "function_block half\nvar_input x real\nvar_output y real\nvar_output n int\n" <>
+            "sqrt x y",
+          name: "half"
+        )
+
+      {:ok, inc} =
+        Logex.compile("function_block inc\nvar_input x int\nvar y int\nadd x 1 y", name: "inc")
+
+      [half, inc]
+    end
+
+    @declared "var a real 2.5\nvar as real[2]\nvar i int\nvar n int\nvar b half\n" <>
+                "var bs half[2]\nvar k inc\nvar ks inc[2]\nvar d real\n"
+
+    defp written(line, mnemonic, into \\ "`d`, an int") do
+      "`p`'s `#{mnemonic}` on line #{line} writes a real into #{into}, which is no real " <>
+        "type: `p` was edited by hand after it compiled"
+    end
+
+    defp refused(program, lines) do
+      assert Logex.Program.edited_by_hand(program) == lines
+
+      assert_raise ArgumentError, Enum.join(lines, "\n"), fn -> Runtime.instance(program) end
+    end
+
+    # Each source of a real, read by a `move`: a literal and its spelling, a tag, an
+    # element, one a tag subscripts, and a member of an instance, of an element's too.
+    test "by a move, from every source of a real" do
+      for source <- ~w(1.5 1.50 a as[1] as[i] b.y bs[1].y bs[i].y) do
+        compiled = program(@declared <> "move #{source} d", blocks())
+        assert {source, Logex.Program.edited_by_hand(compiled)} == {source, []}
+        edited = retyped(compiled, :int)
+        assert {source, Logex.Program.edited_by_hand(edited)} == {source, [written(10, "move")]}
+        refused(edited, [written(10, "move")])
+      end
+
+      # An integer's source is none: a member that is one among them.
+      for source <- ~w(1 i b.n bs[1].n bs[i].n k.x) do
+        compiled = program(@declared <> "move #{source} n", blocks())
+        assert {source, Logex.Program.edited_by_hand(compiled)} == {source, []}
+      end
+    end
+
+    test "by arithmetic, `neg` and `abs`, and by a conversion to a real" do
+      for {rung, mnemonic} <- [
+            {"add a 1.0 d", "add"},
+            {"sub 1.0 a d", "sub"},
+            {"mul a a d", "mul"},
+            {"div a a d", "div"},
+            {"neg a d", "neg"},
+            {"abs a d", "abs"},
+            {"int_to_real i d", "int_to_real"}
+          ] do
+        compiled = program(@declared <> rung, blocks())
+        assert Logex.Program.edited_by_hand(compiled) == []
+        refused(retyped(compiled, :int), [written(10, mnemonic)])
+      end
+
+      # A source retyped a real, its destination an integer as compiled.
+      compiled = program(@declared <> "add i 1 n", blocks())
+      refused(retyped(compiled, "i", :real), [written(10, "add", "`n`, an int")])
+    end
+
+    # A destination of no number is told once, by decision 182's line; a `move` into one is
+    # told too, and into a tag the program does not declare.
+    test "into a bool, told once, and into no tag at all" do
+      compiled = program(@declared <> "add a a d", blocks())
+
+      refused(retyped(compiled, :bool), [
+        "`p`'s `add` on line 10 computes in the type of `d`, a bool, which is no integer " <>
+          "type: `p` was edited by hand after it compiled"
+      ])
+
+      moved = program(@declared <> "move a d", blocks())
+      refused(retyped(moved, :bool), [written(10, "move", "`d`, a bool")])
+
+      gone = %{moved | tags: Map.delete(moved.tags, "d")}
+      gone = %{gone | reals: Logex.Program.reals(gone.tags)}
+
+      refused(gone, [
+        "`p`'s `move` on line 10 writes a real into `d`, which `p` does not declare: `p` " <>
+          "was edited by hand after it compiled"
+      ])
+    end
+
+    test "`sqrt`'s destination is a real, never an integer, at the hand-in and at a scan" do
+      compiled = program(@declared <> "sqrt a d", blocks())
+
+      told =
+        "`p`'s `sqrt` on line 10 computes in the type of `d`, an int, which is no real " <>
+          "type: `p` was edited by hand after it compiled"
+
+      refused(retyped(compiled, :int), [told])
+
+      # Edited after it was handed in and checked (decision 194).
+      state = Runtime.instance(compiled)
+      state = %{state | env: Map.put(state.env, "d", 0)}
+
+      assert_raise ArgumentError,
+                   "a scan's `sqrt` on line 10 computes in the type of `d`, an int, which is " <>
+                     "no real type: the program was edited by hand after it was handed in and " <>
+                     "checked",
+                   fn -> Runtime.scan(retyped(compiled, :int), state, 10) end
+    end
+
+    test "`mod` computes in an integer: a real destination is refused" do
+      compiled = program(@declared <> "mod i 2 n", blocks())
+      edited = retyped(retyped(compiled, "i", :real), "n", :real)
+
+      refused(edited, [
+        "`p`'s `mod` on line 10 computes in the type of `n`, a real, which is no integer " <>
+          "type: `p` was edited by hand after it compiled"
+      ])
+
+      # A real source into an integer is told as the arithmetic's is.
+      refused(retyped(compiled, "i", :real), [written(10, "mod", "`n`, an int")])
+    end
+
+    test "by a `cal`, into its operand and into its block, an element's too" do
+      for instance <- ["b", "bs[1]"] do
+        compiled = program(@declared <> "cal #{instance} a d n", blocks())
+        assert Logex.Program.edited_by_hand(compiled) == []
+        refused(retyped(compiled, :int), [written(10, "cal")])
+      end
+
+      for instance <- ["k", "ks[1]"] do
+        compiled = program(@declared <> "cal #{instance} i", blocks())
+        assert Logex.Program.edited_by_hand(compiled) == []
+
+        refused(retyped(compiled, "i", :real), [
+          "`p`'s `cal` on line 10 copies a real into `inc`'s var_input `x`, an int, which " <>
+            "is no real type: `p` was edited by hand after it compiled"
+        ])
+      end
+    end
+  end
+
   describe "a real's value from a host (decision 166) and in a state (decision 150)" do
     test "an integer input is stored as the nearest real, only one past the range refused" do
       program =

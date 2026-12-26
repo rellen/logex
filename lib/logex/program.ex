@@ -314,6 +314,12 @@ defmodule Logex.Program do
   # M5-10: `sqrt`, which computes in its destination's type, always a real.
   @rooting [:sqrt]
 
+  # The conversions into a real, `int_to_real` and `real_to_lreal`, which write one.
+  @to_reals for from <- Logex.Declarations.integers() ++ @reals,
+                to <- @reals,
+                word = Logex.Declarations.conversion(from, to),
+                do: String.to_atom(word)
+
   # M5-8 (decisions 147 and 155): the bitwise instructions, which compute in their
   # destination's type too, an integer's or a bit string's, each writing its last operand.
   @bitwise [:and, :or, :xor, :not, :shl, :shr, :rol, :ror]
@@ -347,8 +353,7 @@ defmodule Logex.Program do
   | `:real` | `sqrt` | A real |
 
   For `:bitwise`, a type that is none of these gives `{:error, {:bits, type}}`. For `:real`,
-  a bool or a bit string gives `{:error, {:real, type}}`. An integer type gives
-  `{:ok, type}` for `:real` too, although the compiler never makes such a `sqrt`.
+  a type that is no real, an integer's among them, gives `{:error, {:real, type}}`.
   """
   def destination({:name, _, name}, tags, kind),
     do: tag_destination(Map.fetch(tags, name), kind)
@@ -423,7 +428,7 @@ defmodule Logex.Program do
   @integers Logex.Declarations.integers()
   @bit_strings Logex.Declarations.bit_strings()
 
-  defp computing(type, _kind) when type in @integers, do: {:ok, type}
+  defp computing(type, kind) when type in @integers and kind != :real, do: {:ok, type}
   # M5-10: a real, which the arithmetic computes in, and `sqrt`'s destination always.
   defp computing(type, kind) when type in @reals and kind in [:arithmetic, :real], do: {:ok, type}
   defp computing(type, :real), do: {:error, {:real, type}}
@@ -783,6 +788,8 @@ defmodule Logex.Program do
   | `units`, `reals`, `arrays` or `retained` that do not match the tags (`units/1`, `reals/1`, `arrays/1`, `retained/2`) | For example, a long timer left out of `units`, or a plain timer given one |
   | An arithmetic instruction whose destination has no integer or real type (`destination/2`), for example one retyped or taken out of the table | 1 line |
   | A bitwise instruction whose destination has no type that it can compute in (`destination/3`) | 1 line |
+  | A real written where no real is: by a `move` or arithmetic that reads a real, a conversion to a real or a `cal` | 1 line |
+  | A `mod` whose destination is a real | 1 line |
   | An entry of the rungs that is not a rung | 1 line |
 
   ## Order and cost
@@ -902,7 +909,8 @@ defmodule Logex.Program do
     lines = Enum.reverse(real_lines(reals, {tags, wanted_reals}, where), lines)
     lines = Enum.reverse(array_lines(arrays, {tags, wanted_arrays}, where), lines)
     lines = Enum.reverse(retained_lines(retained, wanted_retained, where), lines)
-    {lines, called} = rungs(rungs, {tags, where}, {lines, []})
+    {types, _quiet} = table
+    {lines, called} = rungs(rungs, {tags, where, types}, {lines, []})
     acc = Enum.reduce(Enum.reverse(called), {lines, seen}, &once(&1, {program, table}, &2))
     held_bodies(blocks, {program, table}, acc)
   end
@@ -979,7 +987,7 @@ defmodule Logex.Program do
   # RV-33's review (F1): an entry of the rungs that is no rung, `10` or `{:rung, :y}`, is a
   # line, where the check passed over it and a scan, or a configuration's walk of the
   # writes, raised FunctionClauseError.
-  defp rungs([not_a_rung | rest], {_tags, {program, _block} = where} = at, {lines, called}),
+  defp rungs([not_a_rung | rest], {_tags, {program, _block} = where, _} = at, {lines, called}),
     do:
       rungs(
         rest,
@@ -996,66 +1004,210 @@ defmodule Logex.Program do
   defp elements([{:branches, legs} | rest], at, lines),
     do: elements(rest, at, legs(legs, at, lines))
 
-  defp elements([{symbol, line, [_ | _] = operands} | rest], {tags, where} = at, {lines, called})
+  defp elements([{_, _, [_ | _]} = instruction | rest], at, lines),
+    do: elements(rest, at, crossed(instruction, at, judged(instruction, at, lines)))
+
+  defp elements([_other | rest], at, lines), do: elements(rest, at, lines)
+  defp elements(_end, _at, lines), do: lines
+
+  defp judged({symbol, line, operands}, {tags, where, _types}, {lines, called})
        when symbol in @computing,
        do:
-         elements(
-           rest,
-           at,
-           {computes(
-              destination(List.last(operands), tags, :arithmetic),
-              symbol,
-              line,
-              operands,
-              where,
-              lines
-            ), called}
-         )
+         {computes(
+            destination(List.last(operands), tags, :arithmetic),
+            symbol,
+            line,
+            operands,
+            where,
+            lines
+          ), called}
 
-  defp elements([{symbol, line, [_ | _] = operands} | rest], {tags, where} = at, {lines, called})
+  defp judged({symbol, line, operands}, {tags, where, _types}, {lines, called})
        when symbol in @bitwise,
        do:
-         elements(
-           rest,
-           at,
-           {computes(
-              destination(List.last(operands), tags, :bitwise),
-              symbol,
-              line,
-              operands,
-              where,
-              lines
-            ), called}
-         )
+         {computes(
+            destination(List.last(operands), tags, :bitwise),
+            symbol,
+            line,
+            operands,
+            where,
+            lines
+          ), called}
 
-  defp elements([{symbol, line, [_ | _] = operands} | rest], {tags, where} = at, {lines, called})
+  defp judged({symbol, line, operands}, {tags, where, _types}, {lines, called})
        when symbol in @rooting,
        do:
-         elements(
-           rest,
-           at,
-           {computes(
-              destination(List.last(operands), tags, :real),
-              symbol,
-              line,
-              operands,
-              where,
-              lines
-            ), called}
-         )
+         {computes(
+            destination(List.last(operands), tags, :real),
+            symbol,
+            line,
+            operands,
+            where,
+            lines
+          ), called}
 
   # A `cal` runs the body of the type its instance's tag holds: one named in the program's
   # table is walked with the table, and one a tag holds as itself, which only a program
   # built by hand gives, is walked where a `cal` runs it.
-  defp elements([{:cal, _, [{:name, _, instance} | _]} | rest], {tags, _where} = at, acc),
-    do: elements(rest, at, called(Map.get(tags, instance), acc))
+  defp judged({:cal, _, [{:name, _, instance} | _]}, {tags, _where, _types}, acc),
+    do: called(Map.get(tags, instance), acc)
 
   # M5-14: an element of an array of instances, of its array's elements' type.
-  defp elements([{:cal, _, [{:element, _, array, _, _} | _]} | rest], {tags, _where} = at, acc),
-    do: elements(rest, at, called(of_elements(Map.get(tags, array)), acc))
+  defp judged({:cal, _, [{:element, _, array, _, _} | _]}, {tags, _where, _types}, acc),
+    do: called(of_elements(Map.get(tags, array)), acc)
 
-  defp elements([_other | rest], at, lines), do: elements(rest, at, lines)
-  defp elements(_end, _at, lines), do: lines
+  defp judged(_other, _at, acc), do: acc
+
+  # A real goes only where a real is, which the compiler holds every write to: a scan of a
+  # program edited by hand that writes one elsewhere computes a float in an integer, or
+  # holds one there, and raised Erlang's error. So each instruction that writes a real,
+  # one that reads a real among them, is held to a real destination, `mod`, which computes
+  # in integers alone, to an integer one, and a `cal` to its block's formals.
+  defp crossed({:move, line, [source, destination]}, {tags, where, types} = at, acc),
+    do: into_real(real?(source, at), :move, line, destination, {tags, where, types}, acc)
+
+  defp crossed({:mod, line, [_, _, destination] = operands}, {tags, where, _} = at, acc),
+    do: remainder(destination(destination, tags, :arithmetic), line, operands, where, at, acc)
+
+  defp crossed({symbol, line, [_ | _] = operands}, {tags, _, _} = at, acc)
+       when symbol in @computing,
+       do:
+         arithmetic_reals(symbol, line, operands, destination(List.last(operands), tags), at, acc)
+
+  defp crossed({symbol, line, [_, destination]}, at, acc) when symbol in @to_reals,
+    do: into_real(true, symbol, line, destination, at, acc)
+
+  defp crossed({:cal, line, [instance | operands]}, {tags, _, types} = at, acc),
+    do: ports(block_of(instance, tags, types), line, operands, at, acc)
+
+  defp crossed(_other, _at, acc), do: acc
+
+  # A `mod` that computes in a real is told it is no integer's; any other is held as the
+  # arithmetic is.
+  defp remainder({:ok, type}, line, operands, where, _at, {lines, called}) when type in @reals,
+    do: {computes({:error, {:type, type}}, :mod, line, operands, where, lines), called}
+
+  defp remainder(found, line, operands, _where, at, acc),
+    do: arithmetic_reals(:mod, line, operands, found, at, acc)
+
+  # An arithmetic instruction into an integer that reads a real; a destination of no
+  # number is told by judged/3.
+  defp arithmetic_reals(symbol, line, operands, {:ok, type}, at, acc) when type in @integers do
+    {sources, [destination]} = Enum.split(operands, -1)
+    into_real(Enum.any?(sources, &real?(&1, at)), symbol, line, destination, at, acc)
+  end
+
+  defp arithmetic_reals(_symbol, _line, _operands, _found, _at, acc), do: acc
+
+  defp into_real(false, _symbol, _line, _destination, _at, acc), do: acc
+
+  defp into_real(true, symbol, line, destination, {tags, where, _types}, {lines, called}),
+    do:
+      {written_real(
+         destination(destination, tags, :real),
+         symbol,
+         line,
+         destination,
+         where,
+         lines
+       ), called}
+
+  defp written_real({:ok, _real}, _symbol, _line, _destination, _where, lines), do: lines
+
+  defp written_real({:error, what}, symbol, line, destination, {program, _block} = where, lines),
+    do: [
+      "#{located(where)}#{quoted(symbol)} on line #{Logex.Lexer.inspected(line)}#{within(where)} writes a real into " <>
+        "#{written(destination, what, where)}: #{named(program)} was edited by hand after it compiled"
+      | lines
+    ]
+
+  # A `cal`'s operands against its block's formals: a var_input takes a real only where it
+  # is one, and a real var_output is copied only into one.
+  defp ports(%Logex.FbType{members: members} = type, line, operands, at, acc)
+       when is_list(members),
+       do:
+         Enum.reduce(
+           ported(Enum.all?(members, &is_struct(&1, Logex.FbType.Member)), type, operands),
+           acc,
+           &port(&1, {type, line}, at, &2)
+         )
+
+  defp ports(_no_block, _line, _operands, _at, acc), do: acc
+
+  defp ported(true, type, operands),
+    do: Enum.zip(tl(Logex.FbType.signature(type)), operands)
+
+  defp ported(false, _type, _operands), do: []
+
+  defp port({{{:write, from}, _formal}, destination}, {_type, line}, at, acc) when from in @reals,
+    do: into_real(true, :cal, line, destination, at, acc)
+
+  defp port({{{:value, to}, formal}, source}, {type, line}, at, acc) when to not in @reals,
+    do: into_port(real?(source, at), type, formal, line, at, acc)
+
+  defp port(_fits, _cal, _at, acc), do: acc
+
+  defp into_port(false, _type, _formal, _line, _at, acc), do: acc
+
+  defp into_port(true, type, formal, line, {_, {program, _block} = where, _}, {lines, called}),
+    do:
+      {[
+         "#{located(where)}#{quoted(:cal)} on line #{Logex.Lexer.inspected(line)}#{within(where)} copies a real into " <>
+           "#{quoted(type.name)}'s var_input #{Logex.Lexer.quoted_text(formal.name)}, " <>
+           "#{a(formal.type)}, which is no real type: #{named(program)} was edited by hand " <>
+           "after it compiled"
+         | lines
+       ], called}
+
+  # The user block an instance operand names, its own type or one of the table's.
+  defp block_of({:name, _, name}, tags, types), do: block_in(Map.get(tags, name), types)
+
+  defp block_of({:element, _, array, _, _}, tags, types),
+    do: block_in(of_elements(Map.get(tags, array)), types)
+
+  # Read alone: a `cal` runs no element a tag subscripts.
+  defp block_of({:element_at, _, array, _, _, _}, tags, types),
+    do: block_in(of_elements(Map.get(tags, array)), types)
+
+  defp block_of(_other, _tags, _types), do: nil
+
+  defp block_in(%Logex.Tag{type: {:block, name}}, %{} = types), do: Map.get(types, name)
+  defp block_in(%Logex.Tag{type: %Logex.FbType{} = type}, _types), do: type
+  defp block_in(_no_block, _types), do: nil
+
+  # Whether an operand a slot reads is a real: a literal, a tag, an element of an array of
+  # reals, or a member of a block's instance.
+  defp real?({:real_lit, _, _}, _at), do: true
+  defp real?({:real_lit, _, _, _}, _at), do: true
+
+  defp real?({:name, _, name}, {tags, _, _}), do: real_type?(Map.get(tags, name))
+
+  defp real?({:element, _, array, _, _}, {tags, _, _}),
+    do: real_type?(of_elements(Map.get(tags, array)))
+
+  defp real?({:element_at, _, array, _, _, _}, {tags, _, _}),
+    do: real_type?(of_elements(Map.get(tags, array)))
+
+  # Logic reads one member of a block's instance, never a member of a member.
+  defp real?({:member, _, [instance, member]}, {tags, _, types}),
+    do: real_member?(block_in(Map.get(tags, instance), types), member)
+
+  defp real?({:member, _, element, [member]}, {tags, _, types}),
+    do: real_member?(block_of(element, tags, types), member)
+
+  defp real?(_no_real, _at), do: false
+
+  defp real_type?(%Logex.Tag{type: type}), do: type in @reals
+  defp real_type?(_no_tag), do: false
+
+  defp real_member?(%Logex.FbType{members: members}, name) when is_list(members),
+    do:
+      Enum.any?(
+        members,
+        &match?(%Logex.FbType.Member{name: ^name, type: type} when type in @reals, &1)
+      )
+
+  defp real_member?(_no_block, _name), do: false
 
   defp legs([leg | rest], at, lines), do: legs(rest, at, elements(leg, at, lines))
   defp legs(_end, _at, lines), do: lines
