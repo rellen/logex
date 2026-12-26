@@ -1,74 +1,137 @@
 defmodule Logex.Lexer do
+  # Published text: decisions 97 (a signed integer, M3-3), 149 and 150 (reals and based
+  # numbers, M5-7 and M5-10), 151 (subscripts, M5-11), 160 (a tag's bit number, M5-9),
+  # 202 (spellings), 213 (a literal bit in brackets), 228 and 231 (doubles near 0.0), 369
+  # (the longest number), 514 (the host contract), 583, 586 and 613 (quoting in a
+  # refusal) and 633 (a compile quotes a name whole). This lexer replaced
+  # src/ladder_lexer.xrl; test/fixtures/frontend_golden.txt is the record that one first
+  # wrote.
   @moduledoc """
-  Source text to tokens, by hand: binary pattern matching, no generated code.
+  The lexer of logex, which reads a source text and returns tokens.
 
-  Every token carries its position as `{line, column}`, both counted from 1 and the
-  column counted in characters, not bytes:
+  It is written by hand with binary pattern matching. No code is generated.
 
-      {:bst, loc}  {:nxb, loc}  {:bnd, loc}  {:rnd, loc}
-      {:name, loc, binary}  {:int_lit, loc, integer}  {:int_lit, loc, integer, spelling}
-      {:real_lit, loc, float}  {:real_lit, loc, float, spelling}
+  ## Tokens
 
-  A real literal (M5-10, decision 149) is digits, a `.`, digits and an optional exponent,
-  `37.5`, `-0.25` or `1.5e3`, its token holding the nearest double, with its spelling
-  where that is not `Float.to_string/1` of the value, `{:real_lit, loc, 37.5, "37.50"}`:
-  `-0.0` is 0.0 spelled, a subnormal double is itself, `1.0e-310` (decision 228), and one
-  no double holds but 0.0, `1.0e-400`, is 0.0 spelled (decision 231), each judged by its
-  slot, not here.
+  Each token has its position, `{line, column}`. The line and the column start at 1. The
+  column counts characters, not bytes.
 
-  A name may have `.` parts, `t1.dn` or `word.3`, and is still one `name` token, and since
-  M5-9 (decision 160) a last part that is a tag's name in brackets, `status.[n]`, a bit
-  whose number the tag holds, and since decision 213 a literal in brackets, `status.[4]`,
-  Logix's spelling of `status.4`, kept as written. Since M5-11 (decision 151) a name part
-  may be followed by an element's subscripts in one pair of brackets, `temps[3]` or
-  `grid[1,7]`, each a tag's name or one number, `temps[16#3]`, split by `,` with no space,
-  and a declaration's type word by its sizes, `int[8]`, still one name token, which may go
-  on in `.` parts after the `]`; brackets that hold no subscripts, `a[]` or `a[1, 2]`, are
-  `{:subscripts, run}`, and anything glued after the `]` but a `.` part, `a[1][2]` or
-  `a[1]x`, `{:after_subscripts, run}`, each named whole. An
-  integer may have a sign, `-5`, glued to its digits (M3-3): one `int_lit` token, located
-  at the `-`. Since M5-7 (decision 149) it may be based, `16#ff`, `16#FF` or `2#1010`,
-  with no sign, and any number may hold a single `_` between two digits, `1_000_000` or
-  `2#1010_0000`; the token holds the value it spells, `16#ffff` 65,535, which its slot
-  judges as it judges any literal. Since decision 202 a literal's token also holds its
-  spelling, the text as written, wherever that is not the plain decimal of its value,
-  `Integer.to_string/1`'s: `{:int_lit, loc, 255, "16#ff"}`, `{:int_lit, loc, 7, "007"}`
-  and `{:int_lit, loc, 0, "-0"}`, where `255` and `-5` keep the three-element token. Octal and every other base, a signed based number, a
-  `_` anywhere but between two digits, a based number with a digit outside its base and
-  one with a second `#`, `16#ff#`, are each a located error naming the number whole, and Logix's suffixes, `5U` and `5L`,
-  B2's mistyped lexeme.
+  ```elixir
+  {:bst, loc}  {:nxb, loc}  {:bnd, loc}  {:rnd, loc}
+  {:name, loc, binary}  {:int_lit, loc, integer}  {:int_lit, loc, integer, spelling}
+  {:real_lit, loc, float}  {:real_lit, loc, float, spelling}
+  ```
 
-  A number is at most 10,000 characters (decision 369), `longest_number/0`,
-  and a real's exponent at most 9,999, `largest_exponent/0`, each far past any value a type
-  holds: a longer literal is `{:long_number, run}`, quoted by its first 24 characters, a
-  name holding a longer subscript or bit number `{:long_name, run}`, and an exponent past
-  it, `0.0e10000000`, `{:exponent_range, run}`, so that no number read costs more than its
-  text, and the store's and the forces file's readers, which read a number here, refuse
-  them too. Since decision 583 a host's refusal quotes a long number it is given the same
-  way, by its first 24 characters and how many it has, `` `100000000000000000000000…`
-  (100001 characters) ``: `Logex.Tag.new!/5`'s, `Logex.Configuration.Global.new!/3`'s
-  and `Logex.Configuration.check/1`'s, and since decision 586 every refusal of the host
-  contract. Since decision 613 a name or a location a refusal quotes past 4,096 bytes is
-  cut there, at a character's boundary, and told it was cut and how long it was, `` `aaaa…`
-  (1000000 bytes) ``; a value that is a text, as `inspect/1` cuts it. Since RV-33's
-  review a name that holds a control character is quoted as `inspect/1` shows it, and a
-  compile's diagnostic quotes a name whole however long.
+  `:bst`, `:nxb` and `:bnd` are `(`, `|` and `)`. `:rnd` is 1 or more newlines: `\\n`, `\\r\\n` or a
+  `\\r` alone. `Logex.Parser` keeps only the line in the AST, and the test suite compares
+  the shape of the AST. The column is for diagnostics. The lexer returns no token for
+  whitespace or for a `//` comment.
 
-  `Logex.Parser` keeps only the line in the AST, whose shape the suite pins; the column
-  is there for diagnostics. Whitespace and `//` comments are never emitted.
+  A source that is not valid UTF-8 is an error with a position.
 
-  This replaced `src/ladder_lexer.xrl`. `test/fixtures/frontend_golden.txt` is the record
-  that one first wrote, which this matched before B2, B8, PLAN.md §5's comment, `.` and
-  negative-literal rules, decision 149's based literals and separators and decision 160's
-  tag bit numbers changed it on purpose. Nine things differ on purpose: locations
-  carry a column; a source that is not valid UTF-8 is a located error rather than the
-  `UnicodeConversionError` that `String.to_charlist/1` raised before leex ever ran; a
-  number running straight into a tag, `1bst`, is an error rather than two tokens (B2); a
-  lone `\r` is a newline, not whitespace (B8); `//` starts a comment; a name may have `.`
-  parts; a `-` glued to digits is a negative literal's sign (M3-3, decision 97); and a
-  number may be based or hold `_` (M5-7, decision 149); and a name's last part may be a
-  tag's name in brackets, `status.[n]` (M5-9, decision 160). leex made the last five
-  illegal characters, or `1_000` a mistyped lexeme.
+  ## Names
+
+  A name can have `.` parts, such as `t1.dn` or `word.3`. It is 1 `name` token, also with
+  these parts:
+
+  - A last part that is the name of a tag in brackets, `status.[n]`: the bit that the
+    number in the tag gives.
+  - A last part that is a literal in brackets, `status.[4]`: the Logix form of `status.4`.
+    The token keeps the text of the source.
+  - The subscripts of an element after a part of the name, `temps[3]` or `grid[1,7]`.
+  - The sizes after the type word of a declaration, `int[8]`.
+
+  Subscripts are in 1 pair of brackets. Each subscript is the name of a tag or 1 number,
+  such as `temps[16#3]`. A `,` with no space separates them. After the `]`, the name can
+  continue with `.` parts.
+
+  These runs are errors, and the error names the full run:
+
+  | Source | Reason |
+  |---|---|
+  | Brackets that hold no subscripts, `a[]` or `a[1, 2]` | `{:subscripts, run}` |
+  | Text joined to the `]` other than a `.` part, `a[1][2]` or `a[1]x` | `{:after_subscripts, run}` |
+
+  ## Numbers
+
+  An integer can have a sign, `-5`, joined to its digits. It is 1 `int_lit` token, at the
+  position of the `-`.
+
+  An integer can have a base, `16#ff`, `16#FF` or `2#1010`, with no sign. The token holds
+  the value of the text: `16#ffff` is 65,535. The operand that reads the value judges it,
+  as it judges each literal.
+
+  A real is digits, a `.`, digits and an optional exponent: `37.5`, `-0.25` or `1.5e3`.
+  Its token holds the nearest double.
+
+  | Real in the source | Value in the token |
+  |---|---|
+  | `-0.0` | 0.0, with its spelling |
+  | A subnormal double, such as `1.0e-310` | The double |
+  | A number that no double holds other than 0.0, such as `1.0e-400` | 0.0, with its spelling |
+
+  The lexer does not judge these values. The operand that reads each one judges it.
+
+  A number can have 1 `_` between 2 digits, such as `1_000_000` or `2#1010_0000`.
+
+  ### The spelling of a literal
+
+  A token also holds the spelling of its literal if that text is not the plain decimal form
+  of the value. The spelling is the text in the source. The plain form of an integer is the text that
+  `Integer.to_string/1` gives. The plain form of a real is the text that
+  `Float.to_string/1` gives.
+
+  | Token | Source |
+  |---|---|
+  | `{:int_lit, loc, 255, "16#ff"}` | `16#ff` |
+  | `{:int_lit, loc, 7, "007"}` | `007` |
+  | `{:int_lit, loc, 0, "-0"}` | `-0` |
+  | `{:real_lit, loc, 37.5, "37.50"}` | `37.50` |
+
+  `255` and `-5` give the token of 3 elements.
+
+  ### Errors in a number
+
+  Each of these is an error with a position, and the error names the full number:
+
+  - A base other than 16 or 2, octal among them.
+  - A based number with a sign.
+  - A `_` that is not between 2 digits.
+  - A based number with a digit that is not of its base.
+  - A based number with a second `#`, such as `16#ff#`.
+
+  A number that runs into a name is 1 lexeme with an error, such as `1bst`. The suffixes
+  of Logix, `5U` and `5L`, are such lexemes.
+
+  ## Limits
+
+  A number has 10,000 characters or fewer. The exponent of a real is 9,999 or less. Each
+  limit is far more than a value of a type can use. With them, the cost to read a number
+  is never more than the cost of its text.
+
+  | Over a limit | Reason |
+  |---|---|
+  | A longer literal | `{:long_number, run}`. The message quotes its first 24 characters. |
+  | A name with a longer subscript or bit number | `{:long_name, run}` |
+  | A larger exponent, such as `0.0e10000000` | `{:exponent_range, run}` |
+
+  The readers of the store and of the forces file read a number with this lexer. They
+  also refuse these numbers.
+
+  ## Quoting in a refusal
+
+  Each refusal in the host contract that quotes a value from the host uses these rules.
+  `Logex.Tag.new!/5`, `Logex.Configuration.Global.new!/3` and
+  `Logex.Configuration.check/1` are examples.
+
+  | What a refusal quotes | How |
+  |---|---|
+  | A number of more than 10,000 characters | Its first 24 characters and how many it has, `` `100000000000000000000000…` (100001 characters) `` |
+  | A name or a location of more than 4,096 bytes | It is cut there, at the boundary of a character. The message states that and gives the length, `` `aaaa…` (1000000 bytes) `` |
+  | A value that is a text | Cut as `inspect/1` cuts it |
+  | A name with a control character | As `inspect/1` shows it |
+
+  A diagnostic of a compile quotes a full name. It does not cut a long name.
 
   Outside the host contract, this module takes logex's own data unguarded, and anything
   else may raise as Elixir does: a host's way in is `Logex`, `Logex.Runtime`, `Logex.Edit`,
@@ -347,8 +410,11 @@ defmodule Logex.Lexer do
   defguardp is_name_char(ch) when is_name_start(ch) or ch in ?0..?9
 
   @doc """
-  Returns `{:ok, tokens, end_line}` or `{:error, {loc, Logex.Lexer, reason}, line}`: the
-  three shapes leex returned, with a `{line, column}` location.
+  Reads a source text into tokens.
+
+  It returns `{:ok, tokens, end_line}` or `{:error, {loc, Logex.Lexer, reason}, line}`,
+  where `loc` is `{line, column}`. A `source` that is not a binary raises
+  `ArgumentError`.
   """
   def tokenize(source) when is_binary(source), do: lex(source, 1, 1, [])
 
