@@ -24472,7 +24472,7 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
   figures no longer give, a warm start's 7.2 s, lower than the match it holds, and each
   comparison with Logix that gave no source.
 
-  Text that was wrong or stale, mended, the first 4 run:
+  Text that was wrong or stale, mended, the first 5 run:
 
   - At most one round was said to run in a clock millisecond; a change of a trigger adds
     rounds.
