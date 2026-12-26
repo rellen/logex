@@ -57,6 +57,26 @@ defmodule Logex.ConfigEditTest do
     do: 1 + Enum.find_index(String.split(text, "\n"), &String.starts_with?(&1, start))
 
   # The plant cycled every 10 ms to `last` ms, both motors started at 0 ms.
+  # A plant of one instance whose program holds a block that holds a block, `body`'s.
+  defp boxed(body) do
+    fb = fn name, source, types ->
+      {:ok, type} =
+        Logex.compile("function_block #{name}\nvar_input go bool\n" <> source,
+          name: name,
+          types: types
+        )
+
+      type
+    end
+
+    lane = fb.("lane", body, [])
+    box = fb.("box", "var inner lane\ncal inner go\n", [lane])
+    source = "var_input go bool\nvar one box\ncal one go\n"
+    {:ok, program} = Logex.compile(source, name: "m", types: [box])
+    text = "task t interval 10 priority 1\nvar_global pb bool\nprogram m1 m with t\n  m1.go pb\n"
+    plant(text, %{"m" => program})
+  end
+
   defp running(last, config \\ plant()) do
     runtime = Runtime.start(config)
     {runtime, _, _} = Runtime.cycle(runtime, 0, %{"pb_start_1" => 1, "pb_start_2" => 1})
@@ -602,6 +622,19 @@ defmodule Logex.ConfigEditTest do
       assert {:preset, "m2.t1", {5000, 6000}} in forecast
       assert forecast == Enum.sort(forecast)
       assert Enum.filter(forecast, &match?({:preset, _, _}, &1)) |> length() == 2
+    end
+
+    # Decision 715: both kinds of edit give what a switch starts as a host is given it.
+    test "an array a kept instance's block gains, and one inside a map a switch starts, " <>
+           "are lists" do
+      {edit, forecast} = accepted(Runtime.start(boxed("")), boxed("var lim int[2] 3 4\n"))
+
+      assert Enum.filter(forecast, &match?({:added, _, _}, &1)) == [
+               {:added, "m1.one.inner.lim", [3, 4]}
+             ]
+
+      {_edit, _runtime, report} = Edit.test(edit, Runtime.start(boxed("")))
+      assert report == forecast
     end
 
     test "a function block type changed for the whole configuration moves each instance by " <>

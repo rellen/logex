@@ -3000,6 +3000,11 @@ defmodule Logex.EditTest do
       type
     end
 
+    defp program!(source, types) do
+      {:ok, program} = Logex.compile(source, name: "m", types: types)
+      program
+    end
+
     # `pair` holds a block instance of its own, so that one started inside an array finds
     # its type in the program's one table.
     defp lane_program({_path, _lanes, declared, called}, body) do
@@ -3095,6 +3100,40 @@ defmodule Logex.EditTest do
         assert held_at(pruned.env, path) == %{"go" => 1, "x" => 1}
         {_, _} = drive(v1, pruned, [{10, %{}}])
       end
+    end
+
+    # Decision 715: what a switch starts is given to a host as its input takes it, an
+    # array of an elementary type a list, a list of its rows for more dimensions, at any
+    # depth of an instance's map, where the state holds it as tuples.
+    test "an added instance's map, and an array or an instance a block gains, give their " <>
+           "arrays as lists" do
+      arrays = "var lim int[2] 3 4\nvar grid int[2,2] 1 2 3 4\n"
+      plain = fb!("lane", "", [])
+      lane = fb!("lane", arrays, [])
+      bare = fb!("box", "var inner lane\ncal inner go\n", [plain])
+
+      grown =
+        fb!("box", "var inner lane\nvar more lane\ncal inner go\ncal more go\n", [lane])
+
+      started = %{"go" => 0, "grid" => [[1, 2], [3, 4]], "lim" => [3, 4]}
+
+      v1 = program!("var_input go bool\nvar one box\ncal one go\n", [bare])
+
+      v2 =
+        program!(
+          "var_input go bool\nvar one box\nvar two box\nvar ws int[2] 5 6\ncal one go\ncal two go\n",
+          [grown]
+        )
+
+      {:ok, _edit, forecast} = Edit.accept(v1, v2, Runtime.instance(v1))
+
+      assert Enum.filter(forecast, &match?({:added, _, _}, &1)) == [
+               {:added, "one.inner.grid", [[1, 2], [3, 4]]},
+               {:added, "one.inner.lim", [3, 4]},
+               {:added, "one.more", started},
+               {:added, "two", %{"go" => 0, "inner" => started, "more" => started}},
+               {:added, "ws", [5, 6]}
+             ]
     end
 
     test "one the state holds keeps its elements, each moved by its own rules" do

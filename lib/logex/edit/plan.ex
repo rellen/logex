@@ -1105,8 +1105,10 @@ defmodule Logex.Edit.Plan do
     {inputs, added} = Enum.split_with(started, &is_map_key(plan.inputs, &1))
     blocked = blocked(scanned, plan)
 
+    # Decision 715: what a switch starts is reported as a host is given it, an array as a
+    # list, its own and at any depth of an instance's map.
     report =
-      for(name <- added, do: {:added, name, host(plan, name, Map.fetch!(env, name))}) ++
+      for(name <- added, do: {:added, name, listed(Map.fetch!(env, name))}) ++
         for(
           name <- Enum.uniq(plan.live ++ inputs),
           do: {:input, name, host(plan, name, Map.fetch!(env, name))}
@@ -1369,7 +1371,8 @@ defmodule Logex.Edit.Plan do
   defp start_of(_type, initial), do: initial
 
   defp started(true, name, path, initial, {map, reports, pre}),
-    do: {:started, {key_put(map, name, initial), [{:added, path, initial} | reports], pre}}
+    do:
+      {:started, {key_put(map, name, initial), [{:added, path, listed(initial)} | reports], pre}}
 
   defp started(false, _name, _path, _initial, acc), do: {:kept, acc}
 
@@ -1421,7 +1424,7 @@ defmodule Logex.Edit.Plan do
   defp block_moved(true, {name, path, {type, overrides}, _plan}, rules, {map, reports, pre}) do
     {_first?, _undo, _clock, table} = rules
     initial = FbType.initial(FbType.within(type, table), overrides)
-    {key_put(map, name, initial), [{:added, path, initial} | reports], pre}
+    {key_put(map, name, initial), [{:added, path, listed(initial)} | reports], pre}
   end
 
   defp block_moved(false, {name, path, _initial, plan}, rules, {map, reports, pre}),
