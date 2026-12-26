@@ -1,202 +1,356 @@
 defmodule Logex.Configuration do
+  # Published text: M2-1, M2-2, M2-4, M2-6, M3-1, M3-2, M3-4, M4-2, M5-3, M5-11, M5-13, M6-3 and
+  # RV-32; docs/organisation.md §4.4, §4.6, §4.7, §4.10, §4.12 and §4.13, and Ed 2 §2.4.3;
+  # decisions 7, 36, 37, 42, 47, 48, 72, 97, 103, 109 to 111, 151, 156, 159, 169, 219, 223, 227,
+  # 268, 271, 272, 298 to 300, 303, 306, 522, 576, 577, 583 to 586, 610, 613, 632, 636, 638 and
+  # 654, and the review after Milestone 6.
   @moduledoc """
-  A configuration: the program types it runs, its tasks, its globals, its program
-  instances and the connections that wire them (M2-1, `docs/organisation.md` §4.4). A
-  value, plain data, which `Logex.Runtime.start/1` runs as one resource, built in Elixir
-  or written in a configuration file (`.logex`, M2-2, read by `Logex.Configuration.Text`
-  and printed back by its `print/1`, the round trip exact).
+  A configuration: the program types, tasks, globals, program instances and connections of 1
+  resource.
 
-  - `programs` maps each program type's name to its `%Logex.Program{}`.
-  - `tasks`, `globals`, `instances` and `connections` are lists, in declaration order, of
-    `Logex.Configuration.Task`, `Logex.Configuration.Global`,
-    `Logex.Configuration.Instance` and `Logex.Configuration.Connection`. The order of
-    `instances` is the execution order within a task.
-  - `name` is the configuration's own name, which it must have. `file` is the file it was
-    read from, or nil for one built from Elixir; each element's `line` likewise, and
-    `new!/1` refuses an element that brings one.
-  - `warnings` are `%Logex.Diagnostic{severity: :warning}`, in line order: what runs, but
-    is likely a slip. They stop nothing, and `new!/1` and `compile/3` give them.
+  It is plain data. Build it in Elixir, or write it in a configuration file, a `.logex` file.
+  `Logex.Runtime.start/1` runs it as 1 resource. `Logex.Configuration.Text` reads a
+  configuration file, and `Logex.Configuration.Text.print/1` writes one. The round trip is
+  exact, with the exceptions that `print/1` gives.
 
-  Every way of writing a configuration ends in `check/1`, the one validator: `new!/1`,
-  from Elixir, raises one `ArgumentError` listing every problem it finds, a line each, the
-  first hundred and then how many more there are (decision 610);
-  `compile/3`, from a configuration file's text, returns them, and `compile_file/1` from
-  the file on disk, its program types loaded from beside it (M2-2); and
-  `Logex.Runtime.start/1` checks again. A global built with
-  `Logex.Configuration.Global.new!/3` is judged by `check/1`'s rules of the one global
-  where it is built, its name, type, location and initial value, and refused in its lines
-  (decisions 576 and 577); what takes the other elements to judge waits for `check/1`. A
-  mistake a configuration's text could also make
-  is a `%Logex.Diagnostic{}` at stage `:configure`, cited at its element's line, which is
-  how a reader of the text cites it, and worded as the configuration file says it,
-  whether the element came from the text or from Elixir: one message a rule
-  (`docs/organisation.md` §4.10). Its rules:
+  ## The fields
 
-  - every name of a task, global or program instance is a name, as a tag's is, with no
-    `.` parts, which are kept for a path and a location, and no configuration file's
-    keyword (`Logex.Configuration.Text.keywords/0`) in any case; and no two of them are
-    the same or differ only in case: one namespace, in which the first in line order keeps
-    a name. A name refused for its `.` or as a keyword is reported once, and nothing that
-    names it is reported again (decision 42), as nothing that names a configuration
-    file's broken line is; a duplicate or a case twin is not recovered so, and a use of
-    its name finds the element that kept it, as on a `.ld` declaration line. A program
-    type is named in type position only, so an instance may share its type's name;
-  - a task has an interval, 1 to 2147483647 ms, a single, or both (M2-6), and a priority,
-    0, the highest, to 65535 (decision 37): IEC reads an interval of 0 as no periodic
-    scheduling, and an instance that runs every cycle is one with no task, an event task
-    one with no interval; a single names a bool global, located or not, whose rising edge
-    makes the task due, read where a global is wanted, as a connection's is, its
-    did-you-mean among the bool globals. A task with no priority is shown one of its own
-    kind, its single, its interval or both, each its own where a line can say it, and its
-    watchdog where it has one a line can say (M4-2), and named as every task example is,
-    `t` where its name is none a line can declare; one with neither an interval, a single
-    nor a priority, where the configuration declares no continuous task, is shown that
-    too;
-  - since M4-2 (decisions 109 to 111), a task's watchdog is 1 to 2147483647 ms, an
-    interval's range, or none, for 500: every task has one, so 0 is told it is no "no
-    watchdog"; and a configuration declares one continuous task at most, the first in
-    line order, each after it told so, which takes no single, interval or priority, all
-    it was given named in one diagnostic, and runs every instance with no timed task, an
-    instance with no task among them;
-  - a global's initial value fits its type, and a located global takes none; a location
-    is `<device>.i.<address>` for an input point or `<device>.q.<address>` for an output
-    point, its device a name, its address one or more whole numbers with no leading zero,
-    the leftmost the highest level, and one written another way is told its one spelling;
-    one address holds one global, and no two devices' names differ only in case. A global
-    refused for its name has its location checked, but takes no address;
-  - a program instance names a program type given, by a name that is no keyword, and, if
-    it has one, a task the configuration declares; a name with `.` parts there is told a
-    task's name has none, whatever else it could read as;
-  - a connection names a var_input or a var_output of an instance. A var_input is
-    connected once, to a global of its type or a constant that fits it; a var_output to a
-    global of its type, never an input point, and one connection at most drives a
-    global. Every var_input is connected (decision 7), and an instance that leaves any
-    unconnected is told them all in one diagnostic. Where an instance or a global is
-    wanted, a name with `.` parts is told the reading it has (`docs/organisation.md`
-    §4.7): a location, written only after `at`; an instance's member, since instances
-    share a value only through a global; or a member of what is no instance;
-  - a program type an instance runs (M2-4) has, for each of its var_externals, a global of
-    that name and type (Ed 2 §2.4.3), and writes through none of them an input point,
-    which nothing drives; each type is checked once, at its first instance's line, its
-    declaration's line and its first write's named in its own text, and a var_external
-    named in a connection is told it reaches its global itself. Which tags it writes is
-    `Logex.Walk.writes/1`'s;
-  - a configuration runs at least one program instance.
+  - `name` is the name of the configuration. A configuration must have one.
+  - `programs` maps the name of each program type to its `%Logex.Program{}`.
+  - `tasks`, `globals`, `instances` and `connections` are lists, in the sequence of the
+    declarations. Their elements are `Logex.Configuration.Task`,
+    `Logex.Configuration.Global`, `Logex.Configuration.Instance` and
+    `Logex.Configuration.Connection` structs.
+  - In a task, the instances run in the sequence of `instances`.
+  - `file` is the file that logex read the configuration from, or nil for a configuration
+    from Elixir.
+  - The `line` of each element is its line in the file, or nil from Elixir. `new!/1` refuses
+    an element that has a line.
+  - `warnings` is a list of `%Logex.Diagnostic{severity: :warning}`. A warning is about a
+    configuration that runs, but that possibly holds an error. Warnings stop nothing.
+    `new!/1`, `compile/3` and `compile_file/1` give them.
 
-  Its warnings: a global nothing uses, where an instance's var_external and a task's
-  single use their global; an output point that something reads and nothing drives,
-  which stays at 0, where a write through a var_external drives it; a task that runs no
-  instance, the continuous task where every instance has a timed one (M4-2); and, since M2-4, two
-  instances that write one global through a var_external, and an instance that writes
-  through one a global a connection drives (decision 48), each in the words true of it:
-  each scan reads what the other last wrote and the later write in a cycle stands; an
-  instance's own connection's copy-out, after the scan, stands (decision 47); or, for a
-  global an `ons`, or since M3-4 an `osr` or an `osf`, keeps its storage bit in, the
-  one-shot fires on the wrong scans, its instruction named. Since
-  M2-6, each timer a program instance runs that an event task runs, a task with a single
-  alone or with an interval too, a timer inside a block its `cal`s run included, by its
-  path: a ton times across the task's runs (`docs/organisation.md` §4.6, "Caveats"), at the
-  instance's line, citing the `ton`'s line in its own text: its file's, the program's own
-  line where the program was read from none, and a block's line by the block's name where
-  the block was read from none, as in "on line 5 of block `inner`", each program type's timers
-  read once (`Logex.Walk.timers/1`) and cited once, whatever its instances. Since M3-1,
-  each counter such an instance runs, so too, after its timers (decision 72): a counter
-  sees its rung only at the task's runs (`Logex.Walk.counters/1`). Since M3-2, each timer
-  in its own type's words: a tof's delay and a tp's pulse end only at one of the task's
-  runs, a tp starts only on an edge between two runs, and an rto, as a ton, adds the whole
-  time between two runs whose rung is true. Since M3-4, each one-shot such an instance
-  runs, an `ons`, an `osr` or an `osf`, a block's by its storage bit's path, so too, after
-  its counters, each in its own words, citing its instruction (`Logex.Walk.one_shots/1`,
-  decision 103): a one-shot sees its rung only at the task's runs, so an edge between two
-  runs is never seen, and the pulse a coil sets stays on until the task's next run. Since
-  decision 638 (RV-34), after its own, every warning of each program type its instances
-  run, once a type, in the order they first name the types, its message naming its type,
-  "program type `conveyor`: ...", its line and its `file` its program's.
+  ## Validation
 
-  **Arrays** (M5-11, `docs/organisation.md` §4.12, decisions 151 and 159). A global may be
-  an array of an elementary type, `var_global temps int[8] 1 2 3 4 5 6 7 8`, its sizes
-  and initial list judged as a declaration line's, and since M5-13 (decision 156) located,
-  `var_global temps real[8] at card.i.0`, each element a point at consecutive addresses in
-  the elements' order, its last field counting up, `temps[0]` at `card.i.0` to `temps[7]`
-  at `card.i.7`, which overlaps no other point, both told where one would, and takes no
-  initial list, an array of output points that nothing drives told the elements it
-  leaves at 0, each named so in a location's message; a
-  `var_external` array binds only to a global array of exactly its element type and every
-  dimension's size; and a connection names an array var_input or var_output whole, to a
-  global array of its sizes whose elements widen as a value does, or an element by literal
-  subscripts, `m1.temps[3]`, as a tag of its element's type, an array var_input connected
-  whole or at every element, a constant filling an element alone. Since decision 223 a
-  connection's far end may be an element of a global array, `m2.speed speeds[1]`, read or
-  driven as a global of its elements' type, widening as a global does, one connection at
-  most driving each element and one that drives the array whole driving them all, decision
-  48's writer warnings element by element. Since decision 227 a real initial value a
-  `var_global` line writes with more digits than its real keeps is warned of, in decision
-  219's words, at its line, a qualified line's as one with none, and since the review
-  after Milestone 6 so is a real constant a connection gives its member, `m1.sp
-  16777217.0`, in the member's real, at the connection's line. A name with brackets names
-  nothing else in a configuration.
+  `check/1` holds the rules, and it is the only validator. Each way to write a configuration
+  uses these rules:
 
-  **Retained globals** (M6-3, `docs/organisation.md` §4.13, decisions 268, 271, 272 and
-  298 to 306). A global may be `retain` or `non_retain`, `var_global retain total_boxes
-  dint 0`, which `Logex.Runtime.restart/2` with `:warm` keeps; a located global takes no
-  `retain`, `non_retain` there taken (decision 299). No configuration keyword names
-  anything in a configuration, a global, an instance, a task, a program type or, since
-  decision 300, a device, in any case, "`program` is a keyword and cannot name a device".
-  Two warnings, each at the connection's line, each seeing a direct connection only, which
-  logic that reads a retained value and writes an output another way, or a write through a
-  `var_external`, is not (decision 303): a retained var_output wired straight to an output
-  point, or to an element of an array of them, "`m1.run` is retained and drives the output
-  `motor_q`: after a warm start it is written in the first round" (decision 272), looked
-  for only where a program type retains anything; and since decision 306 a retained global,
-  or an element of one, driven by a var_output its program does not retain, "`total` is
-  retained but driven by `w1.count`, which is not: the first round writes over it",
-  looked for only where a global is retained.
+  - `new!/1` builds a configuration from Elixir. It raises 1 `ArgumentError` that lists each
+    problem on a line. It lists the first 100 problems, and then the number of the others.
+  - `compile/3` reads the text of a configuration file, and returns each problem.
+  - `compile_file/1` reads the file from disk, with its program types from the files beside
+    it.
+  - `Logex.Runtime.start/1` checks the configuration again.
 
-  A number `check/1` quotes, a global's initial value, an array's size, a task's interval,
-  priority or watchdog, a connection's constant or an element's line, is quoted whole up
-  to 10,000 characters and past that by its first 24 and how many it has, as a compile
-  quotes a long literal (decisions 583 and 584), so that a refusal stays short, and a
-  value that is no number as `inspect/1` shows it, with its limits, each long number in
-  it cut (decision 585). Since decision 586 every refusal of this module quotes a host's
-  value so: `new!/1`'s own, of what is no keyword list and of an element brought with a
-  line, `%Global{line: 10 ** 1_000_000}` told in 152 bytes and some 37,000 reductions
-  where it took a megabyte and 32 million, `compile/3`'s and `compile_file/1`'s of an
-  argument that is no text, and `initial/1`'s and `watchdog/1`'s. A name or a location
-  that is text is quoted whole, in backquotes, up to 4,096 bytes and past them cut and
-  told how long it was (decision 613), in every diagnostic of a configuration as in a
-  refusal, those `check/1` gives among them, a line to copy giving the cut start or none
-  (decision 632); one that is no UTF-8 text, or holds
-  a control character, as `inspect/1` shows it, `<<97, 98, 255, 99>>`; and a struct that
-  writes itself out, a `Date` among them, field by field where it holds a long number
-  (RV-32's review).
+  `Logex.Configuration.Global.new!/3` checks 1 global when it builds it. It uses the rules of
+  `check/1` for that global: its name, type, location, qualifier and initial value. It
+  refuses the global with the same lines. A rule that needs other elements waits for
+  `check/1`.
 
-  A mistake no configuration text can make is the host's, and `check/1` raises it as one
-  `ArgumentError`, every such mistake a line each (decision 36), as
-  `Logex.Compiler.instructionize/2` raises on a tree no source could say: a configuration
-  whose name is not a name, or whose file is neither a string nor nil; programs that are
-  not a map of names to `%Logex.Program{}`, each under its own name, one of them a
-  function block type among them; a program edited by hand so that a var_input or
-  var_output holds an instance, which no text declares, each such tag a line, connected or
-  not (decision 169); a field that is not a proper list of its element
-  struct, or a configuration or an element that lacks a key of its struct, as
-  `Map.delete/2` can make one; a line that is not a positive integer or nil; lines that
-  are neither all nil, as from Elixir, nor rising in each list, one element a line, as a
-  file's are; a name, a location, a type or a task that the lexer does not read as one
-  name token; a task's single that is neither nil nor one name token; a task's continuous
-  that is neither true nor false (M4-2); a number that is not an integer, a watchdog's
-  among them; a global's type that is no elementary type, `:bool`, `:dint` or since M5-3 another
-  integer type, nor since M5-11 an array of one whose sizes are a non-empty list of
-  integers, and an array global's initial value that is neither nil nor a list of numbers
-  its elements could take; and a connection's
-  instance that is not a name, or with its member makes no one path. A negative number was
-  one too, until a negative literal lexed (M3-3, decision 97): a line can say one now, so
-  a negative interval or priority is a diagnostic, in the file's words, as one too large is.
+  A problem that the text of a configuration file can also make is a `%Logex.Diagnostic{}` at
+  stage `:configure`. logex puts it at the line of its element, so it points into the text.
+  The message uses the words of the configuration file, also for an element from Elixir.
+  Each rule has 1 message.
 
-  Each list of names a diagnostic ends with is given once, by the first diagnostic in
-  line order that needs it, so a refusal is linear in its size. Its time is not: each
-  unknown name is matched against every name for a did-you-mean, so a refusal of many bad
-  names among many names takes time quadratic in the two, as the `.ld` compiler's
-  refusals do. Only a mistake pays it.
+  ## Names
+
+  The name of a task, a global or a program instance obeys these rules:
+
+  - It is a name, as the name of a tag is.
+  - It has no `.` part, because logex keeps `.` for a path and a location.
+  - It has no brackets, because logex keeps them for the subscripts of an element. A name
+    with brackets names nothing else in a configuration.
+  - It is not a keyword of a configuration file (`Logex.Configuration.Text.keywords/0`), in
+    any case.
+  - It is not the same as another of these names, and it does not differ from one only in
+    case. Tasks, globals and program instances share 1 namespace. The first in line order
+    keeps the name.
+
+  No keyword of a configuration file names anything in a configuration, in any case. This is
+  also so for a program type and a device. For example: `program` is a keyword and cannot
+  name a device.
+
+  logex reports a name 1 time if it refuses it for a `.`, for brackets or as a keyword. Then
+  it reports nothing that names it. It also reports nothing that names what a broken line of
+  a configuration file declares.
+
+  A name that is declared 2 times, or that differs only in case, is not treated so. A use of
+  the name finds the element that kept it. This is as on a declaration line of a `.ld` file.
+
+  A program type is named only where a type goes. So an instance can have the same name as
+  its type.
+
+  ## Tasks
+
+  A task has an interval, a single, or both. A timed task also has a priority.
+
+  - The interval is 1 to 2147483647 ms. IEC reads an interval of 0 as no periodic
+    scheduling, and logex refuses it. An instance that runs in every cycle has no task. An
+    event task has no interval.
+  - The priority is 0 to 65535. 0 is the highest.
+  - The single names a `bool` global, located or not. Its rising edge makes the task due.
+  - logex reads the single where a global is wanted, as it reads the global of a connection.
+    Its suggestions come from the `bool` globals only.
+
+  logex gives a task with no priority an example line of the same kind. The example shows the
+  single of the task, its interval, or both. Each is the value of the task, where a line can
+  hold that value. The example also shows the watchdog of the task, if a line can hold it.
+
+  Each example of a task uses the name of the task. It uses `t` if no line can declare that
+  name. A task with no interval, single or priority also gets an example of the continuous
+  task, if the configuration declares none.
+
+  The watchdog of a task is 1 to 2147483647 ms, the range of an interval. A task with none
+  has 500 ms. So every task has a watchdog. A watchdog of 0 does not switch it off, and logex
+  refuses it.
+
+  A configuration declares 1 continuous task at most: the first in line order. logex refuses
+  each later one. The continuous task takes no single, interval or priority. 1 message names
+  all of these that it has. It runs each instance that has no timed task, also an instance
+  with no task.
+
+  ## Globals
+
+  - The initial value of a global fits its type. A located global takes no initial value.
+  - A location is `<device>.i.<address>` for an input point, or `<device>.q.<address>` for an
+    output point. The device is a name.
+  - The address is 1 or more whole numbers with no leading 0. The leftmost number is the
+    highest level.
+  - logex refuses a location that is written another way, and gives its only spelling.
+  - 1 address holds 1 global. No 2 devices have names that differ only in case.
+  - logex checks the location of a global that it refused for its name. That global takes no
+    address.
+
+  ## Program instances
+
+  - A program instance names a program type that the configuration has. The name of the type
+    is not a keyword.
+  - If an instance names a task, the configuration declares that task.
+  - A name with `.` parts in the place of a task gets 1 reading: the name of a task has no
+    `.`.
+
+  ## Connections
+
+  - A connection names a `var_input` or a `var_output` of an instance.
+  - A `var_input` is connected 1 time, to a global or to a constant. The global has the type
+    of the `var_input`, or a type that widens into it. The constant fits the type.
+  - A `var_output` connects to a global that has its type, or a type that its type widens
+    into. It never connects to an input point.
+  - 1 connection at most drives a global.
+  - Each `var_input` is connected. An instance that leaves some unconnected gets them all in
+    1 message. The message names the first 100 and counts the others.
+
+  A name with `.` parts where an instance or a global is wanted gets a message with its
+  reading:
+
+  - a location, which you write only after `at`
+  - a member of an instance, because instances share a value only through a global
+  - a member of something that is not an instance
+
+  ## `var_external` tags
+
+  A program type that an instance runs has these rules for its `var_external` tags:
+
+  - Each `var_external` needs a global of the same name and type.
+  - The program writes no input point through a `var_external`, because nothing drives an
+    input point.
+
+  logex checks each program type 1 time, at the line of its first instance. The message names
+  the line of the declaration and the line of the first write, in the file of the type. If a
+  connection names a `var_external`, the message says that the tag reaches its global itself.
+  `Logex.Walk.writes/1` gives the tags that a program writes.
+
+  A configuration runs at least 1 program instance.
+
+  ## Warnings
+
+  logex gives a warning for each of these:
+
+  - A global that nothing uses. A `var_external` of an instance uses its global, and so does
+    the single of a task.
+  - An output point that something reads and nothing drives. It stays at 0. A write through a
+    `var_external` drives it.
+  - A task that runs no instance. For the continuous task, this is when each instance has a
+    timed task.
+  - 2 instances that write 1 global through a `var_external`.
+  - An instance that writes, through a `var_external`, a global that a connection drives.
+
+  Each of the last 2 warnings says what is true of its writers:
+
+  - Each scan reads what the other writer wrote last, and the later write in a cycle stays.
+  - For the connection of the instance itself, its copy out after the scan stays.
+  - A global can hold the storage bit of an `ons`, `osr` or `osf`. Then the message says
+    instead that the one-shot fires on the wrong scans, and names the instruction.
+
+  ### Event tasks
+
+  logex also gives a warning for each timer that a program instance under an event task runs.
+  An event task has a single, with or without an interval. A timer in a block that a `cal`
+  runs counts too, and the warning names it by its path. The warning is at the line of the
+  instance. It cites the line of the instruction in its own text:
+
+  - the line in the file of the program type
+  - the line of the program, if logex read the program from no file
+  - the line in the file of the block, for a block
+  - the block by its name, for a block that logex read from no file, as in
+    ``on line 5 of block `inner` ``
+
+  logex reads the timers of each program type 1 time, for all its instances. It warns in the
+  same way about each counter, after the timers, and about each one-shot, after the counters.
+  The warning for a one-shot names a one-shot in a block by the path of its storage bit, and
+  cites its instruction.
+
+  What the warnings say:
+
+  - A `ton` times across the runs of the task.
+  - An `rto` adds the whole time between 2 runs in which its rung is true, as a `ton` does.
+  - The delay of a `tof` ends only at a run of the task.
+  - The pulse of a `tp` ends only at a run of the task. A `tp` starts only on an edge between
+    2 runs.
+  - A counter sees its rung only at the runs of the task.
+  - A one-shot sees its rung only at the runs of the task. So it never sees a pulse between
+    2 runs.
+  - The pulse that a coil sets stays on until the next run of the task.
+
+  ### The warnings of program types
+
+  A configuration holds its own warnings first, and then each warning of each program type
+  that its instances run. Each type appears 1 time, in the sequence in which the instances
+  first name the types. The message names the type, as in ``program type `conveyor`: ...``.
+  Its line and its `file` are those of the program.
+
+  ## Arrays
+
+  - A global can be an array of an elementary type, as in
+    `var_global temps int[8] 1 2 3 4 5 6 7 8`. logex judges its sizes and its initial list as
+    it judges those of a declaration line.
+  - An array global can be located, as in `var_global temps real[8] at card.i.0`. Each element
+    is a point at the next address, in the sequence of the elements.
+  - The last field of the address counts up: `temps[0]` is at `card.i.0`, and `temps[7]` at
+    `card.i.7`.
+  - A located array overlaps no other point. Where it does, the message names both.
+  - A located array takes no initial list.
+  - For an array of output points, logex warns about the elements that nothing drives, which
+    stay at 0. The warning names at most 10 of them and counts the others.
+  - A message about a location names an element as `temps[3]`.
+  - A `var_external` array binds only to a global array of exactly its element type and the
+    size of each dimension.
+  - A connection names an array `var_input` or `var_output` whole. The other end is a global
+    array of its sizes, whose elements widen as a value does.
+  - A connection can also name 1 element by literal subscripts, `m1.temps[3]`, as a tag of
+    the element type.
+  - An array `var_input` is connected whole, or at every element. A constant fills only an
+    element.
+
+  The other end of a connection can be an element of a global array, as in
+  `m2.speed speeds[1]`. logex reads or drives it as a global of the type of the elements, and
+  it widens as a global does. 1 connection at most drives each element. A connection that
+  drives the array whole drives all of them. logex judges the warnings about 2 writers element
+  by element.
+
+  logex warns about a real initial value that a `var_global` line writes with more digits than
+  its real keeps, at the line of the global. A line with a qualifier gets the warning too. It
+  also warns about a real constant that a connection gives its member, as in
+  `m1.sp 16777217.0`. It judges the constant in the real type of the member, at the line of
+  the connection.
+
+  ## Retained globals
+
+  A global can be `retain` or `non_retain`, as in `var_global retain total_boxes dint 0`.
+  `Logex.Runtime.restart/2` with `:warm` keeps a `retain` global. A located global takes no
+  `retain`, but it can take `non_retain`.
+
+  2 warnings are about retained values. Each is at the line of the connection. Each sees only a
+  direct connection. logex does not see logic that reads a retained value and writes an output
+  another way, or a write through a `var_external`.
+
+  - A retained `var_output` that a connection wires straight to an output point, or to an
+    element of an array of them:
+    `` `m1.run` is retained and drives the output `motor_q`: after a warm start it is written in the first round ``.
+    logex looks for this only if a program type retains something.
+  - A retained global, or an element of one, that a `var_output` drives, where the program
+    does not retain the `var_output`:
+    `` `total` is retained but driven by `w1.count`, which is not: the first round writes over it ``.
+    logex looks for this only if a global is retained.
+
+  ## Numbers and names in a refusal
+
+  A refusal quotes a number whole up to 10,000 characters. For a longer number, it quotes the
+  first 24 characters and says how many characters the number has. This is as a compile quotes
+  a long literal. It is so for each number that `check/1` quotes, such as these:
+
+  - the initial value of a global
+  - the size of an array
+  - the interval, priority or watchdog of a task
+  - the constant of a connection
+  - the line of an element
+
+  A value that is not a number is shown as `inspect/1` shows it, with its limits. Each long
+  number in it is cut.
+
+  Every refusal of this module quotes a value of the host in this way. This includes the
+  refusals of `new!/1` for an argument that is no keyword list, and for an element with a line.
+  It includes those of `compile/3` and `compile_file/1` for an argument that is not text, and
+  those of `initial/1` and `watchdog/1`. For example, `new!/1` refuses
+  `%Logex.Configuration.Global{line: 10 ** 1_000_000}` in 152 bytes and about 40,000
+  reductions.
+
+  A name or a location that is text is quoted whole, in backquotes, up to 4,096 bytes. A
+  longer one is cut, and the message says how long it was. This is so in every diagnostic of a
+  configuration and in every refusal. A line to copy gives the cut start, or the message gives
+  no line.
+
+  A text that is not UTF-8, or that holds a control character, is shown as `inspect/1` shows
+  it, as in `<<97, 98, 255, 99>>`. A struct that writes itself out, such as a `Date`, is shown
+  field by field if it holds a long number.
+
+  ## Errors of the host
+
+  Some errors cannot occur in the text of a configuration. These are errors of the host.
+  `check/1` raises them as 1 `ArgumentError`, with each error on a line: the first 100, and
+  then the number of the others. `Logex.Compiler.instructionize/3` does the same for a tree
+  that no source can say. These are errors of the host:
+
+  - A configuration whose name is not a name.
+  - A configuration whose file is not a string or nil.
+  - `programs` that is not a map of names to `%Logex.Program{}`, each under its own name. A
+    function block type in the map is such an error.
+  - A program whose name is not a name.
+  - A program that `Logex.Program.edited_by_hand/1` refuses, because it was changed after it
+    compiled.
+  - A program whose `var_input` or `var_output` holds an instance, which no text declares.
+    Each such tag gets a line, connected or not.
+  - A field that is not a proper list of its element struct.
+  - A configuration or an element that lacks a key of its struct, as `Map.delete/2` can make
+    one.
+  - A line that is not a positive integer or nil.
+  - Lines that are not all nil, as from Elixir, and that do not rise in each list, 1 element a
+    line, as in a file.
+  - A name, a location, a type or a task that the lexer does not read as 1 name token.
+  - A single of a task that is not nil or 1 name token.
+  - A `continuous` of a task that is not true or false.
+  - An interval, priority or watchdog of a task that is not an integer or nil.
+  - A type of a global that is not an elementary type (`Logex.Declarations.table/0`). The only
+    other type is an array of an elementary type, with a non-empty list of integers as sizes.
+  - A qualifier of a global that is not `:retain`, `:non_retain` or nil.
+  - An initial value of a global that is not a number, or is -0.0 for a real global that is no
+    array.
+  - An initial value of an array global that is not nil and not a list of numbers.
+  - A connection whose instance is not a name, or with its member makes no 1 path.
+  - A connection whose other end is not the name of a global or a number.
+
+  A negative interval or priority is not an error of the host, because a line can say a
+  negative number. It is a diagnostic, in the words of the file, as a number that is too large
+  is.
+
+  ## The size of a refusal
+
+  A list of names that a diagnostic ends with appears 1 time, in the first diagnostic in line
+  order that needs it. So the size of a refusal grows linearly with the configuration.
+
+  Only the first 100 names that logex cannot find get a suggestion, each from all the names
+  that it can be. logex looks for no suggestion for the names after them.
+  See [the cost of `compile/3`](`compile/3`). Only a configuration with errors pays this.
   """
 
   alias Logex.{Declarations, Diagnostic, FbType, Program, Tag, Walk}
@@ -214,8 +368,9 @@ defmodule Logex.Configuration do
             warnings: []
 
   @typedoc """
-  A configuration (the moduledoc): its name, the file it was read from, its program types
-  by name, its tasks, globals, instances and connections, and its warnings.
+  A configuration. `Logex.Configuration` describes each field. The fields are its name, the
+  file that logex read it from and its program types by name. They are also its tasks,
+  globals, instances, connections and warnings.
   """
   @type t :: %__MODULE__{
           name: String.t(),
@@ -229,28 +384,40 @@ defmodule Logex.Configuration do
         }
 
   defmodule Task do
+    # Published text: M2-6 and M4-2; docs/organisation.md §4.11 and Ed 2 §2.7.2; decisions 39
+    # and 109 to 111.
     @moduledoc """
-    A task: `name`, `priority`, 0 the highest, to 65535, and what makes it due, in IEC's
-    order (Ed 2 §2.7.2): `single`, the name of a bool global whose rising edge makes it
-    due, an event task (M2-6), and `interval` in ms, which makes it due every `interval`
-    ms from the start; one or both, nil for none. Its instances run once in every cycle
-    in which it is due, in the order of the configuration's `instances`; with both, at
-    most once a cycle, on an edge or periodically while its trigger is 0 (decision 39,
-    `Logex.Runtime`).
+    A task: when it runs, its priority and its watchdog.
 
-    Since M4-2 (`docs/organisation.md` §4.11, decisions 109 to 111), `watchdog`, the
-    milliseconds a run may take, 1 to 2147483647, or nil for 500
-    (`Logex.Configuration.watchdog/1`), which the runner reads and `Logex.Runtime` does
-    not; and `continuous`, true for the configuration's one continuous task, which takes
-    no `single`, `interval` or `priority` and runs every instance with no timed task,
-    those with no task among them, after the due tasks, once a cycle. Only `name` is
-    enforced, since a timed task needs an interval or a single, and a priority, and a
-    continuous task none of them, which `Logex.Configuration.check/1` says.
+    - `name` is the name of the task.
+    - `priority` is 0, the highest, to 65535.
+
+    2 fields make the task due, in the order of IEC:
+
+    - `single` is the name of a `bool` global. Its rising edge makes the task due. This is an
+      event task.
+    - `interval` is a time in ms. The task is due every `interval` ms from the start.
+
+    A timed task has 1 or both, and the other is nil. Its instances run 1 time in each cycle in
+    which it is due, in the sequence of the `instances` of the configuration. With both, they run
+    at most 1 time a cycle: on an edge, or periodically while the trigger is 0.
+    `Logex.Runtime` gives the rules.
+
+    - `watchdog` is the time in ms that a run can take, 1 to 2147483647, or nil for 500
+      (`Logex.Configuration.watchdog/1`). `Logex.Runner` reads it, and `Logex.Runtime` does not.
+    - `continuous` is true for the 1 continuous task of a configuration. That task takes no
+      `single`, `interval` or `priority`. It runs each instance that has no timed task, also
+      those with no task, after the due tasks, 1 time a cycle.
+
+    The struct enforces only `name`. A timed task needs an interval or a single, and a
+    priority. A continuous task needs none of them. `Logex.Configuration.check/1` checks this.
     """
     @enforce_keys [:name]
     defstruct [:name, :single, :interval, :priority, watchdog: nil, continuous: false, line: nil]
 
-    @typedoc "A task, as the moduledoc gives it."
+    @typedoc """
+    A task. `Logex.Configuration.Task` describes its fields.
+    """
     @type t :: %__MODULE__{
             name: String.t(),
             single: String.t() | nil,
@@ -263,96 +430,142 @@ defmodule Logex.Configuration do
   end
 
   defmodule Global do
+    # Published text: M5-13, M6-3 and RV-31; docs/organisation.md §4.13; decisions 268, 271,
+    # 272, 304, 576 and 577.
     @moduledoc """
-    A global: `name`, `type` (any elementary type, a row of `Logex.Declarations.table/0`,
-    `:bool`, `:uint`, `:word` or `:real` among them, or an array of one, `{:array, :int,
-    [8]}`), an `initial` value or nil for its type's zero, a number, an array's a list of
-    its elements' values in the elements' order, and
-    `at`, a location such as `"panel.i.0"`, or nil. A global located at an `i` address is
-    an input point, set by the host; one at a `q` address an output point, given back to
-    the host after every cycle. Since M5-13 a located array is a point an element, at
-    consecutive addresses from `at`, each named by its element, `temps[3]`.
+    A global of a configuration.
 
-    Since M6-3 (`docs/organisation.md` §4.13, decisions 268, 271 and 272) `retain` is the
-    line's qualifier, as a `%Logex.Tag{}`'s is: `:retain` for `var_global retain
-    total_boxes dint 0`, which `Logex.Runtime.restart/2` with `:warm` keeps, `:non_retain`
-    for `var_global non_retain count dint`, which states the default, and nil for a line
-    with none, which is not retained. A located global takes no `:retain`. From Elixir,
-    since decision 304, `new!/3` takes the qualifier as `Logex.Tag.new!/5` does, the line's
-    own word as an option; the struct built by hand carries the atom, as a tag's does.
+    - `name` is the name of the global.
+    - `type` is an elementary type, a row of `Logex.Declarations.table/0`, such as `:bool`,
+      `:uint`, `:word` or `:real`. It can also be an array of one, such as `{:array, :int, [8]}`.
+    - `initial` is the initial value, or nil for the 0 of the type. For an array, it is a list of
+      the values of the elements, in the sequence of the elements.
+    - `at` is a location, such as `"panel.i.0"`, or nil.
+    - `retain` is the qualifier of the line, as in a `%Logex.Tag{}`.
 
-    Since decisions 576 and 577 (RV-31) `new!/2,3` judges the one global whole at once,
-    as `Logex.Tag.new!/5` judges a tag: its name, its type, its location, its qualifier
-    on a location and its initial value, any initial value on a located global among
-    them, each refused in the lines `Logex.Configuration.check/1` gives of the same struct
-    built by hand, so that every struct it gives is a `t()`. What takes the other
-    globals, a program or a device to judge, two globals of one name, a point two globals
-    take, is `check/1`'s, which `Logex.Configuration.new!/1` runs; so are a struct built
-    by hand and one changed after `new!/3` gave it.
+    A global at an `i` address is an input point, which the host sets. A global at a `q` address
+    is an output point, which the host gets back after every cycle. A located array is a point
+    for each element, at consecutive addresses from `at`. Each point has the name of its element,
+    such as `temps[3]`.
+
+    ## The qualifier
+
+    `retain` is `:retain` for `var_global retain total_boxes dint 0`.
+    `Logex.Runtime.restart/2` with `:warm` keeps such a global. It is `:non_retain` for
+    `var_global non_retain count dint`, which states the default. It is nil for a line with no
+    qualifier, and such a global is not retained. A located global takes no `:retain`.
+
+    From Elixir, `new!/3` takes the qualifier as `Logex.Tag.new!/5` does, as an option with the
+    word of the line. A struct that you build by hand holds the atom, as a tag does.
+
+    ## What `new!/3` checks
+
+    `new!/2` and `new!/3` judge the 1 global in full when they build it, as `Logex.Tag.new!/5`
+    judges a tag. They judge its name, type, location, qualifier on a location and initial value.
+    An initial value on a located global is included. They refuse the global with the lines that
+    `Logex.Configuration.check/1` gives for the same struct built by hand. So every struct that
+    they give is a valid `t()`.
+
+    `check/1`, which `Logex.Configuration.new!/1` runs, judges what needs the other globals, a
+    program or a device. Examples are 2 globals with 1 name, and a point that 2 globals take. It
+    also judges a struct that you build by hand, and one that you change after `new!/3` gives it.
     """
     @enforce_keys [:name, :type]
     defstruct [:name, :type, initial: nil, at: nil, line: nil, retain: nil]
 
+    # Published text: RV-30 to RV-33; decisions 296, 304, 555, 576, 577, 583, 588 and 610.
     @doc """
-    A global from Elixir, as a `var_global` line says it (decision 304, the maintainer,
-    2026-10-29): `new!("total_boxes", :dint, initial: 0, retain: true)` for `var_global
-    retain total_boxes dint 0`, `non_retain: true` for `var_global non_retain …`, and
-    `at: "panel.i.0"` for a location; `false` or no option for a line with no qualifier.
-    The qualifier is decision 296's keyword option, as `Logex.Tag.new!/5` takes it, and is
-    refused in its words, each a line of one `ArgumentError`, before anything else is read:
-    options that are no keyword list; an option of another name; a `retain:` or
-    `non_retain:` that is neither `true` nor `false`; an option given twice; and both
-    `true`, as a line takes `retain` or `non_retain`, not both. The struct's `retain`
-    keeps the atom, `:retain`, `:non_retain` or nil.
+    Builds a global from Elixir, as a `var_global` line says it.
 
-    Then the global is judged whole, once the options read (decisions 555, 576 and 577,
-    the maintainer, 2026-11-15 and 16): every mistake of the one global is refused here,
-    an `ArgumentError` of exactly the lines `Logex.Configuration.check/1` gives of the
-    same struct built by hand, joined by newlines, in its order, by the one judge both
-    read, internal to logex. Until decision 555 `new!/3` kept every value, and until
-    decisions 576 and 577 it judged the value alone, against the type, and kept the rest
-    for `check/1` to refuse. As `check/1` has them, two kinds:
+    - `new!("total_boxes", :dint, initial: 0, retain: true)` is
+      `var_global retain total_boxes dint 0`.
+    - `non_retain: true` is `var_global non_retain ...`.
+    - `at: "panel.i.0"` is a location.
+    - `false`, or no option, is a line with no qualifier.
 
-    - what no `var_global` line can say, the host's mistakes, which `check/1` raises, a
-      line each, name, type, value, location: a name that is not one name token,
-      `new!("conveyor speed", :dint)`: ``"conveyor speed" cannot name a global: a name is
-      a letter or `_`, then letters, digits or `_` ``, a name that is no text or is
-      empty among them; a type that is no elementary type nor an array of one whose sizes
-      are a non-empty list of integers, `new!("speed", :float, initial: 5)`: ``global
-      `speed` has type :float: a global is :bool, …``; an initial value that is no number,
-      `new!("fan_on", :bool, initial: true)`: ``the initial value of global `fan_on` must
-      be an integer, found true``, for a real ``must be a number``, an array's that is no
-      list, or a list of anything but numbers, a nested list among them, and -0.0 in a
-      real, which no real holds and no line gives; and a location that is not one name
-      token, `new!("speed", :dint, at: 5)`: ``global `speed` is at 5, which is not a
-      location: …``;
-    - with none of those, what a line can say and `check/1` gives as diagnostics: a name
-      with `.` parts or brackets, or a configuration file's keyword in any case, `` `task`
-      is a keyword and cannot name a global ``; `retain: true` on a located global; any
-      initial value on a located global, its type's or not, `new!("eye_1", :bool,
-      initial: 1, at: "panel.i.0")`: `` `eye_1` is an input point: its value comes from
-      the input image, so it takes no initial value `` (decision 576), an array's list
-      too; a number outside the type, `new!("trim", :sint, initial: 300)`: `` `trim` is an
-      sint: `300` is outside -128 to 127 ``, every integer width and bit string by its
-      range, a float in a type that holds integers and a real's by the literal rules; an
-      array's dimensions and sizes, `` `g` is declared with a dimension of 0, `[0]`: … ``,
-      its list of another length and each element its type does not hold, named by its
-      element, a line each; and a location not written in its one spelling, `` `panel.I.0`
-      is not a location as written: … ``, or on a device a keyword names. A location not
-      in its one spelling is the point it names for the global's value, list and
-      `retain`, so `new!("eye_1", :bool, initial: 1, at: "panel.I.0")` is told the
-      point's line and the spelling's, both; one that is none, `panel.x.0`, names no
-      point, and a value beside it is judged against the type (decision 588).
+    The `retain` field of the struct holds the atom: `:retain`, `:non_retain` or nil.
 
-    A name that is no text is shown as Elixir shows it, `:g cannot name a global: …`. A
-    number a line quotes is quoted whole up to 10,000 characters, and past that by its
-    first 24 and how many it has, as a compile quotes a long literal (decision 583):
-    `new!("total_boxes", :dint, initial: 10 ** 100_000)` raises `` `total_boxes` is a
-    dint: `100000000000000000000000…` (100001 characters) is outside -2147483648 to
-    2147483647 ``, and `check/1` quotes every number it is given so, a long one inside a
-    value it shows among them.
-    Whatever it is given, `new!/3` gives a struct or raises an `ArgumentError`, nothing
-    else. `new!/2` judges the same, with no initial value.
+    ## The options
+
+    `new!/3` reads the options first, as `Logex.Tag.new!/5` reads the qualifier, and in its
+    words. It reads nothing else before them. It refuses these with 1 `ArgumentError`, with a
+    line for each:
+
+    - options that are not a keyword list
+    - an option with another name
+    - a `retain:` or `non_retain:` that is not `true` or `false`
+    - an option that is given 2 times
+    - both `retain: true` and `non_retain: true`, because a line takes `retain` or
+      `non_retain`, not both
+
+    ## The global
+
+    Then `new!/3` judges the global in full. It raises an `ArgumentError` with exactly the lines
+    that `Logex.Configuration.check/1` gives for the same struct built by hand, joined by
+    newlines, in its order. 1 internal function of logex gives the lines to both. The lines are
+    of 2 kinds, as for `check/1`.
+
+    ### What no `var_global` line can say
+
+    These are errors of the host, which `check/1` raises, a line for each: the name, the type,
+    the value, the location.
+
+    - A name that is not 1 name token, also an empty name and a name that is not text. For
+      example, `new!("conveyor speed", :dint)` raises
+      `` `"conveyor speed" cannot name a global: a name is a letter or `_`, then letters, digits or `_` ``.
+    - A type that is not an elementary type. The only other type is an array of an elementary
+      type, with a non-empty list of integers as sizes. For example,
+      `new!("speed", :float, initial: 5)` raises
+      ``global `speed` has type :float: a global is :bool, …``.
+    - An initial value that is not a number. For example,
+      `new!("fan_on", :bool, initial: true)` raises
+      ``the initial value of global `fan_on` must be an integer, found true``. For a real, the
+      message says `must be a number`.
+    - For an array, an initial value that is not a list.
+    - For an array, a list that holds something that is not a number, such as a nested list.
+    - -0.0 for a real global that is no array. No real holds it, and no line gives it.
+    - A location that is not 1 name token. For example, `new!("speed", :dint, at: 5)` raises
+      ``global `speed` is at 5, which is not a location: …``.
+
+    ### What a line can say
+
+    With no error of the first kind, `new!/3` gives the lines of the diagnostics of `check/1`:
+
+    - A name with `.` parts or brackets, or a keyword of a configuration file in any case, as in
+      `` `task` is a keyword and cannot name a global ``.
+    - `retain: true` on a located global.
+    - Any initial value on a located global, of its type or not. For example,
+      `new!("eye_1", :bool, initial: 1, at: "panel.i.0")` raises
+      `` `eye_1` is an input point: its value comes from the input image, so it takes no initial value ``.
+      This is so for an initial list of an array too.
+    - A number outside the type. For example, `new!("trim", :sint, initial: 300)` raises
+      `` `trim` is an sint: `300` is outside -128 to 127 ``. Each integer width and bit string has
+      its range. A float in a type that holds integers is refused. A real value obeys the
+      literal rules.
+    - A bad dimension or size of an array, as in
+      `` `g` is declared with a dimension of 0, `[0]`: … ``.
+    - An initial list of another length, and each element that the type does not hold, named by
+      its element, with a line for each. After 10 elements, a line gives the number of the others.
+    - A location that is not in its only spelling, as in
+      `` `panel.I.0` is not a location as written: … ``.
+    - A location that is none, such as `panel.x.0`, or a device that a keyword names.
+
+    A location that is not in its only spelling is the point that it names, for the value, the
+    list and `retain`. So `new!("eye_1", :bool, initial: 1, at: "panel.I.0")` raises the line of
+    the point and the line of the spelling. A location that is none names no point. Then logex
+    judges a value beside it against the type.
+
+    A name that is not text is shown as Elixir shows it, as in `:g cannot name a global: …`.
+
+    A line quotes a number whole up to 10,000 characters. For a longer one, it quotes the first
+    24 characters and says how many there are, as a compile quotes a long literal. For example,
+    `new!("total_boxes", :dint, initial: 10 ** 100_000)` raises
+    `` `total_boxes` is a dint: `100000000000000000000000…` (100001 characters) is outside -2147483648 to 2147483647 ``.
+    `check/1` quotes every number that it gets in this way, also a long number in a value that it
+    shows.
+
+    For any arguments, `new!/3` returns a struct or raises an `ArgumentError`, and nothing else.
+    `new!/2` judges the same, with no options.
     """
     @spec new!(String.t(), type) :: t
     @spec new!(String.t(), type,
@@ -462,7 +675,9 @@ defmodule Logex.Configuration do
             Logex.Declarations.elementary()
             | {:array, Logex.Declarations.elementary(), [pos_integer, ...]}
 
-    @typedoc "A global, as the moduledoc gives it."
+    @typedoc """
+    A global. `Logex.Configuration.Global` describes its fields.
+    """
     @type t :: %__MODULE__{
             name: String.t(),
             type: type,
@@ -475,14 +690,19 @@ defmodule Logex.Configuration do
 
   defmodule Instance do
     @moduledoc """
-    A program instance: `name`, `type`, the name of the program it is an instance of,
-    and `task`, the name of the task it runs under, or nil for none: a task-less instance
-    runs once in every cycle, after every due task.
+    A program instance of a configuration.
+
+    - `name` is the name of the instance.
+    - `type` is the name of the program that it is an instance of.
+    - `task` is the name of the task that runs it, or nil for none. An instance with no task runs
+      1 time in every cycle, after every due task.
     """
     @enforce_keys [:name, :type]
     defstruct [:name, :type, task: nil, line: nil]
 
-    @typedoc "A program instance, as the moduledoc gives it."
+    @typedoc """
+    A program instance. `Logex.Configuration.Instance` describes its fields.
+    """
     @type t :: %__MODULE__{
             name: String.t(),
             type: String.t(),
@@ -493,16 +713,24 @@ defmodule Logex.Configuration do
 
   defmodule Connection do
     @moduledoc """
-    A connection: `member`, a var_input or var_output of the program instance `instance`,
-    or an element of an array one, `o[1]`, connected `to` a global, by name, an element of
-    a global array, `speeds[1]`, or, for a var_input, a constant, a number. It carries no
-    direction: the member's section gives it. A var_input is copied in from it before
-    each scan of the instance, and a var_output copied out to it after.
+    A connection between a tag of a program instance and a global or a constant.
+
+    - `instance` is the name of the program instance.
+    - `member` is a `var_input` or `var_output` of that instance, or an element of an array one,
+      such as `o[1]`.
+    - `to` is the other end. It is the name of a global, or an element of a global array, such as
+      `speeds[1]`. For a `var_input`, it can also be a constant, which is a number.
+
+    A connection has no direction: the section of the member gives it. logex copies a
+    `var_input` in from the other end before each scan of the instance. It copies a `var_output`
+    out to it after each scan.
     """
     @enforce_keys [:instance, :member, :to]
     defstruct [:instance, :member, :to, line: nil]
 
-    @typedoc "A connection, as the moduledoc gives it."
+    @typedoc """
+    A connection. `Logex.Configuration.Connection` describes its fields.
+    """
     @type t :: %__MODULE__{
             instance: String.t(),
             member: String.t(),
@@ -1004,16 +1232,31 @@ defmodule Logex.Configuration do
   @lines ": a configuration's lines are all nil, as from Elixir, or rise in each list, " <>
            "one element a line"
 
+  # Published text: decisions 36, 583 to 586 and 610.
   @doc """
-  A configuration built from Elixir: `name:`, which it needs, `programs:` (a list of
-  `%Logex.Program{}`), `tasks:`, `globals:`, `instances:` and `connections:`, each a list
-  of its element struct with no `line`, the rest optional. Checked by `check/1`: the
-  configuration, with its warnings in `warnings`, or one `ArgumentError` with every
-  problem, a line each: its own, then the host's mistakes `check/1` raises, then
-  `check/1`'s diagnostics, formatted. Those are the diagnostics of the configuration with
-  each mistaken field left out, never read as another value, so one may follow from a
-  mistake: a var_input whose one connection the host gave a bad instance or member is also
-  not connected.
+  Builds a configuration from Elixir.
+
+  The keys of the keyword list are these:
+
+  - `name:`, which is necessary.
+  - `programs:`, a list of `%Logex.Program{}`.
+  - `tasks:`, `globals:`, `instances:` and `connections:`. The value of each is a list of its
+    element struct, with no `line`.
+
+  All keys but `name:` are optional.
+
+  `new!/1` checks the configuration with the rules of `check/1`. It returns the configuration,
+  with its warnings in `warnings`, or it raises 1 `ArgumentError` with each problem on a line.
+  It lists the first 100 problems, and then the number of the others. The problems come in this
+  sequence:
+
+  1. The problems of the call itself.
+  2. The errors of the host that `check/1` raises.
+  3. The diagnostics of `check/1`, formatted.
+
+  logex gives the diagnostics for the configuration with each wrong field left out. It never
+  reads a wrong field as another value. So a diagnostic can follow from an error: a
+  `var_input` whose only connection has a bad instance or member is also not connected.
   """
   @spec new!(keyword) :: t
   def new!(fields) when is_list(fields), do: built(keyword?(fields), fields)
@@ -1189,43 +1432,69 @@ defmodule Logex.Configuration do
   defp proper([item | rest], each, acc, other), do: proper(rest, each, each.(item, acc), other)
   defp proper(not_a_list, _each, acc, other), do: other.(not_a_list, acc)
 
+  # Published text: docs/organisation.md §4.4; decisions 227, 237, 520 and 522; RV-8's and
+  # RV-20's reviews.
   @doc """
-  A configuration from a configuration file's text (`.logex`, `docs/organisation.md`
-  §4.4): `{:ok, configuration}`, with its warnings in `warnings`, or `{:error,
-  diagnostics}` with every mistake in line order, one with no line last. The pure seam:
-  `name` is the configuration's, which its text never says, and `programs` are the
-  program types its `program` lines may name, a map of each type's name to its
-  `%Logex.Program{}`, as in `%{"motor" => motor}`. Nothing here reads a file.
+  Builds a configuration from the text of a configuration file (`.logex`).
 
-  `source` is read by `Logex.Configuration.Text.read/1`, whose diagnostic for a line it
-  cannot read comes first on its line, then checked by `check/1`'s rules, in the same
-  words as a configuration from Elixir: what a broken line names is declared by it, so
-  nothing that names it is reported again. A lex error stops it and is the only
-  diagnostic. A source that is not a binary, a name that is not one, and programs
-  `check/1` would refuse are the host's mistakes, raised as one `ArgumentError`, as
-  `check/1` raises them: given a name and programs it takes, any source text is a result,
-  never a raise.
+  It returns `{:ok, configuration}`, with its warnings in `warnings`, or
+  `{:error, diagnostics}` with every error in line order, a diagnostic with no line last. It
+  reads no file.
 
-  Its inverse is `Logex.Configuration.Text.print/1`: a configuration it gives compiles back
-  from its printed text to itself, `compile(config.name, Text.print(config),
-  config.programs) == {:ok, config}`, each element on its line, but for decision 227's
-  warning of a real initial value written with more digits than its real keeps, which
-  the printed text, the value the global holds, no longer earns.
+  - `name` is the name of the configuration. The text never says it.
+  - `programs` maps the name of each program type that a `program` line can name to its
+    `%Logex.Program{}`, as in `%{"motor" => motor}`.
 
-  **The cost that remains** (decision 520). It runs in the caller, and holds no source
-  text over its work (RV-8's review): it grows linearly in its text, and a refusal costs
-  near the count of its mistakes, since the first hundred names it cannot find, in line
-  order, a global, an instance, a task, a member or a program type, are each offered the
-  nearest of every name it could be, a name differing only in case always the one, and
-  every name after them none, looked for among nothing (decision 522,
-  `Logex.Declarations`), as `Logex.compile/2`'s are, its loader's absent program types
-  counted with them; and each list of names a message would end with is given once, as
-  ever. So 1,000, 2,000 and 4,000 connections naming a renamed button among twice as many
-  globals are refused in some 0.5, 1.3 and 2.7 s, 52 to 215 million reductions, the
-  hundred matched against every global, where they took 4.7, 21 and 82 s, 480 to 7,931
-  million reductions, each name matched against every global (RV-20's review's figures,
-  the least of three on one machine). `compile_file/1` compiles its program types through
-  `Logex.compile_files/1`, in a process of its own.
+  `Logex.Configuration.Text` reads the source as its `read/1` does, with 1 difference.
+  `read/1` reports a real literal that is too near 0.0 for a real as a lex error. `compile/3`
+  refuses it with a message about its global or member.
+
+  A diagnostic for a line that the reader cannot read comes first on its line. Then logex
+  checks the configuration by the rules of `check/1`, in the same words as for a
+  configuration from Elixir. A broken line declares what it names, so logex reports nothing
+  that names it. A lex error stops the read, and it is the only diagnostic.
+
+  A source that is not a binary, a name that is not a name, and programs that `check/1`
+  refuses are errors of the host. logex raises 1 `ArgumentError` for them. With a name and
+  programs that it takes, any source text gives a result, and `compile/3` does not raise.
+
+  ## The round trip
+
+  `Logex.Configuration.Text.print/1` is the inverse. For a configuration that `compile/3`
+  gives, `compile(config.name, Text.print(config), config.programs) == {:ok, config}`, with
+  each element on its line. 2 warnings are the exceptions:
+
+  - A real initial value with more digits than its real keeps. The printed text holds the
+    value that the global holds, so it gets no warning.
+  - A real constant of a connection with more digits than the real of its member keeps. The
+    warning quotes the printed text, or does not come back.
+    `Logex.Configuration.Text.print/1` gives the rule.
+
+  ## Its cost
+
+  **Its cost.** A compile grows linearly in the length of its text. It runs in the caller and
+  holds no source text over its work. A refusal costs near the number of its errors.
+
+  The first 100 names that the compile cannot find, in line order, each get a suggestion. It is
+  the nearest of every name that the name can be. Such a name is a global, an instance, a task,
+  a member or a program type. A name that differs only in case is always the suggestion.
+
+  Each name after the first 100 gets no suggestion, and logex looks for none. This is as for
+  `Logex.compile/2`. The program types that the loader reports as absent count among the 100.
+  A diagnostic gives a list of names 1 time.
+
+  Connections that name a renamed button among 2 times as many globals cost this much:
+
+  | Connections | Reductions, about | Time on 1 machine |
+  |---|---|---|
+  | 1,000 | 52 million | 0.4 s |
+  | 2,000 | 112 million | 1 to 4 s |
+  | 4,000 | 226 million | 2 to 7 s |
+
+  The time depends on the machine and on the process of the caller.
+
+  `compile_file/1` compiles its program types with `Logex.compile_files/1`, in a separate
+  process.
   """
   @spec compile(String.t(), String.t(), %{optional(String.t()) => Program.t()}) ::
           {:ok, t} | {:error, [Diagnostic.t(), ...]}
@@ -1407,46 +1676,64 @@ defmodule Logex.Configuration do
         )
       end)
 
+  # Published text: docs/organisation.md §4.4; decisions 35, 464, 478, 598, 638 and 674; RV-34.
   @doc """
-  A configuration from its configuration file on disk (`.logex`, decision 35), its program
-  types loaded from beside it (`docs/organisation.md` §4.4, "Loading"): `{:ok,
-  configuration}` or `{:error, diagnostics}`, as `compile/3` gives them. The
-  configuration is named after the file, `plant.logex` being `plant`, its `file` is
-  `path`, and every diagnostic its text gives carries `path` too.
+  Builds a configuration from its configuration file (`.logex`) on disk, with its program
+  types from the files beside it.
 
-  Each program type a `program` line names, `motor`, is `motor.ld` beside the file,
-  compiled by `Logex.compile_files/1` in the order the types are first named: one memo for
-  the configuration, so a function block several program types hold is read and compiled
-  once, and since decision 598 (RV-34) its warnings are in each program type that holds it
-  and compiles. Since decision 638 (RV-34) the configuration's `warnings` hold, after its
-  own, every program type's, as `compile/3`'s and `new!/1`'s do: each with its `file`, the
-  program type's `.ld` or the block's it was found in, and its message naming its program
-  type, so a block two program types hold is told for each (decision 674); each program
-  keeps its own too.
-  A name on a `program` line that gives no program type is cited once, at the line of
-  its first instance, and no instance of it is reported again:
+  It returns `{:ok, configuration}` or `{:error, diagnostics}`, as `compile/3` does. The name
+  of the configuration is the name of the file: `plant.logex` is `plant`. Its `file` is `path`,
+  and every diagnostic from its text carries `path` too.
 
-  - with no `motor.ld` beside the file, it is an unknown program type, with a
-    did-you-mean among the `.ld` files beside it;
-  - a function block's file gets the one message for a block type where a program goes
-    (`Logex.Declarations.not_a_program/1`);
-  - a file that does not compile is cited by name, with the files its mistakes are cited
-    in, the blocks it holds among them, and those diagnostics, each with its file and
-    line, follow the configuration's, a type's in the order the types are named, each
-    once, though several types hold the block it is in.
+  ## The program types
 
-  A path that is not a `.logex` file, one named only `.logex`, a file that cannot be
-  read, or a name that cannot name a configuration is a `:file` diagnostic, and only after
-  a refused name is the file still compiled, so that its own mistakes are listed too. A
-  relative path where the working directory cannot be read, a deleted one among them, is
-  a `:file` diagnostic as `Logex.compile_file/1` tells it (decision 478). A path that is
-  not a binary is the host's mistake, raised as `ArgumentError`.
+  A `program` line names a program type, such as `motor`. That type is the file `motor.ld`
+  beside the configuration file. `Logex.compile_files/1` compiles the types, in the sequence
+  in which the lines first name them, with 1 memo for the configuration. So logex reads and
+  compiles 1 time a function block that several program types hold. The warnings of the block
+  are in each program type that holds it and compiles.
 
-  The file, its program types' files and the listing of the `.ld` files beside it are
-  read raw, off the VM's file server, as `Logex.compile_file/1` reads its files (decision
-  464), so a load waits on no file call the VM makes through the server, and shares only
-  the VM's dirty I/O schedulers with its other raw file calls, as `Logex.compile_file/1`
-  says.
+  The `warnings` of the configuration hold its own warnings, and then those of every program
+  type, as for `compile/3` and `new!/1`. Each has its `file`, which is the `.ld` file of the
+  program type, or of the block in which logex found it. Its message names its program type. So
+  a block that 2 program types hold is reported for each. Each program also keeps its own
+  warnings.
+
+  ## A name that gives no program type
+
+  logex reports such a name 1 time, at the line of its first instance, and reports no instance
+  of it again.
+
+  - With no `motor.ld` beside the file, it is an unknown program type, with a suggestion from
+    the `.ld` files beside the file.
+  - The file of a function block gets the message for a block type where a program goes
+    (`Logex.Declarations.not_a_program/1`).
+  - A file that does not compile gets a message with its name and the files in which its errors
+    are, also the files of blocks. Its diagnostics follow those of the configuration. Each has
+    its file and line.
+
+  The diagnostics of the types come in the sequence in which the types are named. Each appears
+  1 time, also if several types hold its block.
+
+  ## Errors
+
+  Each of these is a `:file` diagnostic:
+
+  - A path that is not a `.logex` file, or a file whose name is only `.logex`.
+  - A file that logex cannot read.
+  - A file whose name cannot name a configuration. In this case only, logex still compiles the
+    file, so that it lists the errors of the file too.
+  - A relative path where logex cannot read the working directory, such as a deleted one. This
+    is as `Logex.compile_file/1` reports it.
+
+  A path that is not a binary is an error of the host, and raises `ArgumentError`.
+
+  ## How logex reads the files
+
+  logex reads the file, the files of its program types and the list of the `.ld` files beside
+  it raw. It does not use the file server of the VM, as `Logex.compile_file/1` does not. So
+  a load waits for no file call that the VM makes through the server. It shares only the dirty
+  I/O schedulers with the other raw file calls of the VM, as `Logex.compile_file/1` says.
   """
   @spec compile_file(String.t()) :: {:ok, t} | {:error, [Diagnostic.t(), ...]}
   def compile_file(path) when is_binary(path),
@@ -1644,15 +1931,18 @@ defmodule Logex.Configuration do
   defp read_back([], config, warnings), do: {:ok, %{config | warnings: warnings}}
   defp read_back(diagnostics, _config, _warnings), do: {:error, diagnostics}
 
+  # Published text: decision 36.
   @doc """
-  The one validator: every problem with `config`, a `%Logex.Diagnostic{}` at stage
-  `:configure` each, cited at its element's line in the configuration's `file`, in line
-  order, a problem with no line last. `[]` for a configuration that runs, whatever its
-  warnings, which are no problem: `new!/1` and `compile/3` give them.
+  Checks a configuration, and returns every problem. It is the only validator.
 
-  A configuration no configuration text can say, the host's mistake, raises one
-  `ArgumentError` instead, each such mistake a line of its message (decision 36; the
-  moduledoc lists them).
+  Each problem is a `%Logex.Diagnostic{}` at stage `:configure`, at the line of its element, in
+  the `file` of the configuration. The problems are in line order, with a problem with no line
+  last. The result is `[]` for a configuration that runs, also with warnings, because a warning
+  is no problem. `new!/1`, `compile/3` and `compile_file/1` give the warnings.
+
+  A configuration that no configuration text can say is an error of the host. Then `check/1`
+  raises 1 `ArgumentError`, with a line for each such error. `Logex.Configuration` lists them.
+  A value that is not a `%Logex.Configuration{}` raises `ArgumentError` too.
   """
   @spec check(t) :: [Diagnostic.t()]
   def check(config), do: checking(is_struct(config, __MODULE__) and whole?(config), config)
@@ -2587,32 +2877,48 @@ defmodule Logex.Configuration do
   # (decision 583).
   defp shown(value), do: Logex.Lexer.inspected(value)
 
+  # Published text: M5-11, M6-3, M6-4 and OE-2; docs/organisation.md §4.9; decisions 20, 44,
+  # 151, 277 and 311.
   @doc """
-  A global's value before anything sets it: its `initial`, or 0 without one, so that an
-  input point and an output point start at 0.
+  Gives the value of a global before anything sets it.
 
-  Since M5-11 an array global's value is a tuple, a tuple of tuples for more dimensions,
-  each element at its type's zero or its initial list's value in the elements' order
-  (decision 151), as a state holds an array.
+  It is the `initial` of the global, or the 0 of its type with none, which is 0.0 for a real.
+  So an input point and an output point start at 0. A real global holds the value of its type
+  that is nearest to its `initial`.
 
-  The one rule for a new global (`docs/organisation.md` §4.9), as
-  `Logex.Program.initial_env/1` is for a tag: `Logex.Runtime.start/1` starts every global
-  by it, `Logex.Runtime.restart/2` every global but an input point, whose value it keeps,
-  and since M6-3 at `:warm` a retained one, and since M6-4 `Logex.Runtime.start/2` every
-  global but a retained one whose value its image holds, of exactly its type and fitting
-  it (decision 277), an integer for a real at its nearest real (decision 311), and `Logex.Configuration.Edit`, the edit of a running configuration (OE-2), each
-  global it adds, at the switch that first finds it missing. The edit's exceptions, for a
-  global the resource already holds: a kept global keeps its value until a restart, a
-  changed `initial` included, which the switch reports (decision 44); one the
-  configuration started does not declare is kept unused until assemble or cancel prunes
-  it; an input or output point is neither added nor removed while running, located I/O
-  being refused then; and a global that nothing drives any more holds its value, as an
-  output an edit leaves undriven does (decision 20).
+  An array global has a tuple as its value, or a tuple of tuples for more dimensions, as a
+  state holds an array. Each element is at the 0 of its type, or at the value of the initial
+  list in the sequence of the elements.
 
-  Given a global `check/1` would refuse, sizes no array has, an initial value or list its
-  type does not hold, or a type a global has not, it raises `ArgumentError`, a pinned
-  line; the resource, which holds only checked globals, reads the same rule without
-  those checks.
+  This is the only rule for a new global, as `Logex.Program.initial_env/1` is for a tag:
+
+  - `Logex.Runtime.start/1` starts every global by it.
+  - `Logex.Runtime.restart/2` starts every global by it, but not an input point, whose value it
+    keeps. At `:warm`, it keeps a retained global too.
+  - `Logex.Runtime.start/2` starts every global by it, but not a retained global whose value
+    its image holds, of exactly its type and fitting it. An integer for a real becomes the
+    nearest real.
+  - `Logex.Configuration.Edit` starts each global that it adds by it, at the switch that first
+    finds the global missing.
+
+  An edit has these exceptions for a global that the resource holds:
+
+  - A kept global keeps its value until a restart, also with a changed `initial`, which the
+    switch reports. A warm restart keeps a retained global.
+  - A global that the configuration that starts does not declare is kept unused, until
+    assemble or cancel prunes it.
+  - An edit adds or removes no input point and no output point while the resource runs. logex
+    refuses a change of located I/O.
+  - A global that an edit leaves with no driver holds its value, as an output that an edit
+    leaves undriven does.
+
+  `initial/1` raises `ArgumentError`, with a fixed message, for these globals:
+
+  - an array with bad sizes
+  - an initial value or list that the type does not hold
+  - a type that a global cannot have
+  It does not check the name, the location or the qualifier. The resource holds only checked
+  globals, and applies the same rule without these checks.
 
       iex> Logex.Configuration.initial(%Logex.Configuration.Global{name: "sp", type: :dint, initial: 1200})
       1200
@@ -2732,14 +3038,18 @@ defmodule Logex.Configuration do
           Declarations.literal_misfit(type, initial, Logex.Lexer.quoted_number(initial))
       )
 
+  # Published text: M4-2; decisions 109 to 111 and 129.
   @doc """
-  A task's watchdog, in milliseconds: its `watchdog`, or 500 where it sets none, the one
-  rule for it, as `initial/1` is a global's (M4-2, decisions 109 and 110). Every task has
-  one, the continuous task's bounding each of its rounds (decision 111), and the runner
-  reads it at each step it times; `Logex.Runtime` reads no clock and so none, and
-  `Logex.Configuration.Edit` reports a change of it (decision 129). A watchdog outside 1
-  to 2147483647 ms is a diagnostic of `check/1`, and given here, from a task no check has
-  passed, is the host's mistake, raised.
+  Gives the watchdog of a task, in ms: its `watchdog`, or 500 if it sets none.
+
+  This is the only rule for it, as `initial/1` is for a global. Every task has a watchdog. That
+  of the continuous task limits each of its rounds. `Logex.Runner` reads the watchdog at each
+  step that it times. `Logex.Runtime` reads no clock, so it reads no watchdog.
+  `Logex.Configuration.Edit` reports a change of it.
+
+  A watchdog outside 1 to 2147483647 ms is a diagnostic of `check/1`. A task that no check
+  passed, with such a watchdog, is an error of the host, and `watchdog/1` raises
+  `ArgumentError`.
 
       iex> Logex.Configuration.watchdog(%Logex.Configuration.Task{name: "fast", interval: 10, priority: 1})
       500
@@ -2760,12 +3070,17 @@ defmodule Logex.Configuration do
           "nil, got: " <> Logex.Lexer.inspected(other)
       )
 
+  # Published text: docs/organisation.md §4.5.
   @doc """
-  A location's parts, `{:ok, {device, "i" | "q", address}}`, or `:error` for anything
-  else: `<device>.i.<address>` or `<device>.q.<address>`, one token to the lexer, as
-  `panel.q.0` is (`docs/organisation.md` §4.5), its device a name, `i` or `q` in
-  lowercase, and its address one or more whole numbers with no leading zero, the leftmost
-  the highest level, so an address has one spelling. What a runner routes a point by.
+  Gives the parts of a location: `{:ok, {device, "i" | "q", address}}`, or `:error` for
+  anything else.
+
+  A location is `<device>.i.<address>` or `<device>.q.<address>`, and the lexer reads it as 1
+  token, as `panel.q.0` is.
+
+  The device is a name. The `i` or `q` is lowercase. The address is
+  1 or more whole numbers with no leading 0. The leftmost number is the highest level. So an
+  address has 1 spelling. A runner routes a point by these parts.
 
       iex> Logex.Configuration.location("panel.q.0")
       {:ok, {"panel", "q", [0]}}
