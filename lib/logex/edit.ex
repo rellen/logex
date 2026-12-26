@@ -395,9 +395,9 @@ defmodule Logex.Edit do
 
   A member input is a member of a built-in instance that logic can write. It is the `r`, `ld`
   or `pv` of a counter, the `r` of an `rto`, or the `.pre` of a timer. This rule applies to a
-  member input, at any depth, of an instance that the program that starts declares. The
-  program that stops writes it through an instruction (`Logex.Walk.member_writes/1`), and
-  the program that starts writes it through none.
+  member input, at any depth, of an instance that the program that starts declares. It
+  applies if the program that stops writes the member through an instruction
+  (`Logex.Walk.member_writes/1`), and the program that starts writes it through none.
 
   Such a member keeps its value, as a held output does. Each switch reports it by its path,
   with the value that it keeps, whatever that value is. For example,
