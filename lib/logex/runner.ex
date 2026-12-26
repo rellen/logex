@@ -1,9 +1,11 @@
 defmodule Logex.Runner do
   @moduledoc """
-  The wall-clock runner (M4-3, `docs/organisation.md` §4.11): a process that runs one
-  configuration's resource, `%Logex.Runtime{}`, on a clock, through the devices its points
-  are bound to. It is the one piece of logex that reads a clock (`Logex.Runner.Clock`);
-  `Logex.Runtime` stays pure, a cycle a function of its arguments.
+  The wall-clock runner: a process that runs 1 configuration on a clock, through the devices
+  that its points are bound to.
+
+  The runner holds the resource of the configuration, a `%Logex.Runtime{}`, and runs its
+  cycles. It is the only part of logex that reads a clock (`Logex.Runner.Clock`).
+  `Logex.Runtime` reads no clock, so a cycle is a function of its arguments.
 
       {:ok, runner} =
         Logex.Runner.start_link(
@@ -12,247 +14,346 @@ defmodule Logex.Runner do
           clock: {Logex.Runner.Clock.Manual, clock}
         )
 
-  **Starting it.** `start_link/1` takes `configuration:`, the configuration it runs, and
-  `io:`, each device its points are at bound by name to its adapter (`Logex.IO.bind!/2`),
-  and optionally `clock:`, `{module, clock}`, `Logex.Runner.Clock.Monotonic` unless set,
-  `poll:`, each device's poll period in ms, 10 unless set, `overhead:`, the share of the
-  time kept for the runner's own work in percent, 10 to 90, 20 unless set (decisions 108,
-  121 and 122), `idle:`, the runner's idle watchdog in ms, 500 unless set (decision 128),
-  since decision 400 `write_limit:`, how long in ms of real time each file write and read
-  the runner makes may take, the forces file's, the store's and the store's copy's,
-  1 to 2147483647, 5000 unless set, a limit of its own apart from the heartbeat (below,
-  "Its write limit"), since decision 398 `open:`, how long in ms of real time a device's
-  opening may take, its adapter's init/3 and its first read, 5000 unless set, a whole
-  number from 1 to 2147483647 for every device or a map of device names to one, each
-  device it names given its own and every other 5000, a device it names that `io:` binds
-  no adapter to the host's mistake (below, "Its devices"), `forces:`, the path of the file its forces are kept in (decision 127), none unless set,
-  a runner without one taking no force, since M6-5 `retain:`, the path of its store, the
-  file its retained values are kept in across a crash (decision 275), none unless set,
-  since M6-6 `retain_period:`, how often it writes that store, 100 to 3,600,000 ms, 1000
-  unless set or nil (decision 275), and `start:`, `:warm` or `:cold`, how a fresh start
-  meets that store, `:warm` unless set (decision 271), each of the last two the host's
-  mistake without `retain:` (decision 323), and `name:`, a name to register it under, as
-  `GenServer.start_link/3` takes one, a `{:via, module, term}` name's module a registry
-  that exports register_name/2, unregister_name/1, whereis_name/1 and send/2. It
-  checks every option in the caller before anything starts, the configuration as
-  `Logex.Runtime.start/1` checks it and the bindings as `Logex.IO.bind!/2` does, so a
-  host's mistake is an `ArgumentError` in the host's own process, with a message a test
-  pins, and never a crash of the runner. Its child spec is `restart: :temporary`
-  (decision 115): nothing starts it again that no person asked to start; and since M6-6's
-  review its `shutdown:` is long enough for every device's close and the store's write,
-  `(devices + 2) * (idle + poll)` ms and never less than 5000 (`child_spec/1`, decision
-  326), since decision 400 `devices * (idle + poll) + 2 * write_limit`, the writer's write
-  and the store's own each given the write limit, and since decision 414 the store's own
-  its text's making among it, so that a supervisor does not kill it before decision
-  316's write, nor more than 4294967295, the longest a supervisor waits
-  (c1-runner-rounds-6).
+  ## Start a runner
 
-  **Its files** (RV-4). A runner holds its store and its forces file, each with the `.tmp`
-  beside it that it is written through, and since decision 360 its store's copies, since
-  decision 418 every copy's name, `<store>.dropped.<n>` whatever its number, with the one
-  `.tmp` they are written through, `<store>.dropped.tmp`, from its start until it stops,
-  crashes or is killed (decision 356): a start that names a file another runner of this
-  VM holds, as its store, its forces file, one of its store's copies' names or the `.tmp`
-  of any, or whose store's copies' names another runner holds a file at, is the host's
-  mistake, one
-  `ArgumentError` naming the option, the path as the host spelled it, what the file is to
-  the other runner and that runner's pid, told before either file is read and nothing
-  written or opened; once the holder is gone, stopped, crashed or killed, the file is free
-  again, and the next start takes it. Since decision 475 a runner that ends, its terminate
-  run, whatever its reason, a stop, a shutdown, a crash or a start that fails, gives a
-  file up only once every write of it the runner began has ended: a write cut at its
-  write limit, its process killed, may still have its rename waiting in the VM's file
-  server's queue, which lands once the disk answers, so the file whose last write was
-  cut, the forces file's two or the store's three with its copies' names, is held for the
-  ended runner by a process of logex's own until the file server has answered a call made
-  after the cut, the cut write's calls answered before it, a start meanwhile refused
-  naming the file, the runner that ended and the holder; a later write of the file that
-  ended by itself frees it at once, every call before its own answered. A runner killed,
-  whose terminate never runs, hands nothing on, and its writes, killed with it, may have
-  left a rename in that queue too (RV-18's review): a file whose claim stands under a
-  process no longer alive, a killed runner's or a killed holder's, is left, and a start
-  takes it only once the file server has answered a look the start makes then, within its
-  write limit, the file as the dead process's writes left it, at once on a healthy disk;
-  one the server has not answered by then refuses the start, the file named left by that
-  process. A file server that never answers holds the file for as long, the holder ending
-  only once its call is answered, and one the host kills leaving the file to that same
-  look, or with the VM (decision 495: no limit of its own, the record saying however long
-  the disk takes). A start under a name already registered is `{:error,
-  {:already_started, pid}}` first, OTP's, and claims nothing. Two VMs on one file are the
-  host's to avoid: nothing in one VM sees another, nor one file reached by two paths
-  through a linked directory, a store or forces file that is itself a link being refused
-  (RV-5). Each path is resolved once, at the start, against the working directory then
-  (c2-runner-persist-9), every read and write of the file made through it, so that a
-  `File.cd` after the start moves neither file and `./plant.retain`, `plant.retain` and
-  its absolute path are one file to the check; `status/1` and every message give the path
-  as the host spelled it. The claims live in a table a process of logex's own keeps for
-  the VM, which the first runner starts and which does nothing else.
+  `start_link/1` takes these options. `configuration:` and `io:` are necessary.
 
-  **Its write limit** (decisions 353 and 400). Every file write and read the runner makes,
-  the forces file's and the store's at every event and start, the period's, the store's
-  copy and the look at each file for a link, is made in a process of its own and limited
-  to `write_limit:` of real time, 5000 ms unless set, a limit of its own apart from the
-  heartbeat, so that a healthy disk's sync on a machine whose cores are all busy meets
-  it, and a disk that has not answered by then is a stalled one, the write killed and
-  reported `:timeout`, unknown until a later write lands or fails (decision 391), or the
-  read told as a file that cannot be read, the runner answering on. A relative path's
-  expansion at a start, which reads the working directory through the VM's file server,
-  is made so too, never in the caller; one the disk does not answer in time leaves the
-  start no file to hold, check or write, and refuses it, the store or the forces file
-  "cannot be located" (decision 446), where decision 390 carries a fresh start on past a
-  forces file that cannot be read. Since decision 437 a force's or an unforce's write of
-  the forces file is made off the runner's path, in a process of its own limited the
-  same, and the rounds run on while it is out, every device refreshed by them and by the
-  waits as ever, so that the logic keeps the plant under control on a slow disk and no
-  time of the disk's is any request's, where decision 400 held every round for up to the
-  write limit while the runner waited on the disk, renewing the heartbeat (below,
-  "Forcing").
+  | Option | Value | Default |
+  |---|---|---|
+  | `configuration:` | The configuration that the runner runs | |
+  | `io:` | Each device that the points are at, bound by name to its adapter, as `Logex.IO.bind!/2` takes them. `%{}` for a configuration with no point | |
+  | `clock:` | `{module, clock}` | `Logex.Runner.Clock.Monotonic` |
+  | `poll:` | The poll period of each device, in ms | 10 |
+  | `overhead:` | The share of the time for the runner's own work, 10 to 90 percent | 20 |
+  | `idle:` | The idle watchdog of the runner, in ms | 500 |
+  | `write_limit:` | The limit of each file write and read, in ms of real time, 1 to 2147483647. It is separate from the heartbeat | 5000 |
+  | `open:` | The limit of the opening of a device, in ms of real time: the adapter's `init/3` and first read | 5000 |
+  | `forces:` | The path of the forces file | none |
+  | `retain:` | The path of the store, the file that keeps the retained values across a crash | none |
+  | `retain_period:` | How often the runner writes the store, 100 to 3,600,000 ms | 1000, also for `nil` |
+  | `start:` | `:warm` or `:cold`: how a fresh start uses the store | `:warm` |
+  | `name:` | A name that the runner registers, as `GenServer.start_link/3` takes one | none |
 
-  **Its devices** (decisions 112, 120, 124 and 125). Each bound device runs in a process
-  of its own, linked to the runner, which holds its adapter's state and calls its
-  callbacks; the runner opens them in device-name order, reads each once, and runs the
-  first round at once, so a device that cannot be opened is `start_link/1`'s
-  `{:error, {:io_init, device, reason}}`, every device opened before it closed again; one
-  that has not opened within its own `open:` limit of real time, 5000 ms unless set, is
-  killed and `:timeout`, so that a drive whose connect takes 600 ms opens beside the idle
-  watchdog's 500, the heartbeat left as it is, and a hung card refuses the start at the
-  time its limit gives (decision 398; the option, its map form and its default as built,
-  decision 438); a device a restart opens again is given the same limit, and since
-  decision 439 so is one up that a restart reads again, every device a restart opens or
-  reads limited by its own `open:`, so that a gateway that stayed up and answers its
-  reread in 700 ms lets the restart through, the heartbeat left the idle watchdog and a
-  poll period, a restart's release of each device and every other device call limited so
-  (decision 128). It does so before it handles anything sent to it, so a call or a stop by
-  its name that comes first waits until its devices are open and its first round has run.
+  These rules apply to the options:
+
+  - `open:` is a whole number from 1 to 2147483647 for every device, or a map of device
+    names to such numbers. Each device that the map names gets its own number, and each
+    other device gets 5000. A name in the map that `io:` binds no adapter to is an error of
+    the host.
+  - A runner without `forces:` takes no force.
+  - `retain_period:` or `start:` without `retain:` is an error of the host.
+  - A `{:via, module, term}` name needs a module that is a registry: it exports
+    `register_name/2`, `unregister_name/1`, `whereis_name/1` and `send/2`.
+
+  `start_link/1` checks every option in the caller before anything starts. It checks the
+  configuration as `Logex.Runtime.start/1` does, and the bindings as `Logex.IO.bind!/2`
+  does. So a wrong option is an `ArgumentError` in the process of the host, and never a
+  crash of the runner.
+
+  The child spec of a runner has `restart: :temporary`. So a supervisor does not start
+  again a runner that no person asked to start. Its `shutdown:` time is long enough for the
+  close of every device and the write of the store, so that a supervisor does not kill the
+  runner before that write. `child_spec/1` gives the time.
+
+  ## Files
+
+  ### The files that a runner holds
+
+  A runner holds these files from its start until it stops, crashes or is killed:
+
+  - its store, and the `.tmp` beside it that the store is written through
+  - its forces file, and the `.tmp` of the forces file
+  - each copy of the store, `<store>.dropped.<n>` with any number, and the `.tmp` that the
+    copies are written through, `<store>.dropped.tmp`
+
+  A start is an error of the host in these 2 cases:
+
+  - Another runner of this VM holds a file that the start names. The start names it as its
+    store, its forces file, the name of a copy of its store, or the `.tmp` of one of them.
+  - Another runner holds a file at the name of a copy of this store.
+
+  The error is 1 `ArgumentError`. It names the option, the path as the host spelled it,
+  what the file is to the other runner and the pid of that runner. logex raises it before
+  it reads the store or the forces file, and it writes and opens nothing. After the holder
+  stops, crashes or is killed, the file is free, and the next start takes it. A start under
+  a name that is already registered gives `{:error, {:already_started, pid}}` first, as OTP
+  does, and claims nothing.
+
+  The host must make sure that 2 VMs do not use 1 file, because a VM does not see another
+  VM. logex also does not see that 2 paths through a linked directory lead to 1 file. It
+  refuses a store or a forces file that is itself a symbolic link.
+
+  logex resolves each path 1 time, at the start, against the working directory of that
+  moment. It makes each read and write of the file through the resolved path. So a `File.cd`
+  after the start moves neither file, and `./plant.retain`, `plant.retain` and the absolute
+  path are 1 file to the check. `status/1` and each message give the path as the host
+  spelled it. The claims are in a table that a process of logex keeps for the VM. The first
+  runner starts this process, and it does nothing else.
+
+  ### A file whose last write was cut
+
+  A write that is cut at its write limit has its process killed. Its rename can still wait
+  in the queue of the VM's file server, and it lands when the disk answers. So a runner
+  that ends with its terminate callback gives up a file only after each write of it that the
+  runner began has ended. This is true for every reason of the end: a stop, a shutdown, a
+  crash or a start that fails.
+
+  If the last write of a file was cut, a process of logex holds the file for the ended
+  runner. It holds the 2 names of the forces file, or the 3 names of the store with the
+  names of its copies. It holds them until the file server answers a call that logex made
+  after the cut. The file server answers the calls of the cut write before that one. A start
+  in this time is refused, and the message names the file, the runner that ended and the
+  holder. A later write of the file that ends by itself frees the file at once, because the
+  file server answered every call before it.
+
+  A killed runner does not run its terminate callback, so it hands nothing on. Its writes
+  are killed with it, and they can leave a rename in that queue too. A start can find a
+  claim of a process that is not alive, a killed runner or a killed holder. It takes the
+  file only after the file server answers a look that the start makes at that time, within
+  its write limit. The file is then as the writes of the dead process left it. On a healthy
+  disk, this is immediate. If the server does not answer in that time, the start is refused,
+  and the message names the file and the process that left it.
+
+  If the file server never answers, the file stays held. The holder ends only when its call
+  is answered. If the host kills the holder, the same look at a later start protects the
+  file, or the end of the VM does. logex sets no limit on this time.
+
+  ### The write limit
+
+  Every file write and read that the runner makes runs in a separate process. The limit is
+  `write_limit:`, 5000 ms of real time unless set. It applies to these:
+
+  - each write of the forces file and of the store, at every event and start
+  - the write of the period
+  - the copy of the store
+  - the look at each file for a symbolic link
+
+  The limit is separate from the heartbeat. So the sync of a healthy disk, on a machine
+  whose cores are all busy, is within it. A disk that did not answer in that time is a
+  stalled disk:
+
+  - logex kills a write and reports `:timeout`. The result of the write is unknown until a
+    later write lands or fails.
+  - logex reports that a file cannot be read.
+
+  The runner continues to answer.
+
+  A start reads the working directory through the VM's file server to resolve a relative
+  path. This also runs in a separate process, not in the caller. If the disk does not answer
+  in time, the start has no file to hold, check or write. logex refuses the start and says
+  that the store or the forces file "cannot be located". A forces file that cannot be read
+  is different: a fresh start continues ("Forcing").
+
+  A `force/3`, an `unforce/2` or an `unforce_all/1` writes the forces file off the runner's
+  path, in a separate process with the same limit. The rounds continue while the write is
+  out. The rounds and the waits refresh every device as usual. So the logic keeps the plant
+  under control on a slow disk, and the time that the disk takes is not part of the runner's
+  work on any request.
+
+  ## Devices
+
+  Each bound device runs in a separate process, linked to the runner. The process holds the
+  state of the adapter and calls its callbacks. At a start, the runner opens the devices in
+  the order of their names and reads each 1 time. Then it runs the first round at once. If a
+  device cannot be opened, `start_link/1` returns `{:error, {:io_init, device, reason}}`,
+  and logex closes every device that it opened before.
+
+  A device that does not open within its `open:` limit is killed, and the reason is
+  `:timeout`. The limit is separate from the idle watchdog. So a drive whose connect takes
+  600 ms opens while the idle watchdog is 500 ms, and the heartbeat does not change. A card
+  that hangs makes the start fail at the time that its limit gives.
+
+  A restart gives a device that it opens again the same limit. A device that stayed up, and
+  that the restart reads again, also gets its `open:` limit. So a gateway that stayed up and
+  answers that read in 700 ms lets the restart continue. Every other call to a device has
+  the limit of the idle watchdog plus 1 poll period, also the release of each device in a
+  restart. The heartbeat stays the idle watchdog plus 1 poll period.
+
+  The runner opens its devices before it handles anything that is sent to it. So a call or a
+  stop by its name that comes first waits until the devices are open and the first round
+  ran.
+
+  ### Reads and reports
+
   - Each device reads its adapter every poll period on the runner's clock, from the time
-    it was opened, on a grid that never drifts, and gives each other message its process
-    receives to the adapter's `report/2`, where it has one: so a device that reports
-    passes each change on as it comes, between reads, and one that cannot is read.
-  - A device keeps each point's newest reading the runner has not taken, and passes on
-    what of it changed since the runner last took a change of it, by a call, one change
-    at a time, in order; a change the runner refuses, holding a value that does not fit
-    or an address that is no input point's (an I/O fault, below), is not taken, its
-    refused point's reading dropped, so that the device passes it on again at its next
-    read that gives it, and the rest passed on with its next reading (decision 143), and
-    a restart reads every device whole (decision 142), so that one that goes on giving
-    it leaves each restart refused; from a restart's release until the runner has taken
-    a device's own read, the device passes nothing on, the read merged over every
-    reading the device holds untaken, one between the release and the read or one passed
-    on before the release and answered stale, so that the read supersedes it for each
-    point it gives and the rest is checked as the restart's read, one after it passed on
-    against it, and a report the device handles late, having waited on the runner
-    meanwhile, dropped for each point that read gives where it came before it; a restart
-    refused, the device passes on what it held, as a change read while tripped. The
-    runner merges a change into the next round's inputs, and
-    a change of an event task's trigger, an input point that is a task's `single`, makes a
-    round at once, each such change its own, in address order; it answers once those
-    rounds have run and their outputs are written, so that `Logex.IO.Sim.set/3` returns
-    after them, by construction. While it waits the device answers the runner's own
-    requests to it, so that neither waits on the other.
-  - After each round every device whose outputs changed is given every one of its output
-    points, by address, in device-name order, and the runner waits for its answer, which
-    comes once its adapter has written them, each device's write given the idle watchdog
-    and a poll period of its own from the start of its own write, on the runner's clock
-    and as long in real time, so that a device is cut short only by its own slowness,
-    never by a slow device written before it that answered in time (decision 348). Every
-    device is refreshed, without a wait, before each step of a round, the refresh carrying
-    that step's deadline, its task's watchdog and one poll period from the step's start,
-    and before the writes, carrying the idle watchdog's and one poll period from then, and
-    again before a device's write where the clock has moved since, so that the device
-    written hears its own deadline and every other the runner well while it waits on a
-    slow one in time (decisions 125, 128 and 348): a refresh calls no adapter.
-  - At each poll, after its read, a device writes the outputs it last wrote again,
-    whether or not a round wrote to it within the poll period, while its last refresh's
-    deadline has not passed: a fixed timer, as Logix re-sends a module's outputs at its
-    RPI, so that every device hears from its master once a poll period while the runner
-    is well, at the cost of one adapter write a device a poll period beside each round's
-    (decision 130); a device never written, a device with no output point among them,
-    is written nothing at a poll.
+    that the device was opened. The grid of the reads never drifts.
+  - The device gives each other message that its process receives to the `report/2` of the
+    adapter, if the adapter has one. So a device that reports passes on each change as it
+    comes, between reads. A device that cannot report is read.
 
-  **Its rounds** (decisions 108, 122 and 123). A *round* takes the inputs, runs the cycle's
-  steps, the due timed tasks and then the untimed programs (`Logex.Runtime.cycle/3`, cut
-  into its steps, decision 118), and writes the outputs. The runner keeps `anchor`, the
-  time on its clock it counts from, and the resource's `now`, the sum of the elapsed
-  times it has passed, and each round passes the time since the last, the clock less the
-  anchor less `now`, so that rounding to whole milliseconds never accumulates; it sleeps
-  to absolute times on its clock, never relative ones, so its rounds keep their grid.
-  - The first round runs at once after start.
-  - While the configuration has untimed programs, the continuous task's or a program
-    with no task, rounds run back to back, to the clock's resolution: the next round at
-    the millisecond after the one the last began in, or at once where it took a
-    millisecond or more, a wake on the clock either way. So at most one round runs a
-    clock millisecond, and on the manual clock `advance(clock, n)` runs n where rounds
-    take no time.
-  - A periodic task's due time is a wake of its own, at the next due time on the
-    runner's clock (`Logex.Runtime.next_due_in/1`), a round's first steps, never
-    preempting one; with no untimed program a round comes only then, or when a device
-    changes a trigger. A trigger logic writes, an event task's single that is no input
-    point, changed by a round, makes the next round at the next clock millisecond, so
-    that two event tasks that write each other's trigger round once a millisecond.
-  - The share, `overhead:`, is served in the conventional table's slots: after C ms of
-    the continuous task's rounds the runner serves its own work, the host's requests that
-    waited, for up to S ms, C = max(1, round((100 − p)/p)) and S = max(1, round(p/(100 −
-    p))) for a share of p%, 9 and 1 at 10%, 4 and 1 at 20%, 1 and 1 at 50%, 1 and 9 at
-    90%. A round counts from its start to its end, a millisecond at least, the timed
-    tasks' runs in it left out, so that the runner's own work never counts as the
-    round's; the slot comes at the end of the round that completes C
-    ms; it serves its first request whatever the time, and each whole, so it may run over
-    by one; since decision 442 one that finds nothing queued stays open until a request
-    takes it, the request that comes while a round is owed then served at once and the
-    slot closed behind it, the count begun again at the slot all the same, so that the
-    share still holds requests to one a slot; and in the rest of a millisecond a round did
-    not fill the runner serves its requests freely. A host's request is served at once
-    where no round is owed.
-  - With no untimed program, since decision 396, a host's requests are held to their share
-    against a due periodic round as against the continuous task. A request that comes
-    while a periodic round's due time has come waits for that round, which runs first;
-    the requests that waited are served after it, each whole, while no round is due, the
-    time no due round needs, as Logix's communications take only the time no periodic
-    task needs with no continuous task.
-    The rounds are the share's count, each whole from its start to its end, a
-    millisecond at least, and the slot comes at the end of the round that completes C ms
-    of them, S ms as above, so that a plant whose rounds outrun their periods leaves the
-    host its S ms of every C + S, never none and never more (decision 442). So a tight loop
-    of `status/1` or `force/3` makes a due round wait for one request at most, or a slot,
-    where it delayed a 10 ms task for as long as it lasted, every period missed an overlap
-    (c1-runner-rounds-2). Every device is refreshed before the runner serves its own
-    work, whichever way. A slot serves the requests in the runner's queue as the round
-    that brings it ends, and since decision 442 one that finds none stays open, with the
-    continuous task as without it: a caller's next request, sent as its last is answered
-    and still in the runner's mailbox as the round ends, is served at once as it comes,
-    taking the open slot, so that a lone caller in a loop is served after every round
-    that brings a slot, where it found the slot gone and was served every other one; a
-    step that adds the first untimed program or takes away the last begins the count
-    again and closes a slot left open (decisions 396 and 442).
-  - **On the manual clock** (decision 131) the same rules run: a round takes no time
-    unless something passes time inside it, so a request is served before the next
-    round; but one made while a round is owed, after a round that passed time, waits for
-    its slot, unless a slot left open takes it at once (decision 442), which comes in the
-    advance that runs the round completing C ms of rounds,
-    or with no untimed program the round due where none is due after it,
-    `advance(clock, 0)` among them, never later, as decision 131 has a call wait for its
-    slot (decision 444 for a periodic round: an overdue one is not run by the request that
-    finds it, decision 131's option passed over). A test that calls from the process
-    that moves the clock would wait for ever, so it calls from another and moves the
-    clock on until the call is answered:
+  A device keeps the newest reading of each point that the runner did not take. It passes on
+  the part that changed since the runner last took a change of it. It does this by a call, 1
+  change at a time, in order.
 
-        task = Task.async(fn -> Logex.Runner.get!(runner, "boxes.n") end)
+  - The runner refuses a change that holds a value that does not fit, or an address of no
+    input point. This is an I/O fault ("Trips").
+  - The runner takes nothing of a refused change. The device drops the reading of the refused
+    point, so it passes that point on again at its next read that gives it. It passes on the
+    other points with its next reading.
+  - A restart reads every device whole. So a device that continues to give the wrong value
+    makes each restart fail.
 
-        answered = fn answered ->
-          case Task.yield(task, 10) do
-            {:ok, value} -> value
-            nil ->
-              Logex.Runner.Clock.Manual.advance(clock, 0)
-              answered.(answered)
-          end
+  From the release of a restart until the runner takes the device's read of that restart,
+  the device passes nothing on:
+
+  - The read is merged over every reading that the device holds and that the runner did not
+    take. Such a reading can come between the release and the read. It can also be one that
+    the device passed on before the release, and that the runner answered as stale.
+  - So the read replaces such a reading for each point that the read gives. The runner
+    checks the other points with the restart's read.
+  - A reading that comes after the read is passed on against it.
+  - The device can handle a report late, because it waited for the runner. If such a report
+    came before the read, the device drops from it each point that the read gives.
+  - If the restart is refused, the device passes on what it held, as it does for a change
+    that is read while tripped.
+
+  ### Changes and rounds
+
+  The runner merges a change into the inputs of the next round. A change of the trigger of
+  an event task makes a round at once. Such a trigger is an input point that is the `single`
+  of a task. Each such change makes its own round, in the order of the addresses. The runner
+  answers the device after those rounds ran and their outputs were written. So
+  `Logex.IO.Sim.set/3` returns after them. While a device waits, it answers the runner's
+  requests to it, so that neither waits for the other.
+
+  ### Writes
+
+  After each round, every device whose outputs changed gets every one of its output points,
+  by address, in the order of the device names. The runner waits for the answer of the
+  device, which comes after the adapter wrote them. Each write has the limit of the idle
+  watchdog plus 1 poll period, from the start of its own write. The limit is on the runner's
+  clock and as long in real time. So only the slowness of a device can cut its write. A slow
+  device that was written before it, and that answered in time, does not cut it.
+
+  The runner refreshes every device at these moments, and does not wait for an answer:
+
+  - before each step of a round, with the deadline of that step: the watchdog of the task
+    plus 1 poll period from the start of the step
+  - before the writes, with the idle watchdog plus 1 poll period from that moment
+  - again before the write of a device, if the clock moved since the last refresh
+
+  So the device that the runner writes gets its own deadline. Every other device hears in
+  time that the runner is well while the runner waits for a slow one. A refresh calls no
+  adapter.
+
+  At each poll, after its read, a device writes again the outputs that it wrote last. It
+  does this also if no round wrote to it in the poll period. It does this only while the
+  deadline of its last refresh did not pass. This is a fixed timer. So every device hears
+  from the runner 1 time each poll period while the runner is well. The cost is 1 adapter
+  write for each device in each poll period, in addition to the writes of the rounds. A poll
+  writes nothing to a device that was never written, such as a device with no output point.
+
+  ## Rounds
+
+  A round takes the inputs, runs the steps of a cycle and writes the outputs. The steps are
+  the due timed tasks and then the untimed programs: `Logex.Runtime.cycle/3`, cut into its
+  steps.
+
+  The runner keeps the anchor, the time on its clock from which it counts. It also keeps the
+  `now` of the resource, the sum of the elapsed times that it passed. Each round passes the
+  time since the last round: the clock less the anchor less `now`. So the rounding to whole
+  milliseconds never adds up. The runner sleeps until absolute times on its clock, never for
+  relative times, so the rounds keep their grid.
+
+  - The first round runs at once after the start.
+  - A program of the continuous task, or with no task, is an untimed program. While the
+    configuration has one, the rounds run back to back, to the resolution of the clock. The
+    next round is at the millisecond after the one in which the last round began. It is at
+    once if the last round took 1 ms or more. Both are a wake on the clock. So at most 1 of
+    these rounds runs in each millisecond of the clock. On the manual clock,
+    `advance(clock, n)` runs n rounds if the rounds take no time. A change of a trigger adds
+    rounds.
+  - The due time of a periodic task is a wake of its own, at the next due time on the
+    runner's clock (`Logex.Runtime.next_due_in/1`). The due tasks are the first steps of
+    that round. A due time never preempts a round.
+  - With no untimed program, a round comes only at the start, at a restart, at a due time,
+    and at a change of a trigger.
+  - A trigger that logic writes is the `single` of an event task that is no input point. If
+    a round changes it, the next round is at the next millisecond of the clock. So 2 event
+    tasks that write each other's trigger run 1 round each millisecond.
+  - While the runner waits for a round that is more than 1 poll period away, it refreshes
+    every device at least 1 time each poll period, with the deadline of the idle watchdog.
+
+  ### The share for the runner's own work
+
+  `overhead:` sets the share of the time for the runner's own work: the requests of the host
+  that wait. The runner serves them in the slots of the conventional time-slice table. For a
+  share of p percent, C = max(1, round((100 − p) / p)) and S = max(1, round(p / (100 − p))),
+  both in ms:
+
+  | `overhead:` | C | S |
+  |---|---|---|
+  | 10 | 9 | 1 |
+  | 20 | 4 | 1 |
+  | 50 | 1 | 1 |
+  | 90 | 1 | 9 |
+
+  The runner refreshes every device before it does its own work, in each of the cases that
+  follow. A request of the host is served at once if no round is owed.
+
+  With untimed programs, these rules apply:
+
+  - After C ms of rounds, the runner serves the requests that waited, for up to S ms.
+  - A round counts from its start to its end, at least 1 ms, without the runs of the timed
+    tasks in it. So the runner's own work is never part of the count.
+  - The slot comes at the end of the round that completes C ms. It serves its first request
+    whatever the time, and each request whole. So it can be longer than S by 1 request.
+  - A slot that finds no request queued stays open until a request takes it. A request that
+    comes while a round is owed is then served at once, and the slot closes behind it. The
+    count starts again at the slot in both cases. So the share still holds the requests to 1
+    in each slot.
+  - In the rest of a millisecond that a round did not fill, the runner serves its requests
+    freely.
+
+  With no untimed program, the share also holds the requests against a due periodic round:
+
+  - A request that comes while a periodic round is due waits for that round, which runs
+    first.
+  - The requests that waited are served after it, each whole, while no round is due. So they
+    use the time that no periodic round needs.
+  - The share counts the rounds, each whole from its start to its end, at least 1 ms. The
+    slot comes at the end of the round that completes C ms of them, with S ms as before. So a
+    plant whose rounds are longer than their periods gives the host S ms of every C + S ms,
+    never none and never more.
+  - So a tight loop of `status/1` or `force/3` makes a due round wait for at most 1 request,
+    or 1 slot.
+
+  A slot serves the requests that are in the runner's queue when the round that brings it
+  ends. A slot that finds none stays open, with untimed programs and without them. A caller
+  can send its next request as the last one is answered. If that request is still in the
+  mailbox when the round ends, the runner serves it at once as it comes, and it takes the
+  open slot. So a single caller in a loop is served after every round that brings a slot. A
+  step of an edit that adds the first untimed program, or removes the last one, starts the
+  count again and closes an open slot.
+
+  ### The manual clock
+
+  The same rules apply on the manual clock. A round takes no time unless something passes
+  time inside it, so a request is served before the next round. But a request that comes
+  while a round is owed, after a round that passed time, waits for its slot. An open slot
+  serves it at once. The slot comes in the `advance` that runs the round that completes C ms
+  of rounds. With no untimed program, it comes in the `advance` that runs the due round after
+  which no round is due. An `advance(clock, 0)` also counts. The slot comes no later than
+  that. A request that finds an overdue periodic round does not run it.
+
+  A test that calls from the process that moves the clock waits for ever. So call from
+  another process, and move the clock until the call is answered:
+
+      task = Task.async(fn -> Logex.Runner.get!(runner, "boxes.n") end)
+
+      answered = fn answered ->
+        case Task.yield(task, 10) do
+          {:ok, value} -> value
+          nil ->
+            Logex.Runner.Clock.Manual.advance(clock, 0)
+            answered.(answered)
         end
+      end
 
-        answered.(answered)
+      answered.(answered)
 
-    Each `advance(clock, 0)` runs the one round owed, so at most C of them, 4 at 20%,
-    bring the slot.
-  - While it waits for a round longer than a poll period, the runner refreshes every
-    device at least once a poll period, with the idle watchdog's deadline.
+  Each `advance(clock, 0)` runs the 1 round that is owed, so at most C of them, 4 at 20
+  percent, bring the slot.
 
   **A host's calls** go through the runner's mailbox, so each is served between two
   rounds. A mistake in one is the host's: the runner rescues the `ArgumentError`, replies
