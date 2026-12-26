@@ -2628,13 +2628,12 @@ add e i y",
     end
 
     # DOC-1's close (decision 596): `Logex.IO.Point` says that it is inside the host
-    # contract, where no sentence put it inside or outside.
+    # contract (decision 523), where no sentence put it inside or outside.
     test "Logex.IO.Point's moduledoc puts it inside the host contract" do
       {:docs_v1, _, :elixir, _, %{"en" => doc}, _, _} = Code.fetch_docs(Logex.IO.Point)
 
       assert String.replace(doc, ~r/\s+/, " ") =~
-               "Inside the host contract (decision 523): what `Logex.IO`'s behaviour hands an " <>
-                 "adapter"
+               "This struct is inside the host contract. `Logex.IO` gives it to an adapter."
     end
 
     test "every documented module outside the host contract says so, and none inside it" do

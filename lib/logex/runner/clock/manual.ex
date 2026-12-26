@@ -1,54 +1,77 @@
 defmodule Logex.Runner.Clock.Manual do
+  # Published text: M4-1, M4-4 and M6-5; docs/organisation.md §4.11.
+
   @moduledoc """
-  A clock a test moves (M4-1, `docs/organisation.md` §4.11): a process holding a time
-  and the timers set on it, which nothing delivers until the test says how much time
-  passes. With it and `Logex.IO.Sim` a run of the wall-clock runner is deterministic, and
-  repeats exactly from fresh processes. Its clock term, for `Logex.Runner.Clock`'s
-  callbacks, is its pid.
+  A clock that a test moves.
+
+  It is a process that holds a time and the timers that are set on it. It delivers no timer
+  until the test says how much time passes. With it and `Logex.IO.Sim`, a run of the
+  wall-clock runner is deterministic, and it repeats exactly from new processes. Its clock
+  term, for the callbacks of `Logex.Runner.Clock`, is its pid.
 
       {:ok, clock} = Logex.Runner.Clock.Manual.start_link()
       Logex.Runner.Clock.Manual.wake_at(clock, pid, :tick, 10)
       :ok = Logex.Runner.Clock.Manual.advance(clock, 10)   # pid has handled :tick
 
-  - `start_link/1` starts it at time 0, or at `now:`; `wait:` is how long `advance/2`
-    waits for a receiver, 5000 ms unless set, from 1 ms to 4294967295, the longest the VM
-    waits for an answer.
-  - `advance/2` moves time on by a number of milliseconds and delivers each timer due on
-    the way, the earliest first and timers due at one time in the order they were set,
-    the clock reading each one's time while it is handled. It runs in the caller's
-    process, which sends each message and then calls its receiver through `:sys`, so it
-    goes on only once the receiver has handled it: the order holds by construction, one
-    sender to one receiver, never by the order in which messages from two senders
-    arrive. A timer set while one is handled is delivered by the same `advance/2` where
-    its time falls inside it, and by a later one otherwise. What a receiver sends others
-    while it handles a message is its own to finish, as a call finishes, before it
-    returns.
-  - `pass/2` is time that passes inside a step, as a slow device's: the clock moves on and
-    delivers nothing, and the timers it passes wait for the next `advance/2`, which
-    delivers them in their order, `advance(clock, 0)` among them, the clock never going
-    back.
-  - `pending/1` gives the timers not yet delivered, in the order `advance/2` would deliver
-    them.
-  - `wall_ms/1`, the wall clock a store's header is written by (M6-5), is its own time,
-    read as milliseconds since the Unix epoch.
+  ## The functions
 
-  A receiver is an OTP process, a GenServer as the runner's and each device's are, which
-  answers `:sys` once it has handled what it was sent; one that does not answer within
-  `wait:`, still busy with its message or no OTP process, is the host's mistake, an
-  `ArgumentError`, and one that is down, or goes down while it handles its message, with
-  whatever reason, `:timeout` among them, is passed over, as a real timer's message to a
-  dead process is lost. A receiver suspended by `:sys.suspend/1` answers `:sys` with its
-  messages still waiting, so `advance/2` goes on before it has handled its timer, which it
-  handles once resumed (c3-io-contract-10). A clock that goes down in the middle of an
-  advance, a receiver killing it, is the `ArgumentError` of a clock that is not running,
-  never an exit. The process that advances may be a receiver too: its message is then
-  in its own mailbox when `advance/2` goes on. One process advances a clock at a time, but
-  for one case: a receiver may advance it while it handles a message an advance delivered,
-  time passing inside a step with the timers on the way delivered, where `pass/2` delivers
-  none. Its advance delivers from its own process, every other receiver's timer handled as
-  ever and its own left in its mailbox, and the advance that delivered to it goes on from
-  there once it has handled its message (M4-4: a runner stuck in a task's run, its devices
-  hearing their deadlines meanwhile).
+  `start_link/1` starts the clock at time 0, or at `now:`. `wait:` is the time for which
+  `advance/2` waits for a receiver. It is 5000 ms unless set, from 1 ms to 4294967295, the
+  longest that the VM waits for an answer.
+
+  `advance/2` moves the time on by a number of milliseconds. It delivers each timer that is
+  due on the way, the earliest first. Timers that are due at 1 time go in the order in which
+  they were set. While a receiver handles a timer, the clock reads the time of that timer. If
+  the clock passed that time before, it reads the later time.
+
+  `advance/2` runs in the process of the caller. That process sends each message and then
+  calls its receiver through `:sys`. So `advance/2` continues only after the receiver handles
+  the message. The order comes from 1 sender and 1 receiver, never from the order in which
+  messages from 2 senders arrive.
+
+  If a receiver sets a timer while it handles a timer, the same `advance/2` delivers it when
+  its time is inside that advance. A later `advance/2` delivers it in the other case. The
+  clock does not wait for other processes. A receiver must finish what it sends to others
+  before it returns, as a call finishes.
+
+  `pass/2` is for time that passes inside a step, such as the step of a slow device. The
+  clock moves on and delivers nothing. The timers that it passes wait for the next `advance/2`,
+  also an `advance(clock, 0)`, which delivers them in their order. The clock never goes back.
+
+  `pending/1` gives the timers that wait, in the order in which `advance/2` delivers them.
+
+  `wall_ms/1` gives the time of the clock as milliseconds since the Unix epoch. logex writes
+  the header of a store with it.
+
+  ## Receivers
+
+  A receiver is an OTP process, such as a `GenServer`, as the runner and each device are. It
+  answers `:sys` after it handles what it was sent. A receiver that does not answer within
+  `wait:` is an error of the host, an `ArgumentError`. It is still busy with its message, or
+  it is not an OTP process.
+
+  `advance/2` passes over a receiver that is down. It also passes over one that goes down
+  while it handles its message, with any reason, `:timeout` among them. A real timer also
+  loses a message to a dead process.
+
+  A receiver that `:sys.suspend/1` suspended answers `:sys` while its messages still wait. So
+  `advance/2` continues before the receiver handles its timer. The receiver handles it after
+  it resumes.
+
+  The clock can go down in the middle of an `advance/2`, for example because a receiver
+  kills it. `advance/2` then raises the `ArgumentError` of a clock that does not run. It does
+  not exit. The process that advances can also be a receiver. Its message is then in its own
+  mailbox when `advance/2` continues.
+
+  ## Which process advances
+
+  Advance a clock from 1 process at a time. There is 1 exception. While a receiver handles a
+  message that an advance delivered, the receiver can advance the clock. This is time that
+  passes inside a step, and it delivers the timers on the way, which `pass/2` does not.
+
+  That `advance/2` delivers from the process of the receiver. Each other receiver handles its
+  timer as usual, and a timer for this receiver stays in its mailbox. After the receiver
+  handles its first message, the first `advance/2` continues from there.
   """
 
   use GenServer
@@ -63,8 +86,9 @@ defmodule Logex.Runner.Clock.Manual do
   @longest 4_294_967_295
 
   @doc """
-  Starts a manual clock linked to the caller, at time 0 or `now:`, waiting `wait:` ms,
-  5000 unless set, 1 to 4294967295, for each receiver `advance/2` delivers to.
+  Starts a manual clock linked to the caller, at time 0 or `now:`. `advance/2` waits `wait:`
+  ms for each receiver to which it delivers. `wait:` is 5000 unless set, from 1 to
+  4294967295.
   """
   @spec child_spec(keyword) :: Supervisor.child_spec()
 
@@ -80,9 +104,10 @@ defmodule Logex.Runner.Clock.Manual do
   defp started({:ok, _clock} = started), do: started
 
   @doc """
-  Moves the clock on by `ms`, 0 or more, delivering each timer due on the way in time
-  order, ties in the order they were set, and returns once each receiver has handled its
-  message.
+  Moves the clock on by `ms`, 0 or more. It delivers each timer that is due on the way, in the
+  order of time. Timers with the same time go in the order in which they were set. It returns
+  after each receiver handles its message. The documentation of this module says what occurs
+  with a receiver that is down or suspended.
   """
   @spec advance(pid, non_neg_integer) :: :ok
   def advance(clock, ms) do
@@ -91,11 +116,17 @@ defmodule Logex.Runner.Clock.Manual do
     delivered(clock, target, wait)
   end
 
-  @doc "Moves the clock on by `ms`, 0 or more, delivering nothing: time passing inside a step."
+  @doc """
+  Moves the clock on by `ms`, 0 or more, and delivers nothing. This is time that passes inside
+  a step.
+  """
   @spec pass(pid, non_neg_integer) :: :ok
   def pass(clock, ms), do: GenServer.call(clock!(clock), {:pass, span!(ms, "pass/2")})
 
-  @doc "The timers not yet delivered, `{at_ms, pid, message}`, in the order `advance/2` would deliver them."
+  @doc """
+  Gives the timers that wait, `{at_ms, pid, message}`, in the order in which `advance/2`
+  delivers them.
+  """
   @spec pending(pid) :: [{at_ms :: integer, pid, message :: term}]
   def pending(clock), do: GenServer.call(clock!(clock), :pending)
 

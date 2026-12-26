@@ -1,15 +1,21 @@
 defmodule Logex.Runner.Clock.Monotonic do
-  @moduledoc """
-  The machine's monotonic clock, the runner's unless a test gives it another
-  (`Logex.Runner.Clock`): `System.monotonic_time/1` in milliseconds, and
-  `Process.send_after/4` to an absolute time on it, so that a deadline never drifts by
-  the time a wake takes (`docs/organisation.md` §4.11). Its clock term is not read; `nil`
-  by convention. A time already past is sent at once; one later than the VM can time,
-  measured on OTP 28 as some 292 years after it starts, is the host's mistake.
+  # Published text: M4-1; docs/organisation.md §4.11 and its "Risks".
 
-  It counts what `erlang:system_info(:os_monotonic_time_source)` counts, `CLOCK_MONOTONIC`
-  on Linux, which does not count a time the machine was suspended: what a sleep does to a
-  runner is **unverified** (§4.11, "Risks").
+  @moduledoc """
+  The monotonic clock of the computer. The runner uses it unless its option `clock:` gives
+  another clock (`Logex.Runner.Clock`).
+
+  Its time is `System.monotonic_time/1` in milliseconds. `wake_at/4` uses
+  `Process.send_after/4` with an absolute time on this clock. So a deadline never drifts by
+  the time that a wake takes. The clock does not read its term, which is `nil` by convention.
+
+  It sends a message for a time in the past immediately. A time later than the VM can time
+  is an error of the host. On OTP 28, a measurement gave a limit of about 292 years after the VM
+  starts.
+
+  Its time comes from the source that `erlang:system_info(:os_monotonic_time_source)`
+  names, which is `CLOCK_MONOTONIC` on Linux. That source does not count the time for which
+  the computer is suspended. What a sleep does to a runner is **unverified**.
   """
 
   @behaviour Logex.Runner.Clock

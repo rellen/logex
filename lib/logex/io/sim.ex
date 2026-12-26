@@ -1,119 +1,179 @@
 defmodule Logex.IO.Sim do
+  # Published text: M4-1, M4-4, M5-13, RV-4, RV-17 and RV-21; docs/organisation.md §4.11;
+  # decisions 112, 142, 399, 443, 462, 476, 477, 479, 496, 517, 529 and 710.
+
   @moduledoc """
-  A simulated device (M4-1, `docs/organisation.md` §4.11): an adapter whose device is a
-  small process the test owns, the fixture of every runner test and of the examples'.
-  A test starts one, binds it to a device by name, `io: %{"panel" => {Logex.IO.Sim, sim:
-  panel}}`, sets its inputs and reads what was written to its outputs:
+  A simulated device: an adapter whose device is a small process that a test owns.
+
+  The tests of the runner and the examples use it. A test starts a sim and binds it to a
+  device by name: `io: %{"panel" => {Logex.IO.Sim, sim: panel}}`. Then it sets the inputs of
+  the sim and reads what the runner wrote to its outputs:
 
       {:ok, panel} = Logex.IO.Sim.start_link(reports: true)
-      Logex.IO.Sim.set(panel, [0], 1)              # before a runner opens it: its list
+      Logex.IO.Sim.set(panel, [0], 1)              # before a runner opens it: an address is a list
       # ... a runner started with io: %{"panel" => {Logex.IO.Sim, sim: panel}} ...
-      Logex.IO.Sim.set(panel, "panel.i.0", 1)      # an input, as the configuration writes it
+      Logex.IO.Sim.set(panel, "panel.i.0", 1)      # after that: as the configuration writes it
       Logex.IO.Sim.outputs(panel)                  # the last value written to each output
 
-  **Its addresses** (decision 517 (e), RV-21). An address is the adapter's list,
-  `panel.i.1.3`'s `[1, 3]` (`Logex.IO`), until a runner has opened the sim, and from then
-  on the configuration's text, `"panel.i.0"`, the location in its one spelling, a bit
-  `"panel.i.1.3"` and a located array's element at its own address, `temps real[8] at
-  card.i.0`'s `temps[3]` at `"card.i.3"`, as decision 399 has a trip name one, so that a
-  test sets the button the configuration writes `panel.i.0` as `"panel.i.0"` and reads the
-  motor it writes `drive.q.0` as `%{"drive.q.0" => 1}`. A sim is opened by a runner when
-  `init/3` is called from a runner's device, a `Logex.Runner.Device` process, and keeps
-  that device's name once the device closes it, between runners and after a stop; an open
-  refused, another device holding the sim, names nothing, the sim keeping its holder's
-  name, its addresses and its writes' spelling (RV-21's review); a test that calls the
-  callbacks itself opens no runner's, and its sim keeps the list (decision 529):
-  - `set/3` and `set/2` take a list before a runner's open and the text after it; the
-    other form is the test's mistake, its message naming the form the sim takes, and so
-    is a text of an output, of another device or of no location in its one spelling,
-    `"panel.I.0"` or `"panel.i.00"`; a text of an input no point reads, past none of
-    `inputs:`, is set as a list would be, read by no point;
-  - `outputs/1` and `writes/1` give lists before and the text after, every write spelled
-    by the device a runner last opened the sim for, those made before a reopen among
-    them, since a sim is one device's, `writes/1` spelling them in the caller's process,
-    so that the sim's own work for it is the list's (RV-21's review);
-  - `fail/3`'s `{:value, address, value}` is the adapter's own term, a list of whole
-    numbers as before a runner's open, any other the test's mistake, which the runner
-    names as the configuration writes it (decision 399), so it stays a list, an address
-    no point reads among them;
-  - the sim's own refusal of an address past `inputs:` names it in the form the test gave,
+  ## Addresses
+
+  Before a runner opens the sim, an address is the list of the adapter, such as `[1, 3]` for
+  `panel.i.1.3` (`Logex.IO`). After that, it is the text of the configuration, such as
+  `"panel.i.0"`. This text is the location in its only spelling. A bit is `"panel.i.1.3"`. An
+  element of a located array has a separate address: with `temps real[8] at card.i.0`,
+  `temps[3]` is at `"card.i.3"`. So a test sets the button at `panel.i.0` as `"panel.i.0"`,
+  and reads the motor at `drive.q.0` as `%{"drive.q.0" => 1}`.
+
+  A runner opens a sim when its process for a device calls `init/3`
+  (`lib/logex/runner/device.ex`). The sim keeps the name of that device after the device
+  closes it, between runners and after a stop. If another device holds the sim, logex refuses
+  the open. The refused open names nothing. The sim keeps the name of its holder, and thus
+  its addresses and the spelling of its writes. A test that calls the callbacks itself does not
+  open the sim as a runner does, and its sim keeps the list form.
+
+  These functions use the addresses:
+
+  - `set/3` and `set/2` take a list before a runner opens the sim, and the text after that.
+    The other form is an error of the test, and the message names the form that the sim
+    takes. A text of an output, of another device or of no location in its only spelling is
+    also an error, for example `"panel.I.0"` or `"panel.i.00"`. A text of an input that no
+    point reads, not past `inputs:`, is set as a list is. No point reads it.
+  - `outputs/1` and `writes/1` give lists before a runner opens the sim, and the text after
+    that. Each write has the spelling of the device that a runner last opened the sim for,
+    also a write from before that open. This is possible because a sim is the sim of 1
+    device. `writes/1` makes the text in the process of the caller, so the sim does only the
+    work of the list.
+  - `fail/3` with `{:value, address, value}` takes the address of the adapter: a list of
+    whole numbers, as before a runner opens the sim. A different form is an error of the
+    test. The runner names this address as the configuration writes it. So the address stays a
+    list, also for an address that no point reads.
+  - The refusal of an address past `inputs:` names the address in the form that the test
+    gave. After a runner opens the sim, it is for example:
     `the sim has 8 inputs, at the addresses "card.i.0" to "card.i.7", got: "card.i.9"`
-    after a runner's open (decision 443's refusal, in the new form).
 
-  **The test's side.**
-  - `start_link/1` starts one linked to the caller. `reports: true` makes it report each
-    change of an input to the device that opened it, as a device that can report does
-    (decision 112); without it the device is only read. `clock:` is a manual clock
-    (`Logex.Runner.Clock.Manual`) on which a delay passes, a delay sleeping in real time
-    without one; `wait:` is how long `set/3` waits for the device that opened it to handle
-    a report, 5000 ms unless set, from 1 ms to 4294967295, the longest the VM waits for an
-    answer. Since M5-13 `inputs:` and `outputs:` are how many points of each direction it
-    has, `[0]` to `[n - 1]`, nil for as many as it is given, so that a located array
-    past them, `temps real[10] at card.i.0` on a sim of 8 inputs, is refused at bind;
-    since M5-13's review each option is taken once, a key given twice refused; and since
-    RV-4 `writes:` is how many writes it keeps, its newest, 100,000 unless set.
-  - `set/3` sets one input, at its address (above), and `set/2` several, a map of
-    addresses to values, each any number, an integer or a float, which the runner checks against its
-    point's type, a real point's taking either (`Logex.IO`), unset inputs reading 0;
-    since M5-13's review an address past `inputs:` is refused, the first in order, and
-    nothing set. Where the sim reports, the inputs that changed are
-    sent to the device that opened it as one report, from the caller, which waits until
-    the device has handled it, so that a test that sets an input and then moves the clock
-    finds the device's change made, by construction. A device that is down, or goes down
-    while it handles the report, with whatever reason, `:timeout` among them, is passed
-    over; one still alive that does not answer within `wait:` is the test's mistake.
-  - `outputs/1` gives the last value written to each output, by address (above),
-    `writes/1` every write in order, so that "zeroed once" can be asserted, since RV-4 its newest 100,000, or as
-    many as `writes:` says, so that a sim written again every poll period for hours holds a
-    bounded record (c6-pmi-7, decision 710), `reads/1` the number of reads made,
-    failed ones among them, and `closed?/1` whether the device was closed since it was
-    last opened.
-  - `fail/3` acts out one failure on the next call of the callback it names, `:init`,
-    `:read`, `:write`, `:report` or `:close`, failures told to one callback acted out in
-    the order told, each once: `{:error, reason}`, given back as the callback's error;
-    `:raise`, `:throw` and `:exit`, in the device's process; `:hang`, for ever; `{:delay,
-    ms}`, time passing on its clock, or slept, before the call goes on as usual; and, for
-    a read or a report, `{:value, address, value}`, which the call gives beside the
-    device's own, a value that need not fit its point at an address that need not be one.
-    A close cannot give an error back, nor a value.
-  - `hold/1` holds the device's next reread, a restart's read of a device that stayed up
-    (decision 142), until `let_go/1` lets it go on, and `holding?/1` says whether one
-    waits in the hold (decision 462), so that a test on the real clock can let one device
-    poll, released, while the runner waits on the reread of the device before it. A reread
-    is told from a poll's read by the fence `Logex.Runner.Device` sends itself just before
-    it, which waits in the device's mailbox while the adapter reads: a read is a restart's
-    where the newest fence in its process's mailbox is one no read of the sim found there
-    before, so that a poll, a tripped device's or a released one's, passes the hold by,
-    whatever else waits in the mailbox, the fence of a reread the poll was queued behind
-    among them (RV-17's review, decision 476). A poll passing the hold by goes on as
-    usual, a failure told to `:read` acted out in it. The held read then goes on as usual,
-    a failure told to `:read` meanwhile acted out in it, and `reads/1` counts it only
-    then; and a held read whose process goes down, a reread the runner gave up and killed
-    (`{:io_init, device, :timeout}`), spends the hold, `holding?/1` false, so that
-    `let_go/1` then holds nothing (decision 479). `hold/1` on a sim that holds already,
-    `let_go/1` on one that holds nothing, and since decision 477 `let_go/1` of a hold no
-    reread has come to, where it took the hold back, are the test's mistakes, each raised
-    and its message pinned, the sim left as it was, so that a test whose hold never
-    engaged fails, the hold still armed for the next reread (decision 496: left armed, as
-    the other two mistakes leave the sim).
+  ## The functions of the test
 
-  **The adapter's side** is `Logex.IO`'s callbacks. `check/3` gives the mistakes in the
-  options it is bound with, which are `sim:` alone, a sim that is running and that no
-  other device holds open, and since M5-13 each point at an address past the sim's own
-  where it was started with `inputs:` or `outputs:`, the first ten and then a count, so
-  that `Logex.IO.bind!/2` raises them in the host's process;
-  `init/3` refuses the same, the first of them, and opens the sim for the device's process
-  that calls it, which is the one it reports to; `read/1` gives every input point of the
-  device, by address; `write/2` records what it is given; `report/2` gives the input
-  points among a report of its own and `%{}` for any other message; and `close/1` marks
-  the device closed.
+  `start_link/1` starts a sim linked to the caller. Its options are these:
 
-  A sim is one device's: once a device's process has opened it, another may open it only
-  once the first has closed it or gone down, so that two devices bound to one sim never
-  share its inputs and outputs. The process that opened it may open it again.
+  - `reports: true` makes the sim report each change of an input to the device that opened
+    it, as a device that can report does. Without it, the device is only read.
+  - `clock:` is a manual clock (`Logex.Runner.Clock.Manual`), on which a delay passes. With
+    no `clock:`, a delay sleeps in real time.
+  - `wait:` is the time that `set/2` and `set/3` wait for the device that opened the sim to
+    handle a report. It is 5000 ms unless set, from 1 ms to 4294967295, the longest that the
+    VM waits for an answer.
+  - `inputs:` and `outputs:` give the number of points that the sim has in each direction,
+    `[0]` to `[n - 1]`. `nil` means as many as it gets. With a number, logex refuses at bind
+    a located array that goes past it, such as `temps real[10] at card.i.0` on a sim of 8
+    inputs.
+  - `writes:` is the number of writes that the sim keeps, its newest. It is 100,000 unless
+    set.
 
-  A mistake of the test's, an option, a sim, an address, a value or a failure that is not
-  one, raises `ArgumentError` with a message a test pins.
+  The sim takes each option 1 time, and it refuses a key that is given 2 times.
+
+  `set/3` sets 1 input, at its address. `set/2` sets several, from a map of addresses to
+  values. Each value is a number, an integer or a float. The runner checks it against the
+  type of its point, and a real point takes both. An input that is not set reads 0.
+
+  The sim refuses an address past `inputs:`. The message names the first such address in
+  order, and the sim sets nothing.
+
+  If the sim reports, it sends the inputs that changed to the device that opened it, as 1
+  report. The caller sends the report and waits until the device handles it. So when a test
+  sets an input and then moves the clock, the device already handled the change. logex passes
+  over a device that is down. It also passes over a device that goes down while it handles
+  the report, with any reason, `:timeout` among them. A device that is alive and does not
+  answer within `wait:` is an error of the test.
+
+  These functions read the sim:
+
+  - `outputs/1` gives the last value written to each output, by address.
+  - `writes/1` gives the writes in order, so a test can assert that an output got its 0
+    only 1 time.
+    It gives the newest 100,000, or as many as `writes:` says. So a sim that gets a write at
+    each poll for hours keeps a record of a limited size.
+  - `reads/1` gives the number of reads, the failed reads among them.
+  - `closed?/1` says if the device was closed after it was last opened.
+
+  ## Failures that a test asks for
+
+  `fail/3` makes the sim act 1 failure on the next call of the callback that it names:
+  `:init`, `:read`, `:write`, `:report` or `:close`. The failures for 1 callback occur in the
+  order in which `fail/3` got them, each 1 time. For `:report`, only the call for a report
+  that the sim sent counts. The failures are these:
+
+  - `{:error, reason}`: the callback returns it as its error.
+  - `:raise`, `:throw` and `:exit`: they occur in the process of the device.
+  - `:hang`: the call never returns.
+  - `{:delay, ms}`: the time passes on the clock of the sim, or the call sleeps. Then the
+    call continues as usual.
+  - `{:value, address, value}`, for `:read` or `:report`: the call gives this value beside the
+    values of the device. The value need not fit its point, and the address need not be a
+    point.
+
+  `:close` takes no `{:error, reason}` and no value.
+
+  ## Hold a reread
+
+  `hold/1` holds the next reread of the device until `let_go/1`. A reread is the read that a
+  restart does of a device that stayed up. `holding?/1` says if a reread waits in the hold.
+  So a test on the real clock can let a released device poll, while the runner waits for the
+  reread of the device before it.
+
+  The process of a device sends itself a fence message immediately before a reread. That message
+  waits in its mailbox while the adapter reads. The sim looks at the newest fence in the
+  mailbox of the process that reads. If no read of this sim found that fence before, the read
+  is the read of a restart.
+
+  So the read of a poll goes past the hold, also for a tripped or a released device. It
+  goes past with any other message in the mailbox, also the fence of a reread that the poll
+  waited behind. A poll that goes past the hold continues as usual, and a failure that
+  `fail/3` gave for `:read` occurs in it.
+
+  When `let_go/1` releases the held read, that read continues as usual. A failure that
+  `fail/3` gave for `:read` in the meantime occurs in it, and `reads/1` counts the read only
+  then.
+
+  If the process of a held read goes down, the hold is spent, and `holding?/1` is `false`.
+  For example, this occurs when the runner stops the wait for a reread and kills the
+  process (`{:io_init, device, :timeout}`). Then `let_go/1` raises, as for a sim that holds
+  nothing.
+
+  These 3 calls are errors of the test:
+
+  - `hold/1` on a sim that holds already
+  - `let_go/1` on a sim that holds nothing
+  - `let_go/1` of a hold that no reread came to
+
+  Each raises an `ArgumentError` with a fixed message and leaves the sim as it was. So a test
+  whose hold never worked fails. After that third call, the hold stays ready for the next
+  reread.
+
+  ## The callbacks of the adapter
+
+  The sim implements `Logex.IO`:
+
+  - `check/3` gives the errors in the options of the binding. The only option is `sim:`,
+    given 1 time. The sim must run, and no other device can hold it open. With `inputs:` or
+    `outputs:`, each point past the sim is also an error. `check/3` gives the first 10 such
+    points and then counts the rest. So `Logex.IO.bind!/2` raises these errors in the process
+    of the host.
+  - `init/3` refuses the same errors, and raises the first of them. It opens the sim for the process
+    of the device that calls it, and the sim reports to that process.
+  - `read/1` gives all the input points of the device, by address.
+  - `write/2` records what it gets.
+  - `report/2` gives the input points of a report that the sim sent, and `%{}` for any other
+    message.
+  - `close/1` marks the device as closed.
+
+  A sim is the sim of 1 device. After the process of a device opens it, another process can
+  open it only when the first closed it or went down. So 2 devices that are bound to 1 sim
+  never share its inputs and outputs. The process that opened it can open it again.
+
+  ## Errors of the test
+
+  A wrong option, sim, address, value or failure is an error of the test. It raises
+  `ArgumentError` with a fixed message.
   """
 
   use GenServer
@@ -138,16 +198,16 @@ defmodule Logex.IO.Sim do
   @type sim :: pid
 
   @typedoc """
-  A point's address as a test sets or reads one: a list, `[0]`, until a runner has opened
-  the sim, and from then on as the configuration writes it, `"panel.i.0"` (decision 517
-  (e)).
+  The address of a point, as a test sets or reads it. It is a list, such as `[0]`, before a
+  runner opens the sim. After that, it is the text of the configuration, such as
+  `"panel.i.0"`.
   """
   @type address :: Logex.IO.address() | String.t()
 
-  @typedoc "A callback `fail/3` acts a failure out in."
+  @typedoc "A callback in which `fail/3` acts a failure."
   @type callback :: :init | :read | :write | :report | :close
 
-  @typedoc "A failure `fail/3` acts out (the moduledoc)."
+  @typedoc "A failure that `fail/3` acts, as the documentation of this module gives them."
   @type failure ::
           {:error, reason :: term}
           | :raise
@@ -160,11 +220,14 @@ defmodule Logex.IO.Sim do
   @spec child_spec(keyword) :: Supervisor.child_spec()
 
   @doc """
-  Starts a simulated device linked to the caller: `reports:` true or false, false unless
-  set; `clock:` a manual clock for its delays, or nil; `wait:` ms, 5000 unless set, 1 to
-  4294967295; `inputs:` and `outputs:` how many points of each direction it has, 1 or
-  more, or nil, unless set, for as many as it is given; `writes:` how many writes it keeps,
-  its newest, 1 or more, 100,000 unless set.
+  Starts a simulated device linked to the caller. Its options are these:
+
+  - `reports:` true or false, false unless set
+  - `clock:` a manual clock for its delays, or nil
+  - `wait:` in ms, 5000 unless set, from 1 to 4294967295
+  - `inputs:` and `outputs:` the number of points that it has in each direction, 1 or more.
+    nil, the value unless set, means as many as it gets.
+  - `writes:` the number of writes that it keeps, its newest, 1 or more, 100,000 unless set
   """
   @spec start_link() :: {:ok, sim}
   @spec start_link(keyword) :: {:ok, sim}
@@ -176,9 +239,11 @@ defmodule Logex.IO.Sim do
   defp started({:ok, _sim} = started), do: started
 
   @doc """
-  Sets the input at `address` to `value`, reporting it where the sim reports and it
-  changed: the address a list, `[0]`, until a runner has opened the sim, and from then on
-  as the configuration writes it, `"panel.i.0"` (decision 517 (e)).
+  Sets the input at `address` to `value`. If the sim reports and the value changed, it
+  reports the change.
+
+  The address is a list, such as `[0]`, before a runner opens the sim. After that, it is the
+  text of the configuration, such as `"panel.i.0"`.
   """
   @spec set(sim, address, number) :: :ok
   def set(sim, address, value) do
@@ -187,8 +252,8 @@ defmodule Logex.IO.Sim do
   end
 
   @doc """
-  Sets several inputs, a map of addresses to values, reported as one where the sim
-  reports, each address as `set/3` takes one.
+  Sets several inputs, from a map of addresses to values. A sim that reports sends them as 1
+  report. Each address has the form that `set/3` takes.
   """
   @spec set(sim, %{optional(address) => number}) :: :ok
   def set(sim, values) do
@@ -197,16 +262,16 @@ defmodule Logex.IO.Sim do
   end
 
   @doc """
-  The last value written to each output, by address: a list, `[0]`, until a runner has
-  opened the sim, and from then on as the configuration writes it, `"drive.q.0"` (decision
-  517 (e)).
+  Gives the last value written to each output, by address. The address is a list, such as
+  `[0]`, before a runner opens the sim. After that, it is the text of the configuration, such
+  as `"drive.q.0"`.
   """
   @spec outputs(sim) :: %{optional(address) => number}
   def outputs(sim), do: GenServer.call(sim!(sim), :outputs)
 
   @doc """
-  Every write, in order, each the values `write/2` was given, by address as `outputs/1`
-  gives them.
+  Gives the writes that the sim keeps, in order. Each is the values that `write/2` got, by
+  address as `outputs/1` gives them.
   """
   @spec writes(sim) :: [%{optional(address) => number}]
   def writes(sim) do
@@ -214,22 +279,25 @@ defmodule Logex.IO.Sim do
     each_spelled(writes, named)
   end
 
-  @doc "The number of reads made, failed ones among them."
+  @doc "Gives the number of reads, the failed reads among them."
   @spec reads(sim) :: non_neg_integer
   def reads(sim), do: GenServer.call(sim!(sim), :reads)
 
-  @doc "Whether the device was closed since it was last opened."
+  @doc "Says if the device was closed after it was last opened."
   @spec closed?(sim) :: boolean
   def closed?(sim), do: GenServer.call(sim!(sim), :closed)
 
-  @doc "Acts out `how` on the next call of `callback`, after any failure told to it before."
+  @doc """
+  Makes the sim act the failure `how` on the next call of `callback`, after the failures that
+  `fail/3` got for it before.
+  """
   @spec fail(sim, callback, failure) :: :ok
   def fail(sim, callback, how) do
     sim = sim!(sim)
     GenServer.call(sim, {:fail, callback!(callback), failure!(callback, how)})
   end
 
-  @doc "Holds the device's next reread, a restart's read, until `let_go/1` (decision 462)."
+  @doc "Holds the next reread of the device, the read of a restart, until `let_go/1`."
   @spec hold(sim) :: :ok
   def hold(sim) do
     sim = sim!(sim)
@@ -237,8 +305,8 @@ defmodule Logex.IO.Sim do
   end
 
   @doc """
-  Lets the held reread go on. A hold no reread has come to, and no hold, is the test's
-  mistake (decision 477).
+  Lets the held reread continue. A call with no hold, or with a hold that no reread came to,
+  is an error of the test.
   """
   @spec let_go(sim) :: :ok
   def let_go(sim) do
@@ -246,7 +314,7 @@ defmodule Logex.IO.Sim do
     let!(GenServer.call(sim, :let_go), sim)
   end
 
-  @doc "Whether a reread waits in the hold."
+  @doc "Says if a reread waits in the hold."
   @spec holding?(sim) :: boolean
   def holding?(sim), do: GenServer.call(sim!(sim), :holding)
 
