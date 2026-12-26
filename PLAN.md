@@ -27443,6 +27443,10 @@ online edit that changes a tag's type or an array's size.
 
 ---
 
+  A meaning review found places where the pronoun "one" had become the numeral 1, which
+  reads as a value or a length, and `start/2` left out of the checks of a program edited
+  by hand. All are mended.
+
 ## 4. Backlog
 
 - **B1 · Punctuation branch delimiters. LANDED.** The three lexer rules are

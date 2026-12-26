@@ -64,7 +64,7 @@ defmodule Logex.Runtime do
 
   1. The clock of the resource, `now`, moves on by `elapsed_ms`.
   2. The `inputs` merge into the input points.
-  3. logex samples the trigger of each task that has 1, and finds the due tasks.
+  3. logex samples the trigger of each task that has one, and finds the due tasks.
   4. The due tasks run, then the instances with no timed task.
   5. Each task that ran periodically moves its next due time on.
   6. The outputs are every output point, after every scan of the cycle.
@@ -319,7 +319,7 @@ defmodule Logex.Runtime do
 
   - It lays a value only where the rules of `start/2` keep it.
   - A preset of a timer or counter is the preset of the program, where an instruction gives
-    1.
+    one.
   - Each retained timer has its `last` at the `now` of the start, 0. `instance/2` does the
     same for a lone instance.
 
@@ -340,7 +340,7 @@ defmodule Logex.Runtime do
   A `var_external` holds no state in a resource. There is 1 copy of each global, in the
   resource. A cycle merges it into the state of the instance for 1 scan, and splits it off
   after. `instance/1` and `restart/3` give a `var_external` the value 0, but `start/1` and
-  `restart/2` drop it. So between cycles no state of an instance holds 1.
+  `restart/2` drop it. So between cycles no state of an instance holds a `var_external`.
 
   A switch of an edit works in this sequence:
 
@@ -574,7 +574,7 @@ defmodule Logex.Runtime do
 
   The keys of `env` are tag names. A scan keeps its records in `env` under atoms that no
   tag can be: `:faults`, `:jump`, `:ran` and `:open`. It removes each before it ends. So
-  logex refuses an `env` that holds 1, because it changes the run. logex removes such
+  logex refuses an `env` that holds such a key, because it changes the run. logex removes such
   a key from the map of a block instance before its body runs.
 
   ## A large array
@@ -603,8 +603,8 @@ defmodule Logex.Runtime do
   - A tag of an elementary type that the recompile adds reads 0.
   - A timer or a counter that it adds is an exception. `call/4`, `put_inputs/3`, the scans
     and the steps of `Logex.Edit` refuse a state that lacks one.
-  - They also refuse a state that lacks a member of 1. One case is the map of a counter
-    under a tag that is a timer after the swap.
+  - They also refuse a state that lacks a member of a timer or a counter. One case is the
+    map of a counter under a tag that is a timer after the swap.
   - `restart/3` takes such a state and starts a new timer or counter.
   - The same is true for the map of an `rto` under a `ton`, a `tof` or a `tp`, long ones
     too. logex finds it by its `r`.
@@ -642,7 +642,7 @@ defmodule Logex.Runtime do
 
   A program that you edit by hand after it compiled can be refused. logex refuses it, 1
   line for each problem (`Logex.Program.edited_by_hand/1`), where you first hand it in.
-  These check it 1 time: `instance/1`, `instance/2`, `start/1` through
+  These check it 1 time: `instance/1`, `instance/2`, `start/1` and `start/2` through
   `Logex.Configuration.check/1`, and the `accept` of an edit. An `accept` checks the running
   program and the candidate. Each of these is such a problem:
 
@@ -852,7 +852,8 @@ defmodule Logex.Runtime do
           | {:fault, task :: String.t() | :none, instance :: String.t(), Logex.Fault.t()}
 
   @typedoc """
-  The type of a stored value: the atom of an elementary type, or an array of 1.
+  The type of a stored value: the atom of an elementary type, or an array of an elementary
+  type.
   """
   @type stored_type ::
           Logex.Declarations.elementary()
@@ -1107,9 +1108,9 @@ defmodule Logex.Runtime do
   the program retains, by its path inside the instance, as logic names it.
 
   - `values` maps each retained leaf to `{type, value}`, such as `"boxes.cv"` to
-    `{:dint, 41}`. The type is the atom of an elementary type, or an array of 1, such as
-    `{:array, :int, [8]}`. The value is as a state holds it. An array is as a host gives it,
-    a list, or a list of lists for more dimensions.
+    `{:dint, 41}`. The type is the atom of an elementary type, or an array of an elementary
+    type, such as `{:array, :int, [8]}`. The value is as a state holds it. An array is as a
+    host gives it, a list, or a list of lists for more dimensions.
   - `kinds` maps each instance on the way to a leaf to its kind, such as `"boxes"` to
     `"ctu"`. A user block has its name. An array of instances has
     `{:array, "ton", [4]}`. The members of its elements are named by the values of their
@@ -1531,7 +1532,7 @@ defmodule Logex.Runtime do
   - It matches an array of instances element by element, if its sizes are the same.
   - A value whose initial value changed keeps the stored value, as a running value does.
   - The preset of a timer or counter follows the program, where an instruction of it gives
-    1. A preset that no instruction gives is kept, as any member is, and not reported.
+    one. A preset that no instruction gives is kept, as any member is, and not reported.
   - A path that the program newly retains starts at its initial value, and logex does not
     report it.
   - Each retained timer starts with `last` at the `now` of the start, 0. So the outage does
