@@ -192,12 +192,17 @@ defmodule Logex.Configuration.Text do
   ## What a line can say
 
   `entries!/1` is the definition of the data of the text, as `Logex.Parser.well_formed!/1` is
-  for a program. It takes the entries that a line can say, with 1 exception.
+  for a program. It takes the entries that a line can say, with these exceptions:
 
-  The exception is a real literal that the type of its global does not hold, as in
-  `var_global g dint 1.5`. `read/1` gives an entry for such a line. `entries!/1` and `print/1`
-  refuse that entry, and `Logex.Configuration.check/1` refuses it too. `print/1` prints the
-  entries that `entries!/1` takes, and `read/1` reads them back.
+  - A real literal that the type of its global does not hold, as in `var_global g dint 1.5`.
+    `read/1` gives an entry for such a line. `entries!/1`, `print/1` and
+    `Logex.Configuration.check/1` refuse it.
+  - A connection whose instance names an element, as `k1[1]`, and an integer of more than
+    10,000 characters. `entries!/1` takes such an entry, but `read/1` refuses the line that
+    `print/1` writes for it.
+  - A real `-0.0`. `print/1` writes `0.0`.
+
+  `read/1` reads back the other entries that `print/1` prints.
 
   logex does not check data from Elixir against these rules until you print it.
   `Logex.Configuration.check/1` refuses a global named `at`, which no line can declare. It also
@@ -1231,7 +1236,8 @@ defmodule Logex.Configuration.Text do
   - An entry with a line is printed on that line, and the lines between are empty.
   - Entries with no line, from Elixir, are printed on lines 1, 2, 3 and so on.
 
-  `read/1` reads the text back to the same entries. Each is on the line on which it was
+  `read/1` reads the text back to the same entries, with the exceptions of
+  [What a line can say](#module-what-a-line-can-say). Each is on the line on which it was
   printed. This is how logex makes sure that data is what the text can say. The section about
   the round trip gives the real values that come back changed.
 

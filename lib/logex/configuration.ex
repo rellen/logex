@@ -86,8 +86,8 @@ defmodule Logex.Configuration do
 
   - The interval is 1 to 2147483647 ms. IEC reads an interval of 0 as no periodic
     scheduling, and logex refuses it.
-  - For an instance that runs in every cycle, declare no task. For an event task, give no
-    interval.
+  - For an instance that runs in every cycle, declare no task. A task with only a `single` has
+    no interval.
   - The priority is 0 to 65535. 0 is the highest.
   - The single names a `bool` global, located or not. Its rising edge makes the task due.
   - logex reads the single where a global is wanted, as it reads the global of a connection.
@@ -211,7 +211,7 @@ defmodule Logex.Configuration do
   - A counter sees its rung only at the runs of the task.
   - A one-shot sees its rung only at the runs of the task. So it never sees a pulse between
     2 runs.
-  - The pulse that a coil sets stays on until the next run of the task.
+  - The pulse that an `osr` or `osf` sets stays on until the next run of the task.
 
   ### The warnings of program types
 
@@ -309,8 +309,8 @@ defmodule Logex.Configuration do
 
   Some errors cannot occur in the text of a configuration. These are errors of the host.
   `check/1` raises them as 1 `ArgumentError`, with each error on a line: the first 100, and
-  then the number of the others. `Logex.Compiler.instructionize/3` does the same for a tree
-  that no source can say. These are errors of the host:
+  then the number of the others. `Logex.Compiler.instructionize/3` also raises `ArgumentError`
+  for a tree that no source can say. These are errors of the host:
 
   - A configuration whose name is not a name.
   - A configuration whose file is not a string or nil.

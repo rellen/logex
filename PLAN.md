@@ -24449,8 +24449,17 @@ traces the marks where DOC-1 has put them; then RV-25, alone; and DOC-2 last.
 
   The new sentences were then read against the old ones and the code, and those that
   claimed more or less than the code does were mended: a suggestion promised to each of
-  the first 100 names, which is only looked for, among them. No defect of the code was
-  found.
+  the first 100 names, which is only looked for, among them.
+
+  A meaning review found four places where the new text said something other than the
+  code: a host's error from `instructionize/3`, a task with only a `single`, the pulse of
+  `osr` and `osf`, and the entries a line can say. All are mended.
+
+  *Found, not changed, a question for the maintainer.* `entries!/1` takes two kinds of
+  entry whose printed line `read/1` refuses, a connection whose instance names an element,
+  `k1[1]`, and an integer of more than 10,000 characters; and `print/1` writes a real
+  `-0.0` as `0.0`, `new!/1` taking it. The old text said what `entries!/1` takes is exactly
+  what `read/1` reads back. The new text lists the three.
 
 **RV-24's questions answered, 2026-11-15** (decisions 549–555). RV-24 landed on `main` at
 `6889ad5`. The maintainer took Dialyzer as the gate's fifth step, where RV-24 built it run
