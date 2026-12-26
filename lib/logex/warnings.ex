@@ -38,8 +38,8 @@ defmodule Logex.Warnings do
   - A `cal` that writes a tag, beside a coil on the tag or beside the write of a different
     `cal`.
   - A write of a bool that a coil writes, other than the write of a latch: `move 1 belt`
-    beside `ote belt`. If the coil comes second, the message says that the tag "is already
-    written by the `move`".
+    beside `ote belt`. If the coil comes second, the message says that the tag
+    ``is already written by the `move` ``.
   - A `cal` that writes a bool, a bit or an element. That write is the coil of the `cal` in
     each rule for 2 coils on this page. So `cal s1 b w.3` beside `move 0 w` is reported as
     `ote w.3` is.
@@ -81,8 +81,8 @@ defmodule Logex.Warnings do
   write gets the warning of a second `ote`. The message gives the array that the write can
   reach through a tag subscript.
 
-  2 writes get no warning if neither is a coil, such as 2 `move`s or a latch and its
-  reset. 2 `cal`s that write get the warning.
+  This warning is for a coil. So 2 `move`s, or a latch and its reset, do not get it. 2
+  `cal`s that write get it.
 
   2 writes of 1 array whose literal subscripts differ in any place never share an element,
   so they get no warning. 2 coils that can meet get the warning. A write is reported
