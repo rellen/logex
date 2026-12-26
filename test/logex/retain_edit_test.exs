@@ -1010,6 +1010,29 @@ defmodule Logex.RetainEditTest do
     config
   end
 
+  # Decision 714's review: what each side retains is compared before either image is made,
+  # so that a step that stops retaining nothing costs no value retained.
+  test "a step that changes no retention costs no more for more retained values" do
+    cost = fn n ->
+      {:ok, program} =
+        Logex.compile("var a bool\nvar retain t ton[#{n}]\nxic a ton t[0] 5", name: "many")
+
+      {:ok, config} =
+        Configuration.compile("plant", "program p many", %{"many" => program})
+
+      runtime = Logex.Runtime.start(config)
+      state = %{retain: %{owed: nil, copy: nil}, runtime: runtime}
+      {:reductions, before} = Process.info(self(), :reductions)
+      assert Logex.Runner.Store.copy_owed(state, runtime) == state
+      {:reductions, later} = Process.info(self(), :reductions)
+      later - before
+    end
+
+    cost.(1)
+    small = cost.(1_000)
+    assert cost.(8_000) < 2 * small + 2_000
+  end
+
   describe "an edit's step while tripped that stops retaining a value copies the store first " <>
              "(decision 714)" do
     test "a test step copies the store as it stood, then writes; an untest that drops the " <>

@@ -107,6 +107,7 @@ defmodule Logex.Program do
   """
 
   import Logex.Declarations, only: [is_elementary: 1]
+  import Logex.Parser, only: [is_literal: 1]
   import Logex.Array, only: [is_array: 1]
 
   @reals Logex.Declarations.reals()
@@ -790,6 +791,7 @@ defmodule Logex.Program do
   | A bitwise instruction whose destination has no type that it can compute in (`destination/3`) | 1 line |
   | A real written where no real is: by a `move` or arithmetic that reads a real, a conversion to a real or a `cal` | 1 line |
   | A `mod` whose destination is a real | 1 line |
+  | A literal where an instruction writes, such as `ote 1` | 1 line |
   | An entry of the rungs that is not a rung | 1 line |
 
   ## Order and cost
@@ -1005,10 +1007,63 @@ defmodule Logex.Program do
     do: elements(rest, at, legs(legs, at, lines))
 
   defp elements([{_, _, [_ | _]} = instruction | rest], at, lines),
-    do: elements(rest, at, crossed(instruction, at, judged(instruction, at, lines)))
+    do: elements(rest, at, stepped(instruction, at, lines))
 
   defp elements([_other | rest], at, lines), do: elements(rest, at, lines)
   defp elements(_end, _at, lines), do: lines
+
+  # No compile gives a literal where an instruction writes, and a scan of `ote 1` raised
+  # Erlang's error: told where nothing else told the instruction. Its slots are looked up
+  # only where an operand is a literal.
+  defp stepped({_, _, operands} = instruction, at, {lines, _called} = acc),
+    do:
+      unwritable(
+        literal?(operands),
+        crossed(instruction, at, judged(instruction, at, acc)),
+        lines,
+        instruction,
+        at
+      )
+
+  defp literal?([operand | _]) when is_literal(operand), do: true
+  defp literal?([_ | operands]), do: literal?(operands)
+  defp literal?(_end), do: false
+
+  defp unwritable(true, {lines, called}, lines, {_, _, operands} = instruction, at),
+    do:
+      {literal_written(
+         written_to(slots(instruction, at), operands),
+         instruction,
+         at,
+         lines
+       ), called}
+
+  defp unwritable(_literal, acc, _before, _instruction, _at), do: acc
+
+  # An instruction's slots; a `cal`'s are its block's, found as ports/5 finds it.
+  defp slots({:cal, _, [instance | _]}, {tags, _, types}),
+    do: formals(block_of(instance, tags, types))
+
+  defp slots(instruction, {tags, _, _}), do: Logex.Compiler.signature(instruction, tags)
+
+  defp formals(%Logex.FbType{body: %__MODULE__{}} = type),
+    do: for({slot, _formal} <- Logex.FbType.signature(type), do: slot)
+
+  defp formals(_no_block), do: []
+
+  defp written_to([{:write, _} | _], [operand | _]) when is_literal(operand), do: operand
+  defp written_to([_ | slots], [_ | operands]), do: written_to(slots, operands)
+  defp written_to(_slots, _operands), do: nil
+
+  defp literal_written(nil, _instruction, _at, lines), do: lines
+
+  defp literal_written(literal, {symbol, line, _}, {_, {program, _block} = where, _}, lines),
+    do: [
+      "#{located(where)}#{quoted(symbol)} on line #{Logex.Lexer.inspected(line)}" <>
+        "#{within(where)} writes into #{Logex.Parser.spelling(literal)}, which is no tag: " <>
+        "#{named(program)} was edited by hand after it compiled"
+      | lines
+    ]
 
   defp judged({symbol, line, operands}, {tags, where, _types}, {lines, called})
        when symbol in @computing,

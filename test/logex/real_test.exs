@@ -966,6 +966,36 @@ defmodule Logex.RealTest do
                    fn -> Runtime.scan(retyped(compiled, :int), state, 10) end
     end
 
+    # No compile writes a literal, and a scan of one raised Erlang's error: a coil's, a
+    # one-shot's, a `move`'s and a block's var_output's.
+    test "a literal where an instruction writes is refused at the hand-in" do
+      compiled =
+        program(
+          "var c bool\nvar s bool\nvar i int\nvar o int\nvar k inc\nxic c ote c\n" <>
+            "xic c otl c\nxic c osr s c\nmove 1 o\ncal k i",
+          blocks()
+        )
+
+      assert Logex.Program.edited_by_hand(compiled) == []
+
+      for {symbol, at} <- [ote: 0, otl: 0, osr: 0, move: 1] do
+        rungs =
+          for {:rung, elements} <- compiled.rungs do
+            {:rung, Enum.map(elements, &literal(&1, symbol, at))}
+          end
+
+        assert [told] = Logex.Program.edited_by_hand(%{compiled | rungs: rungs})
+
+        assert told =~
+                 ~r/^`p`'s `#{symbol}` on line \d+ writes into 1, which is no tag: `p` was edited/
+      end
+    end
+
+    defp literal({symbol, line, operands}, symbol, at),
+      do: {symbol, line, List.replace_at(operands, at, {:int_lit, line, 1})}
+
+    defp literal(other, _symbol, _at), do: other
+
     test "`mod` computes in an integer: a real destination is refused" do
       compiled = program(@declared <> "mod i 2 n", blocks())
       edited = retyped(retyped(compiled, "i", :real), "n", :real)

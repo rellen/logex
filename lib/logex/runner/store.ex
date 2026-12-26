@@ -120,7 +120,11 @@ defmodule Logex.Runner.Store do
   def copy_owed(%{retain: nil} = state, _held), do: state
 
   def copy_owed(state, held),
-    do: owing(dropped?(Runtime.retained(held), Runtime.retained(state.runtime)), state)
+    do:
+      owing(
+        dropped?(Runtime.retained_values(held), Runtime.retained_values(state.runtime)),
+        state
+      )
 
   defp owing(false, state), do: state
 
@@ -132,7 +136,28 @@ defmodule Logex.Runner.Store do
   # Every value the first image holds, held by the second: a global by its name, and an
   # instance's by its name, its program's and its path, so that an instance made another
   # program type, its values new ones, holds none of the old.
-  defp dropped?(before, now), do: not MapSet.subset?(values_of(before), values_of(now))
+  # What each retains, its names, program types, paths and their types, is compared first,
+  # which costs the tags and no value: the images are made only where that differs, since
+  # they cost the values retained, seconds for an array of 32,768 retained timers, in the
+  # runner's own process.
+  defp dropped?(before, now), do: changed(shape(before) == shape(now), before, now)
+
+  defp changed(true, _before, _now), do: false
+
+  defp changed(false, before, now),
+    do:
+      not MapSet.subset?(
+        values_of(Runtime.retained_image(before)),
+        values_of(Runtime.retained_image(now))
+      )
+
+  defp shape(%{globals: globals, instances: instances, programs: programs}),
+    do:
+      {Map.keys(globals), Map.new(instances, fn {name, {type, _env}} -> {name, type} end),
+       Map.new(programs, fn {type, program} -> {type, retention(program)} end)}
+
+  defp retention(%{retained: paths, tags: tags, blocks: blocks}),
+    do: {paths, Map.new(tags, fn {name, tag} -> {name, tag.type} end), blocks}
 
   defp values_of(%{globals: globals, instances: instances}),
     do:

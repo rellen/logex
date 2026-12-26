@@ -387,7 +387,7 @@ defmodule Logex.Runner do
     cut, the step taken and answered `{:ok, report}` whether the write lands or not
     (provisional), and a `cancel/1` from the accept, which changes nothing, writing none
     (provisional); since decision 714 a step so taken that stops retaining a value, a
-    `retain` taken away, a retained global or instance taken out, or an instance made
+    `retain` taken away, a retained tag, global or instance taken out, or an instance made
     another program type, first keeps the store as it stands as the next of its numbered
     copies, by the copy rules of "A fresh start" below, so that one that cannot be made
     writes no store and stays owed, `status/1` naming the copy or the failure, a step

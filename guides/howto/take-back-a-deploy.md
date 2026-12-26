@@ -11,7 +11,7 @@ This guide uses these words:
 |---|---|
 | Release 1 | The earlier files: the [program](../reference/glossary.md#program) files and the [configuration file](../reference/glossary.md#configuration-file) that ran before the deploy |
 | Release 2 | The files of the deploy that is wrong |
-| A numbered copy | A file `<store>.dropped.<n>` beside the store, for example `tally.retain.dropped.1`. A [fresh start](../reference/glossary.md#fresh-start) writes this file if the start drops a value from the store. A cold start writes it if it cannot read the store. The file holds the store as the start read it. |
+| A numbered copy | A file `<store>.dropped.<n>` beside the store, for example `tally.retain.dropped.1`. A [fresh start](../reference/glossary.md#fresh-start) writes this file if the start drops a value from the store. A cold start writes it if it cannot read the store. A step of an online edit during a trip writes it before the step drops a retained value. The file holds the store as it was. |
 
 > #### Warning {: .warning}
 >

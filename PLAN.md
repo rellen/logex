@@ -27276,6 +27276,13 @@ defect and stale pages. Each rule has a test that a mutant of it turns red.
   writes into a real passes the check, holds an integer in a real, and its next scan is
   refused as a state outside its type.
 
+*After review:* what each side retains is compared before the retained images are made,
+which stalled the runner for seconds at each step; a literal where an instruction writes,
+`ote 1`, is refused at the hand-in. Left as they are, both small: `status/1`'s `copy` is
+`nil` after a step that found no store file, though a start had made a copy; and the
+hand-in check reads a `cal`'s block once a `cal`, 38 ms for 2,000 `cal`s of a block of
+1,000 members.
+
 **RV-25 as built** (2026-12-23, branch `rv25` over `afa9694`). A move: no rule, message
 or public function changes, and no test is added, removed or renamed.
 

@@ -891,7 +891,7 @@ write.
   counts for its number. The runner does not compare it.
 - A start that drops nothing makes no copy.
 - A step during a trip stops retaining a value if it removes `retain`, or removes a
-  retained global or instance. It also does so if it gives an instance a different program
+  retained tag, global or instance. It also does so if it gives an instance a different program
   type. Each other step makes no copy, and no step while the runner runs makes one.
 - A step during a trip that finds no store file writes the store, and makes no copy.
 

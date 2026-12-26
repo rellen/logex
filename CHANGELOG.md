@@ -127,7 +127,7 @@ API".
   the runner is tripped is written over at the step, as at a trip. Look for: a host that
   counts the store's writes, or takes a step's answer as quick on a stalled disk, where it
   now waits up to `write_limit:`. A step so taken that stops retaining a value, a `retain`
-  taken away, a retained global or instance taken out or an instance made another program
+  taken away, a retained tag, global or instance taken out or an instance made another program
   type, first keeps the store as it stood as the next `<store>.dropped.<n>` (decision 714),
   by the copy rules of a fresh start: a copy that cannot be made writes no store, is
   reported in `status/1`'s `retain` and is made before the next write. Look for: a host
