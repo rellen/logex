@@ -98,7 +98,7 @@ defmodule Logex.Configuration do
   hold that value. The example also shows the watchdog of the task, if a line can hold it.
 
   Each example of a task uses the name of the task. It uses `t` if no line can declare that
-  name. A task with no interval, single or priority also gets an example of the continuous
+  name, or if the name is longer than 4,096 bytes. A task with no interval, single or priority also gets an example of the continuous
   task, if the configuration declares none.
 
   The watchdog of a task is 1 to 2147483647 ms, the range of an interval. A task with none
@@ -198,8 +198,8 @@ defmodule Logex.Configuration do
 
   logex reads the timers of each program type 1 time, for all its instances. It warns in the
   same way about each counter, after the timers, and about each one-shot, after the counters.
-  The warning for a one-shot names a one-shot in a block by the path of its storage bit, and
-  cites its instruction.
+  The warning for a one-shot names the path of its storage bit, also for a one-shot in a
+  block. It cites the instruction.
 
   What the warnings say:
 
