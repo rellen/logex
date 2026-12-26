@@ -141,7 +141,8 @@ defmodule Logex.Declarations do
   A `var_external` names a global of a configuration, which the configuration declares with
   `var_global` (IEC Ed 2, 2.4.3).
 
-  - Its type is an elementary type or an array of one, with the type and sizes of its global.
+  - Its type is an elementary type or an array of one. It has exactly the type and sizes of
+    its global.
   - It has no initial value (IEC Ed 2, 2.4.3.2) and is not an instance.
   - No keyword of a configuration file is its name
     (`Logex.Configuration.Text.keywords/0`), because its name is also the name of a global.
