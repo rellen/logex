@@ -77,6 +77,24 @@ defmodule Logex.StalledDiskTest do
   @limit 1010
   @poll 10
 
+  # The tests' directories, on a RAM file system where the machine has one. Every stall
+  # here is acted out, by the file server held or a FIFO, and every other write is to
+  # land: on a disk its fsync takes what it takes, past @limit on CI's once (a fresh
+  # start's write of three lines, `{:error, {:retain, :timeout}}`), which no test reads.
+  # ExUnit's `tmp_dir`, under the checkout, where there is none.
+  @ram "/dev/shm"
+
+  setup %{tmp_dir: tmp_dir}, do: %{tmp_dir: scratch(File.dir?(@ram), tmp_dir)}
+
+  defp scratch(false, tmp_dir), do: tmp_dir
+
+  defp scratch(true, _tmp_dir) do
+    dir = Path.join(@ram, "logex-stalled-#{System.pid()}-#{System.unique_integer([:positive])}")
+    File.mkdir!(dir)
+    on_exit(fn -> File.rm_rf!(dir) end)
+    dir
+  end
+
   # The plant with an event task on the panel's `e`, a trigger, its tally's lamp at no
   # device.
   @kicked """

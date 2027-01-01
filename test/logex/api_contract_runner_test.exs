@@ -5747,9 +5747,12 @@ defmodule Logex.ApiContractTest.LifeWalk do
     Logex.ApiContractTest.RunnerWalk.table()
   end
 
-  # Its time limit 300 s, as the runner walk's (M6-8's review).
+  # Its time limit is a guard against a hang, which the walk does not assert: 900 s,
+  # twelve times its 74 s alone, about half of them its own real-time waits. M6-8's review
+  # set 300 s on a walk of some 12 s alone; grown since, it passed 300 s at a load average
+  # near 18 on 4 cores, and under 18 busy loops ran 485 s to its end, every check passed.
   @tag :tmp_dir
-  @tag timeout: 300_000
+  @tag timeout: 900_000
   test "the runner's store across every end and start: each warm start the last write, a " <>
          "cold one none, a failed write none, and a changed configuration's drops",
        %{tmp_dir: dir} do

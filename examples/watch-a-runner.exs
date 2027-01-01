@@ -68,6 +68,7 @@ end
 
 # On a plant, :timer.send_interval/2 sends :tick. Here the script sends it and waits for the line.
 tick = fn ->
+  _ = Runner.status(runner)                 # the runner has taken a device's fault and sent its event
   send(watcher, :tick)
   :ok = Watcher.sync(watcher)
 end

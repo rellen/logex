@@ -214,7 +214,13 @@ end
 
 7. Add the lines that start the plant and the watcher. They press the start button, pass
    3 boxes and make the next read of the panel fail. Then they restart the runner cold
-   and stop it. Make sure that the file has this text.
+   and stop it.
+
+   Before each `:tick`, the script calls `Logex.Runner.status/1`. A device
+   sends its fault to the runner, and `advance/2` can return before the runner takes it.
+   The runner answers the call after it takes the fault and sends the trip event. Thus
+   the event comes to the watcher before the `:tick`. Make sure that the file has this
+   text.
 
 ```elixir
 alias Logex.Runner
@@ -287,6 +293,7 @@ end
 
 # On a plant, :timer.send_interval/2 sends :tick. Here the script sends it and waits for the line.
 tick = fn ->
+  _ = Runner.status(runner)                 # the runner has taken a device's fault and sent its event
   send(watcher, :tick)
   :ok = Watcher.sync(watcher)
 end

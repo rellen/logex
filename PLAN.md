@@ -27802,6 +27802,26 @@ numbers left out, is the base's.
   where they are version 4's too.
 - Eight test files' cost tests keep the figure each bound stands on, not every run's.
 
+**RV-54 as built** (2027-01-01, branch `rv54` over `35938c3`): three failures load made,
+each on code no commit of that day touched. No line of `lib/` changed, and no test,
+assertion or walk's size.
+
+- `stalled_disk_test.exs`, CI's run 53173637036: a fresh start's first write, three lines,
+  ran past the file's 1010 ms, its `fsync` the disk's; the same error at the same lines
+  with each `fsync` of `store.retain.tmp` held 1.5 s by a preloaded library, and with
+  every `.tmp`'s held, 33 of the file's 78 tests red. The file's stalls are all acted out,
+  by the file server held or a FIFO, so its directories are on `/dev/shm` where there is
+  one; 78 of 78 with every `fsync` on the checkout's disk held.
+- `api_contract_runner_test.exs`'s life walk: nothing hung. Alone it runs 74 s, about half
+  of it its own real-time waits; under 18 busy loops, 485 s, every check passed. Its
+  300 s, ExUnit's guard against a hang, was set on a walk of some 12 s alone; now 900 s,
+  the 21 walks of 50 steps and the reach set kept.
+- `watch-a-runner.exs` printed `status=tripped` before the trip's event: the panel's poll
+  is the advance's last delivery, the trip cancels the runner's wake, so `advance/2` can
+  return before the runner has published, and `:tick`, from a second sender, overtakes
+  the event. Made certain by a sleep in the clock and one in the trip; the script now
+  calls `Logex.Runner.status/1` before each `:tick`, and the page says why.
+
 ### Milestones 6 to 13 — proposed 2026-10-27
 
 The maintainer asked for these after Milestone 5 closed, taken from README's "What logex
