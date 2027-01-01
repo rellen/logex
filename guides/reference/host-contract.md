@@ -562,8 +562,9 @@ gives each time.
 - logex checks some parts of a program that the host changed after the compile. It
   checks the time unit of each timer, the reals, the arrays and the retained tags of each
   [routine](glossary.md#routine) against its tags. It checks the type of the
-  destination of each arithmetic [instruction](glossary.md#instruction) and of each
-  bitwise instruction.
+  destination of each [instruction](glossary.md#instruction) that writes a value. For
+  example, it refuses a `real_to_int` whose destination the host made a real. It does not
+  compare the ranges of 2 integer or bit-string types.
 - These functions do the checks: `Logex.Runtime.instance/1` and `instance/2`,
   `Logex.Configuration.check/1`, the functions that use it, and the [accept](glossary.md#accept) of an online
   edit. Each wrong part gives 1 line of the `ArgumentError`. The line ends with

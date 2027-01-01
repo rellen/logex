@@ -27561,7 +27561,7 @@ defect and stale pages. Each rule has a test that a mutant of it turns red.
      so edited raises logex's message.
 - *Found, not fixed:* a program edited by hand so that `real_to_int` or a truncation
   writes into a real passes the check, holds an integer in a real, and its next scan is
-  refused as a state outside its type.
+  refused as a state outside its type. *(2027-01-01: fixed, "RV-50 as built", below.)*
 
 *After review:* what each side retains is compared before the retained images are made,
 which stalled the runner for seconds at each step; a literal where an instruction writes,
@@ -27569,6 +27569,30 @@ which stalled the runner for seconds at each step; a literal where an instructio
 `nil` after a step that found no store file, though a start had made a copy; and the
 hand-in check reads a `cal`'s block once a `cal`, 38 ms for 2,000 `cal`s of a block of
 1,000 members.
+
+**RV-50 as built** (2027-01-01, branch `rv50` over `5a4861b`): RV-42's "Found, not fixed",
+fixed, with every case of its class. No decision is taken: the hand-in check holds each
+write to the kind of its destination, as the compiler does.
+
+- *Found by running* every instruction that writes, `cal` among them, against each
+  elementary type, a timer, an instance, an array and no tag, as a tag, an element, one a
+  tag subscripts and a bit, each operand in turn, 28,766 programs. Beside the conversions
+  and truncations, the same failure was met by `ote`, `otl`, `otu`, `ons`, `osr` and `osf`
+  into a real; a `move`, a conversion and a `cal`, in or out, of a number into a bool; any
+  of them into a whole instance or array; a `move` or a `cal` of a whole one; a bit of a
+  real or a bool; and an element of a tag that is no array.
+- *Built:* `Logex.Program.edited_by_hand/1` finds the kind of each value written and the
+  type of its destination, at any depth of a member, and a body is held as the program is.
+  Nothing a scan runs changes. The check stays linear:
+  4,000 rungs of a `move` take 156,212 reductions against 88,210, and 1,000 take 39,650
+  against 22,210.
+- *Kept:* a bool into an integer or a bit string, which holds 0 or 1, and a write of a tag
+  the program does not declare, which a scan runs (ADR 0001).
+- *Found, not fixed,* each of a broader class: a value out of its destination's range where
+  both are integers or bit strings, `int_to_dint` or a `move` of a dint into an sint, or an
+  `lreal` written by `int_to_lreal` into a `real`, whose next scan is refused; and a read or
+  a write of an element of an array the program does not declare, or a read of one of a tag
+  that is no array, whose scan raises Erlang's error.
 
 **RV-25 as built** (2026-12-23, branch `rv25` over `afa9694`). A move: no rule, message
 or public function changes, and no test is added, removed or renamed.

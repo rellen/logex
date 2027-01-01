@@ -308,6 +308,18 @@ API".
   `Logex.Program.destination/3` with `:real` gives `{:error, {:real, type}}` for an
   integer type, where it gave `{:ok, type}`. Look for: a host that builds or changes a
   `%Logex.Program{}` by hand.
+- **`Logex.Program.edited_by_hand/1` refuses a value of another kind than its
+  destination**, as it refuses a real written where no real is: an integer, a bit string or
+  a bool written into a real by a conversion, a truncation, a coil, `ons`, `osr` or `osf`, or
+  by a `move` or a `cal` into a member; an integer or a bit string written into a bool; a
+  value written into a whole instance or array, into a bit of a value that has none or into
+  an element of a tag that is no array; a whole instance or array that a `move` or a `cal`
+  copies; and a `cal` that copies an integer or a bit string into a bool var_input. For
+  example: `` `p`'s `real_to_int` on line 3 writes an integer into `d`, a real, which is no
+  integer or bit-string type: `p` was edited by hand after it compiled ``. Each is possible
+  only in a program changed by hand after it compiled, where the check passed it, and the
+  next scan refused the state as outside its type, or the scan raised Erlang's error. Look
+  for: a host that builds or changes a `%Logex.Program{}` by hand.
 - **`Logex.compile/2` takes `declared:`** (decision 607), the tags `Logex.Tag.new!/5`
   builds, entered in the table before the source's declarations as
   `Logex.Compiler.instructionize/3` takes them: `Logex.compile(source, name: "belt",
