@@ -1,21 +1,20 @@
 defmodule Logex.Array do
   @moduledoc false
-  # M5-11 (decision 151; docs/organisation.md §4.12, "Arrays"): an array of an elementary
-  # type, of one to three dimensions, each a count of elements from 0, Logix's form
-  # (1756-PM004L pp.34-36), the one place its shape and its values are read and made.
-  # Internal: its callers have checked their arguments.
+  # An array of an elementary type, of one to three dimensions, each a count of elements
+  # from 0, Logix's form (1756-PM004L pp.34-36), the one place its shape and its values
+  # are read and made (decision 151; docs/organisation.md §4.12, "Arrays"). Internal:
+  # its callers have checked their arguments.
   #
   # Its type is `{:array, type, dims}`, `type` an elementary type of
-  # `Logex.Declarations.table/0` and `dims` a list of one to three counts, each 1 or more,
-  # `[8]`, `[4, 8]` or `[2, 3, 4]`, with no more than `max_elements/0` elements in all, a
-  # bound that since RV-9 (decision 370) holds a declaration at every depth, and since
-  # RV-12 (decision 403) counts every tag, element and instance it holds (`deep_size/1`).
-  # Its elements have one order, the rightmost subscript varying fastest (PM004L p.35), which an
-  # initial list follows. Its value in a state is a tuple, and for more dimensions a tuple
-  # of tuples, `{{0, 0}, {0, 0}}` for an `int[2,2]` (§4.12's routine choice, the spike's
-  # measure): read in constant time and copied on a write, a write copying the tuple of
-  # each dimension it passes through. A host gives and is given lists, a list of lists for
-  # more dimensions, in the same shape.
+  # `Logex.Declarations.table/0` and `dims` a list of one to three counts, each 1 or
+  # more, `[8]`, `[4, 8]` or `[2, 3, 4]`, with no more than `max_elements/0` elements in
+  # all, a bound that holds a declaration at every depth (`deep_size/1`, decisions 370
+  # and 403). Its elements have one order, the rightmost subscript varying fastest
+  # (PM004L p.35), which an initial list follows. Its value in a state is a tuple, and
+  # for more dimensions a tuple of tuples, `{{0, 0}, {0, 0}}` for an `int[2,2]`: read in
+  # constant time and copied on a write, a write copying the tuple of each dimension it
+  # passes through. A host gives and is given lists, a list of lists for more
+  # dimensions, in the same shape.
 
   alias Logex.Declarations
 
@@ -197,11 +196,10 @@ defmodule Logex.Array do
     do: put_elem(value, i, put(elem(value, i), index, element))
 
   @doc false
-  # RV-6 (decision 352): the array with each element `written` holds, a map of index to
-  # element, replaced, every other kept: a few put one by one, and more in one pass over
-  # each tuple a write reaches, up to its last written element, the rest of it taken
-  # whole, so that writing each of n elements copies each tuple once, where a put a write
-  # copied the array each time.
+  # The array with each element `written` holds, a map of index to element, replaced,
+  # every other kept: a few put one by one, and more in one pass over each tuple a write
+  # reaches, up to its last written element, the rest of it taken whole, so that writing
+  # each of n elements copies each tuple once.
   def put_all(value, written) when map_size(written) <= @few,
     do: Enum.reduce(written, value, fn {index, element}, value -> put(value, index, element) end)
 

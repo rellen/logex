@@ -176,29 +176,30 @@ defmodule Logex.Declarations do
   # word, `var retain count dint`, and reserved in any case.
   @qualifiers %{"retain" => :retain, "non_retain" => :non_retain}
   @qualifier_atoms Map.values(@qualifiers)
-  # A word that may be a qualifier, told in a guard by its length, `retain` six bytes and
-  # `non_retain` ten, and since M6-2's review its first letter, in either case, so that a
-  # line of none, `var lane_c ctu[4]` among them, is read in what it was before M6-1.
+  # A word that may be a qualifier, told in a guard by its length, `retain` six bytes
+  # and `non_retain` ten, and its first letter, in either case, so that a line of none
+  # costs no look-up.
   defguardp may_qualify(word)
             when byte_size(word) in [6, 10] and binary_part(word, 0, 1) in ["r", "R", "n", "N"]
 
-  # M5-1 (docs/organisation.md §4.12, "The types", decisions 144 and 145): the one table of
-  # elementary types, a row each, in the record's order: its word, its value in a tag
-  # (`type`), its kind, its width in bits, its range, its zero and the article a message
-  # says it with. Every range message, article, guard and fits?/2 reads it, and so do the
-  # configuration file's type words. IEC 61131-3 Ed 3 Table 10: a BOOL is 0 or 1, a signed
-  # integer of N bits is two's complement, -(2^(N-1))..2^(N-1) - 1 (footnote c), and an
-  # unsigned one 0..2^N - 1 (footnote d). M5-3 adds IEC's seven other integer widths, and
-  # since it each row's `widens`, the types Ed 3 Figure 11 (p.67) converts it into
-  # implicitly, its "i" cells among the types the table holds (decision 147): never signed
-  # into unsigned, nor unsigned into a signed type of its own width, nor narrowing. M5-8
-  # adds IEC's four bit strings (Table 10 features 18 to 21, decision 155), each a row of N
-  # bits, 0..2^N - 1, the unsigned integer IEC compares it as (§6.6.2.5.10), with no
-  # arithmetic, and Figure 11's cells for them: a bool widens into each, and each into the
-  # wider ones, never into an integer nor an integer into one. M5-10 adds IEC's two reals
-  # (Table 10 features 10 and 11, decision 150), each of kind `:real` and no integer range,
-  # its zero 0.0, and Figure 11's cells for them: `sint int usint uint` widen into both,
-  # `dint` and `udint` into an `lreal` alone, and a `real` into an `lreal`.
+  # The one table of elementary types (docs/organisation.md §4.12, "The types",
+  # decisions 144 and 145), a row each, in the record's order: its word, its value in a
+  # tag (`type`), its kind, its width in bits, its range, its zero, the article a
+  # message says it with, and `widens`, the types IEC 61131-3 Ed 3 Figure 11 (p.67)
+  # converts it into implicitly, its "i" cells among the types the table holds (decision
+  # 147). Every range message, article, guard and fits?/2 reads it, and so do the
+  # configuration file's type words.
+  #
+  # Ed 3 Table 10: a BOOL is 0 or 1, a signed integer of N bits is two's complement,
+  # -(2^(N-1))..2^(N-1) - 1 (footnote c), and an unsigned one 0..2^N - 1 (footnote d). A
+  # bit string (features 18 to 21, decision 155) is a row of N bits, 0..2^N - 1, the
+  # unsigned integer IEC compares it as (§6.6.2.5.10), with no arithmetic. A real
+  # (features 10 and 11, decision 150) is of kind `:real` and no integer range, its zero
+  # 0.0. Figure 11 never widens signed into unsigned, nor unsigned into a signed type of
+  # its own width, nor narrows; a bool widens into each bit string, and each into the
+  # wider ones, never into an integer nor an integer into one; `sint int usint uint`
+  # widen into both reals, `dint` and `udint` into an `lreal` alone, and a `real` into
+  # an `lreal`.
   @table Enum.map(
            [
              {"bool", :boolean, 1, 0..1, "a", [:byte, :word, :dword, :lword]},
@@ -250,16 +251,15 @@ defmodule Logex.Declarations do
   @section_atoms Map.values(@sections)
   @type_atoms Enum.map(@table, & &1.type)
 
-  # M5-4 (decision 147): IEC's generic types that an instruction's slots take, as data, each
-  # the kinds of the table's rows it holds and the words a message names it with (Ed 3
-  # Figure 5): ANY_INT, the integers, and ANY_NUM, the integers and the reals, which hold
-  # no row until M5-10. IEC's ANY_MAGNITUDE, which ADD's inputs are, adds TIME, which logex
-  # defers (§4.12), so logex's arithmetic takes ANY_NUM. M5-8 adds two (decisions 147 and
-  # 155): the bitwise instructions' slots, IEC's ANY_BIT, with the integers the
-  # maintainer's "Logix-friendly" follow-up added, `:any_bitwise`, which holds a bool since
-  # decision 206, as IEC's ANY_BIT holds BOOL (Ed 3 Figure 5); and the comparisons',
-  # IEC's ANY_ELEMENTARY less its BOOL (Ed 3 Table 33), the numbers and the bit strings,
-  # `:any_elementary`, a bit string compared as the unsigned integer IEC reads it as.
+  # IEC's generic types that an instruction's slots take, as data, each the kinds of the
+  # table's rows it holds and the words a message names it with (Ed 3 Figure 5; decision
+  # 147): ANY_INT, the integers, and ANY_NUM, the integers and the reals, which logex's
+  # arithmetic takes, IEC's ANY_MAGNITUDE adding TIME, which logex defers (§4.12);
+  # `:any_bitwise`, the bitwise instructions' slots, IEC's ANY_BIT, a bool among it
+  # (decision 206), with the integers, as Logix takes them (decision 155); and
+  # `:any_elementary`, the comparisons', IEC's ANY_ELEMENTARY less its BOOL (Ed 3 Table
+  # 33), the numbers and the bit strings, a bit string compared as the unsigned integer
+  # IEC reads it as.
   @classes %{
     any_int: %{kinds: [:signed, :unsigned], word: "an integer"},
     any_num: %{kinds: [:signed, :unsigned, :real], word: "a number"},
@@ -312,14 +312,13 @@ defmodule Logex.Declarations do
   def instance_of(%FbType{name: name, body: nil}), do: a_or_an(name)
   def instance_of(%FbType{name: name}), do: "an instance of `#{name}`"
 
-  # M3-2: the article each of logex's own type words takes, by how the word is said. An
-  # elementary type's is said as a word, `a bool`; a built-in function block type's is said
-  # letter by letter where it is no word, so `rto`, "R-T-O", takes `an`, as `tp` and `ctud`
-  # take `a`, and `ton` and `tof` are said as words. A word with no row takes `a`: since
-  # M5-5 each typed counter and alias, said as its kind, letter by letter, then its integer
-  # type's word, `a ctu_int` (decisions 158 and 163), so it needs none; since M5-6 a long
-  # timer is said as its kind, so `rto_ltime` takes `an`, as `rto` does.
-  # validation_test.exs holds every word of Logex.FbType.builtins/0 to its article.
+  # The article each of logex's own type words takes, by how the word is said. An
+  # elementary type's is said as a word, `a bool`; a built-in function block type's is
+  # said letter by letter where it is no word, so `rto`, "R-T-O", takes `an`, as `tp`
+  # and `ctud` take `a`, and `ton` and `tof` are said as words; a long timer's is its
+  # kind's, `an rto_ltime`. A word with no row takes `a`, each typed counter's among
+  # them, `a ctu_int`. validation_test.exs holds every word of Logex.FbType.builtins/0
+  # to its article.
   @articles Map.merge(Map.new(@table, &{&1.word, &1.article}), %{
               "ton" => "a",
               "tof" => "a",
@@ -462,14 +461,11 @@ defmodule Logex.Declarations do
   """
   def suggest(name, names, shown \\ & &1, kind \\ "tags")
 
-  # Decision 613 (RV-33): a name past 4,096 bytes, which a refusal cuts, is offered none,
-  # looked for among nothing, so that a megabyte a host sends as a name costs no Jaro
-  # distance to every name (a type's text in `Logex.Tag.new!/5`, 13 s at a megabyte).
+  # A name past 4,096 bytes, which a refusal cuts, is offered none, so that a megabyte a
+  # host sends as a name costs no Jaro distance to every name (decision 613).
   def suggest(name, _names, _shown, _kind) when byte_size(name) > @longest_text, do: ""
 
-  # RV-33's review (F2): nor is a name past 4,096 bytes ever offered, so that a megabyte a
-  # host gives as a name among the names looked through costs no Jaro distance to it
-  # (`Logex.Configuration.new!/1`'s program types given, 16 M reductions at a megabyte).
+  # Nor is a name past 4,096 bytes ever offered, for the same cost.
   def suggest(name, names, shown, kind),
     do:
       suggested(
@@ -500,25 +496,20 @@ defmodule Logex.Declarations do
   defp near(true, best), do: " — did you mean `#{best}`?"
   defp near(false, _best), do: ""
 
-  # Decision 520 (c, RV-20): a compile's did-you-means are bounded, a program's and a
-  # configuration's alike, so a refusal of many names it cannot find costs near their
-  # count, where each was matched against every name the text declares, 50 s for 2,000 of
-  # them among a box counter's 4,000 tags. The decision's first form, the first hundred
-  # names alone, kept since its review, the one its figures favour once the compile runs
-  # in its own process: the first hundred names a text cannot find, in line order, a type
-  # word among them, are each offered the nearest of every name, as suggest/4 finds it,
-  # as before the decision; every name after them is told what a name with none near it
-  # is told, and looked for among nothing. A site that would suggest gives its diagnostic
-  # `offer/5` as its message, which holds the look-up and what the message is made of
-  # around the suggestion, and the text's last pass over its diagnostics in line order,
-  # `offered/1`, makes each message (decision 522: the first hundred, each offered the
-  # nearest of every name). A message that ends with a list of
-  # names, a type's members or the blocks given, gives it in each of the hundred, as ever,
-  # and after them once a list, by the first message that would give it, none where one
-  # before gave it, so that the refusal's text grows with its count and not as its count
-  # times the list (`listing/3`). A host's call that names what is not there,
-  # `Logex.Runtime`'s, the runner's and `Logex.IO`'s, is no compile's refusal, and
-  # suggest/4 offers it the nearest of every name, as ever.
+  # A compile's did-you-means are bounded, a program's and a configuration's alike, so a
+  # refusal of many names it cannot find costs near their count (decision 520 (c)): the
+  # first hundred names a text cannot find, in line order, a type word among them, are
+  # each offered the nearest of every name, as suggest/4 finds it; every name after them
+  # is told what a name with none near it is told, and looked for among nothing. A site
+  # that would suggest gives its diagnostic `offer/5` as its message, which holds the
+  # look-up and what the message is made of around the suggestion, and the text's last
+  # pass over its diagnostics in line order, `offered/1`, makes each message (decision
+  # 522). A message that ends with a list of names, a type's members or the blocks
+  # given, gives it in each of the hundred, and after them once a list, by the first
+  # message that would give it, so that the refusal's text grows with its count and not
+  # as its count times the list (`listing/3`). A host's call that names what is not
+  # there, `Logex.Runtime`'s, the runner's and `Logex.IO`'s, is no compile's refusal,
+  # and suggest/4 offers it the nearest of every name.
   @offered 100
 
   @doc false
@@ -585,18 +576,16 @@ defmodule Logex.Declarations do
   defp listed_once(false, d, {message, key, list}, {count, listed}),
     do: {%{d | message: message <> list.()}, {count, MapSet.put(listed, key)}}
 
-  # Decision 610 (RV-33): a refusal of the host contract that tells a line a mistake tells
-  # the first hundred, decision 520's bound, `@offered`, in the order it tells them, and one
-  # line that counts the rest, `and 99900 more mistakes, not listed`, none of them made, so
-  # that 100,000 keys a bridge sends by mistake are told in a few kilobytes, where
-  # `Logex.Runtime.put_inputs/3` told 9.6 MB. A mistake is its line, or a function that
-  # makes it, called only among the hundred, so that a line past them never looks for its
-  # did-you-mean or quotes its value, as a name past decision 520's hundred is looked for
-  # among nothing. `made` takes the hundred lines made, where a refusal gives a list of
-  # names once, on the first line that needs it (Logex.Runtime's once/1), and `more` counts
-  # what a refusal told in an earlier message holds past its own hundred (`untold/1`). The
-  # count's words are decision 627's; a line that lists names in one line tells the first
-  # hundred names and a count, decision 629's, through `named/3` below.
+  # A refusal of the host contract that tells a line a mistake tells the first hundred,
+  # `@offered`, in the order it tells them, and one line that counts the rest, `and
+  # 99900 more mistakes, not listed`, none of them made (decision 610). A mistake is its
+  # line, or a function that makes it, called only among the hundred, so that a line
+  # past them never looks for its did-you-mean or quotes its value. `made` takes the
+  # hundred lines made, where a refusal gives a list of names once, on the first line
+  # that needs it (Logex.Runtime's once/1), and `more` counts what a refusal told in an
+  # earlier message holds past its own hundred (`untold/1`). The count's words are
+  # decision 627's; a line that lists names in one line tells the first hundred names
+  # and a count, through `named/3` below.
   @doc false
   def told(mistakes, made \\ & &1, more \\ 0) do
     {shown, rest} = Enum.split(mistakes, @offered)
@@ -623,18 +612,16 @@ defmodule Logex.Declarations do
   defp untold_count({count, " more mistakes, not listed"}, _line), do: {:more, count}
   defp untold_count(_other, line), do: {:line, line}
 
-  # Decision 629 (RV-34), reached into diagnostics too (PLAN.md's RV-34): a line that lists names,
-  # `put_inputs/3`'s var_inputs, `cycle/3`'s input points, an access path's members and
-  # `Logex.Configuration.new!/1`'s types given among them, gives the first hundred,
-  # `@offered`, in the order it is handed them, and how many more there are, so that a fan
-  # controller's 10,000 var_inputs and one key no tag has are told in a few kilobytes,
-  # where one line held every name, 100,047 bytes. `quote` makes an entry's text, called
-  # only among the hundred, so that a name past them is never quoted; `last` joins the
-  # last two of a list told whole, `" and "`, or `", "` where the line joins every name
-  # with a comma, and `between` the others, `", "`, or `" and "` where the line joins
-  # every name so. A list past the hundred ends `and 9900 more, not listed`, `and 1 more,
-  # not listed` for one, the count line's words (decision 627) without the noun, which the
-  # line names before its list (decision 649).
+  # A line that lists names, `put_inputs/3`'s var_inputs, `cycle/3`'s input points, an
+  # access path's members and `Logex.Configuration.new!/1`'s types given among them,
+  # gives the first hundred, `@offered`, in the order it is handed them, and how many
+  # more there are (decision 629). `quote` makes an entry's text, called only among the
+  # hundred, so that a name past them is never quoted; `last` joins the last two of a
+  # list told whole, `" and "`, or `", "` where the line joins every name with a comma,
+  # and `between` the others, `", "`, or `" and "` where the line joins every name so. A
+  # list past the hundred ends `and 9900 more, not listed`, `and 1 more, not listed` for
+  # one, the count line's words without the noun, which the line names before its list
+  # (decisions 627 and 649).
   @doc false
   def named(names, quote, last \\ " and ", between \\ ", ") do
     {shown, rest} = Enum.split(names, @offered)
@@ -1153,10 +1140,9 @@ defmodule Logex.Declarations do
   defp validated([message | _], %Tag{name: name}),
     do: raise(ArgumentError, cut_name(message, name))
 
-  # Decision 613, RV-33's review (F2): a refusal of a tag declared from Elixir quotes its
-  # name cut past 4,096 bytes, `` `aaaa…` (1000000 bytes) ``, and a line to copy that holds
-  # it holds its cut start, `` `ton aaaa… 5000` ``, where the line's message quotes it
-  # whole, as a compile's diagnostic does.
+  # A refusal of a tag declared from Elixir quotes its name cut past 4,096 bytes, ``
+  # `aaaa…` (1000000 bytes) ``, and a line to copy that holds it holds its cut start, ``
+  # `ton aaaa… 5000` `` (decision 613), where a compile's diagnostic quotes it whole.
   defp cut_name(message, name) when is_binary(name) and byte_size(name) > @longest_text,
     do:
       message
@@ -1231,9 +1217,9 @@ defmodule Logex.Declarations do
     qualified(qualifier(rest), {keyword, of_kind(section, kind), line}, diagnostics, types)
   end
 
-  # A line of no qualifier: its section told apart for a program by a table of its own, so
-  # that a qualifier out of its place on a program's var_input is told the section takes
-  # none (RV-2's review) at no cost to any other line.
+  # A line of no qualifier: its section told apart for a program by a table of its own,
+  # so that a qualifier out of its place on a program's var_input is told the section
+  # takes none at no cost to any other line.
   defp declare({:rung, [{:name, line, keyword} | rest]}, diagnostics, types, :program) do
     section = Map.fetch!(@program_sections, String.downcase(keyword))
     declared(shape(rest, keyword, types), {section, nil}, line, diagnostics, types)
@@ -1305,9 +1291,9 @@ defmodule Logex.Declarations do
   # one, once.
   defp again({nil, nil, rest}, _word, rest, {kw, types}), do: shape(rest, kw, types)
 
-  # Decision 294 (M6-2's review): a line refused for its qualifiers alone still
-  # declares its tag, with none, since neither of two can be taken, so that its uses are
-  # checked (`:refused`, declared/5).
+  # A line refused for its qualifiers alone still declares its tag, with none, since
+  # neither of two can be taken, so that its uses are checked (`:refused`, declared/5;
+  # decision 294).
   defp again({_retain, second, rest}, word, _words, {kw, types}),
     do:
       {:refused, twice(String.downcase(second) == String.downcase(word), word, second),
@@ -1336,12 +1322,11 @@ defmodule Logex.Declarations do
       "`#{name}` is a program's var_input, which takes no `#{retain}`: a var_input holds " <>
         "the host's value, which every restart keeps where it fits"
 
-  # M6-1: a qualifier anywhere but straight after the section word is told where it goes.
-  # Since M6-2's review the line is read without it and declares its tag, with the
-  # qualifier in its place where it has one and none otherwise (decision 294).
-  # Since RV-2's review a section that takes no qualifier, a program's var_input or a
-  # var_external, is told so instead, as where the qualifier stands in its place: moved
-  # there it would still be refused (refusal/3).
+  # A qualifier anywhere but straight after the section word is told where it goes, the
+  # line read without it and declaring its tag, with the qualifier in its place where it
+  # has one and none otherwise (decision 294). A section that takes no qualifier, a
+  # program's var_input or a var_external, is told so instead, as where the qualifier
+  # stands in its place: moved there it would still be refused (refusal/3).
   defp misplaced(word, kw, shaped), do: {:refused, {:misplaced, word, kw}, shaped, :kept}
 
   defp refusal({:misplaced, word, kw}, section, shaped),
@@ -1371,11 +1356,11 @@ defmodule Logex.Declarations do
 
   # A block's type came from `types`, which `Logex.compile/2` checked on entry, so it is
   # known by being the one given under its name, not checked again for every instance.
-  # Decision 202: an initial value written other than as its plain decimal is quoted as
-  # written, `16#ffff`, which the tag, a value, does not keep.
-  # M6-2's review: a line refused for a qualifier out of place or given twice, read
-  # without it, declares what the rest of it declares, with the qualifier in its place
-  # where there is one, and none where two were given.
+  # An initial value written other than as its plain decimal is quoted as written,
+  # `16#ffff`, which the tag, a value, does not keep (decision 202). A line refused for
+  # a qualifier out of place or given twice, read without it, declares what the rest of
+  # it declares, with the qualifier in its place where there is one, and none where two
+  # were given.
   defp declared({:refused, message, shaped, kept}, {section, retain}, line, diagnostics, types),
     do:
       declared(
@@ -1461,9 +1446,9 @@ defmodule Logex.Declarations do
       {checked_recovered(tag),
        Enum.reverse(Enum.map(messages, &diagnostic(line, &1)), diagnostics)}
 
-  # Decision 247 (M5-13's review): a scalar whose line is refused for its initial value
-  # alone is declared with none, its type plainly known, as an array refused for its list
-  # is (`recovered/1`); refused for anything else, it declares nothing, as before.
+  # A scalar whose line is refused for its initial value alone is declared with none,
+  # its type plainly known, as an array refused for its list is (`recovered/1`, decision
+  # 247); refused for anything else, it declares nothing.
   defp checked_recovered(%Tag{type: type, initial: initial} = tag)
        when is_atom(type) and initial != nil,
        do: recover(check(%{tag | initial: nil}), %{tag | initial: nil})
@@ -1594,14 +1579,13 @@ defmodule Logex.Declarations do
        "`#{name}` is declared `#{word}`, sized by `#{size}`: an array's sizes are literal " <>
          "numbers, as in `int[8]`, fixed when the program compiles"}
 
-  # M5-11 (decision 151): an array's initial list, one literal for every element in the
-  # elements' order, each quoted as written where it is spelled (decision 202).
-  # M5-14: an array of instances takes no initial list, as an instance takes no initial
-  # value; it is still plainly an array of its line's section, so its uses are checked.
-  # RV-2 (M15): a qualifier after an array's type word, before or among its initial list,
-  # `var x int[2] retain 1 2` or `var t ton[2] retain`, is told where it goes, as a scalar's
-  # is, and the line read without it, where it was told it was no literal of the list or
-  # that an array of instances takes none.
+  # An array's initial list, one literal for every element in the elements' order, each
+  # quoted as written where it is spelled (decisions 151 and 202). An array of instances
+  # takes no initial list, as an instance takes no initial value; it is still plainly an
+  # array of its line's section, so its uses are checked. A qualifier after an array's
+  # type word, before or among its initial list, `var x int[2] retain 1 2` or `var t
+  # ton[2] retain`, is told where it goes, as a scalar's is, and the line read without
+  # it.
   defp typed({:array, _, _} = type, name, word, [_ | _] = tail, at),
     do: array_initial(Enum.find_index(tail, &qualifier_operand?/1), type, {name, word}, tail, at)
 
@@ -1745,16 +1729,15 @@ defmodule Logex.Declarations do
   defp unknown_type(true, name, type, {kw, _types}),
     do: {:error, "`#{kw}` declares one tag: found `#{name}` and `#{type}` before the type"}
 
-  # M2-5: the function blocks this compile was given are named too, where it was given any,
-  # with a did-you-mean among them, since a block's name is matched exactly; and the line's
-  # name is marked, so that its uses are excused (split/3). M3-2: the type words are
+  # The function blocks this compile was given are named too, where it was given any,
+  # with a did-you-mean among them, since a block's name is matched exactly; and the
+  # line's name is marked, so that its uses are excused (split/3). The type words are
   # logex's own, the elementary ones and each of Logex.FbType.builtins/0, and the
   # did-you-mean is among them too, `tpp` told of `tp`. None of them differs from `type`
   # only in case, since a type word is read in any case, so a case-sensitive one is a
-  # block's. Decision 520 (c, RV-20): the did-you-mean is offered among the first hundred
-  # names the text cannot find (offered/1), and the blocks given, which a host may give by
-  # the hundred, are listed by each of those and after them once, each looked at only
-  # where a message needs them.
+  # block's. The blocks given, which a host may give by the hundred, are listed by each
+  # of the first hundred names the text cannot find and after them once (offered/1,
+  # decision 520), each looked at only where a message needs them.
   defp unknown_type(false, name, type, {_kw, types}) do
     blocks = fn -> Enum.sort(for {block, %FbType{}} <- types, do: block) end
 
@@ -2004,18 +1987,16 @@ defmodule Logex.Declarations do
   # cut a compile makes, a long size's first characters and how many it has.
   defp joined(dims), do: Enum.map_join(dims, ",", &Lexer.shown_number/1)
 
-  # Decisions 370 and 403 (RV-9, RV-12): a declaration of instances holds 65,536 elements
-  # at most, counting every tag, element and instance it holds at every depth
-  # (`Logex.Array.deep_size/1`), as an array holds 65,536 of its own: an array of 256
-  # blocks each holding `ton[256]` alone holds 65,792, an instance of a block holding
-  # `int[65535]` alone 65,536, refused and taken at its line before anything is built. It
-  # is judged by instance/1 and instances/1, once its type is known and its own sizes
-  # taken, so a type the compile does not know is never counted and an array past the
-  # bound by its own sizes is told so alone; each reads its type's `elements` in a
-  # clause's guard, so a declaration of a type that holds nothing pays nothing for it: an
-  # instance's guard is the bound itself, one for the instance and its type's `elements`,
-  # and an array of instances' is that its type holds anything, its count then judged
-  # here.
+  # A declaration of instances holds 65,536 elements at most, counting every tag,
+  # element and instance it holds at every depth (`Logex.Array.deep_size/1`), as an
+  # array holds 65,536 of its own, refused at its line before anything is built
+  # (decisions 370 and 403). It is judged by instance/1 and instances/1, once its type
+  # is known and its own sizes taken, so a type the compile does not know is never
+  # counted and an array past the bound by its own sizes is told so alone. Each reads
+  # its type's `elements` in a clause's guard, so a declaration of a type that holds
+  # nothing pays nothing for it: an instance's guard is the bound itself, one for the
+  # instance and its type's `elements`, and an array of instances' is that its type
+  # holds anything, its count then judged here.
   defp held_within(%Tag{name: name, type: type}),
     do: held_limit(Logex.Array.deep_size(type), name, type)
 
@@ -2061,12 +2042,12 @@ defmodule Logex.Declarations do
   defp word_of(nil, word), do: suggest(word, own_type_words(), &as_value/1)
   defp word_of(found, _word), do: " — did you mean `#{as_value(found)}`?"
 
-  # A built-in function block type, exactly as Logex.FbType gives it; one this compile was
-  # given, or a tag before held, by being that one, by value; or since M2-5 any user type
+  # A built-in function block type, exactly as Logex.FbType gives it; one this compile
+  # was given, or a tag before held, by being that one, by value; or any user type
   # `Logex.compile/2` could have given, the one its source text compiles to
-  # (`Logex.FbType.check/2`, decision 54), each type its table shares with the types this
-  # compile checked before it compiled again no more. A hand-built one may hold anything,
-  # and is refused, never looked up by a name that is not a string.
+  # (`Logex.FbType.check/2`, decision 54), each type its table shares with the types
+  # this compile checked before it compiled again no more. A hand-built one may hold
+  # anything, and is refused, never looked up by a name that is not a string.
   defp fb_type(%FbType{name: name, body: nil} = type, _types, checked) when is_binary(name),
     do: {known(FbType.builtin(name) == type, type), checked}
 
@@ -2245,17 +2226,14 @@ defmodule Logex.Declarations do
        when type in @reals and not is_number(v),
        do: ["the initial value of #{label(name)} must be a number, found #{shown(v)}"]
 
-  # RV-2 (the review after Milestone 6, a3-compiler2-9): a real literal is quoted as written,
-  # `1.5e1`, as every message quotes a literal (decision 202), where it was its value,
-  # 15.0; a value from Elixir, which has no spelling, as the value it is.
+  # A real literal is quoted as written, `1.5e1`, as every message quotes a literal
+  # (decision 202); a value from Elixir, which has no spelling, as the value it is.
   defp initial(%Tag{type: type, name: name, initial: v}, shown)
        when type not in @reals and not is_integer(v),
        do: ["the initial value of #{label(name)} must be an integer, found #{found(shown, v)}"]
 
-  # The review after Milestone 6 (a5-data-model-8): -0.0 from Elixir, which no line gives,
-  # a line's `-0.0` being read as 0.0, and which no real holds (decision 150), is refused,
-  # an array's element by element, where until then an edit to the same tag declared on a
-  # line reported `{:initial_changed, "x", {-0.0, 0.0}}`.
+  # -0.0 from Elixir, which no line gives, a line's `-0.0` being read as 0.0, and which
+  # no real holds (decision 150), is refused, an array's element by element.
   defp initial(%Tag{type: type, name: name, initial: v}, nil)
        when type in @reals and v === -0.0,
        do: [

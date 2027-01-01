@@ -824,13 +824,12 @@ defmodule Logex.Edit do
 
   # ---- host mistakes ----------------------------------------------------------------------
 
-  # The runtime's own messages for a non-program, a function block type among them (M2-5),
-  # and since decision 182 for one edited by hand whose arithmetic computes in a
-  # destination with no integer type, and since decision 197 whose units its tags do not
-  # give (`Logex.Program.edited_by_hand/1`), since decision 190 checked once, where a
-  # program is first handed in: here, since decision 200, the program running as well as
-  # the candidate, the program running first, so that one swapped into the instance by
-  # hand after its check is refused before an edit plans from it.
+  # The runtime's own messages for a non-program, a function block type among them, and
+  # for one edited by hand (`Logex.Program.edited_by_hand/1`, decisions 182 and 197),
+  # checked once, where a program is first handed in (decision 190): here, the program
+  # running as well as the candidate (decision 200), the program running first, so that
+  # one swapped into the instance by hand after its check is refused before an edit
+  # plans from it.
   defp checked!(program) do
     program!(program)
     computable!(Program.edited_by_hand(program))

@@ -47,16 +47,16 @@ defmodule Logex.Edit.Plan do
 
   # ---- accept: the two programs alone -----------------------------------------------------
 
-  # §4.9: a tag's type, a function block's members included, changes only with a restart.
-  # In line order, a tag declared from Elixir (line nil, after every number) last, by name,
-  # and several members of one instance, on its one line, by path.
-  # M2-5: an instance of a user block keeps its type while the block keeps its name and
-  # every member both versions declare keeps its kind, at any depth: the block's body, and a
-  # member it adds or drops, change with an edit, the state moving by member name (the
-  # nested migration, §4.9; decision 31). A member whose kind changes is cited by its path,
-  # at the line of the instance that holds it. Each is cited in the candidate's file, where
-  # it has one (fix F15). Each program's tags are read with each instance's type itself, as
-  # a block's compiled body, which runs as a program too, names the types it holds.
+  # A tag's type, a function block's members included, changes only with a restart
+  # (§4.9). In line order, a tag declared from Elixir (line nil, after every number)
+  # last, by name, and several members of one instance, on its one line, by path. An
+  # instance of a user block keeps its type while the block keeps its name and every
+  # member both versions declare keeps its kind, at any depth: the block's body, and a
+  # member it adds or drops, change with an edit, the state moving by member name
+  # (decision 31). A member whose kind changes is cited by its path, at the line of the
+  # instance that holds it, each in the candidate's file, where it has one (fix F15).
+  # Each program's tags are read with each instance's type itself, as a block's compiled
+  # body, which runs as a program too, names the types it holds.
   def retyped(%Program{} = original, %Program{file: file} = edited) do
     running = Program.typed_tags(original)
     candidate = Program.typed_tags(edited)
@@ -86,11 +86,10 @@ defmodule Logex.Edit.Plan do
         do: change
   end
 
-  # M5-14 (decision 154): an array of instances of a user block keeps its type where its
-  # sizes stay and its block keeps its name and every member's kind. Since decision 254
-  # each change of its elements is cited once, for the array, `{:every, "ws", "x"}`,
-  # since decision 259 "`ws[*].x`", where until then it was cited by its first element's
-  # path, `ws[0].x`.
+  # An array of instances of a user block keeps its type where its sizes stay and its
+  # block keeps its name and every member's kind (decision 154). Each change of its
+  # elements is cited once, for the array, `{:every, "ws", "x"}`, "`ws[*].x`" (decisions
+  # 254 and 259).
   defp changes(
          {:array, %FbType{name: name, body: %Program{}} = was, dims},
          {:array, %FbType{name: name, body: %Program{}} = type, dims},
@@ -147,11 +146,10 @@ defmodule Logex.Edit.Plan do
           "candidate#{every(path)}: #{whose(path)} type changes only with a restart"
     }
 
-  # Decision 254: a member of every element of an array of user blocks, cited once for the
-  # array; since decision 259 by one path, each array's subscripts `[*]`, `ws[*].x`, and
-  # one of every element of an array its elements hold `hs[*].ws[*].x`, ", in every
-  # element", where decision 254 cited "`x` of every element of `ws` of every element of
-  # `hs`".
+  # A member of every element of an array of user blocks, cited once for the array, by
+  # one path, each array's subscripts `[*]`, `ws[*].x`, and one of every element of an
+  # array its elements hold `hs[*].ws[*].x`, ", in every element" (decisions 254 and
+  # 259).
   defp cited(path), do: "#{quoted(starred(path))}"
 
   defp starred({:every, array, member}), do: "#{array}[*].#{starred(member)}"
@@ -196,24 +194,21 @@ defmodule Logex.Edit.Plan do
     }
   end
 
-  # M6-7 (decisions 278 and 302): each path whose retention the edit changes, a kept path
-  # retained by one program and not by the other, by decision 270's nearest mark as each
-  # program's `retained` settles it (Logex.Program.retained/2), so that `non_retain` and no
-  # qualifier are one and a mark moved between an instance and its members reports only the
-  # paths whose retention it changes. Each program's leaves are read from its tags, a user
-  # block's instance member by member at any depth and an array of them by `[*]`, as
-  # `retained` names them: a tag, an array of an elementary type and a built-in instance
-  # are each one leaf, kept whole. A leaf both programs declare whose retention differs is
-  # in the change, one either alone declares is not, `:added` and `:pruned` its reports;
-  # and the change is named as `retained` names a path, a node whole where every leaf of
-  # either program under it is in it, `s1` for every member of `s1`, and otherwise each
-  # node below that is, `s1.count`, `gates[*].count` for that member of every element
-  # (decision 310's form), one entry for an array of a block's instances (decision 330).
-  # The maintainer confirmed each reading on 2026-10-31: the leaves whose warm restart
-  # changes (decision 331), a member one version alone declares out of the change
-  # (decision 332), and a tag the candidate adds retained `:added` alone (decision 335).
-  # `{test, untest}`: the second the first's kinds swapped. A pair of programs that retain
-  # nothing pays one clause.
+  # Each path whose retention the edit changes, a kept path retained by one program and
+  # not by the other, by decision 270's nearest mark as each program's `retained`
+  # settles it (Logex.Program.retained/2, decision 278), so that `non_retain` and no
+  # qualifier are one and a mark moved between an instance and its members reports only
+  # the paths whose retention it changes (decision 331). Each program's leaves are read
+  # from its tags, a user block's instance member by member at any depth and an array of
+  # them by `[*]`, as `retained` names them: a tag, an array of an elementary type and a
+  # built-in instance are each one leaf, kept whole. A leaf both programs declare whose
+  # retention differs is in the change; one either alone declares is not, `:added` and
+  # `:pruned` its reports (decisions 332 and 335). The change is named as `retained`
+  # names a path, a node whole where every leaf of either program under it is in it,
+  # `s1` for every member of `s1`, and otherwise each node below that is, `s1.count`,
+  # `gates[*].count` for that member of every element, one entry for an array of a
+  # block's instances (decisions 310 and 330). `{test, untest}`: the second the first's
+  # kinds swapped. A pair of programs that retain nothing pays one clause.
   defp requalified(%{retained: nil}, %{retained: nil}), do: {[], []}
 
   defp requalified(from, to) do
@@ -503,17 +498,16 @@ defmodule Logex.Edit.Plan do
   defp type_of(_type, nil), do: nil
   defp type_of(type, %Member{} = member), do: FbType.type_of(type, member)
 
-  # Decision 29: an elementary tag both declare, of one type, a bool or any integer width
-  # since M5-3 (decision 157), whose initial value differs, since M5-10 a real's too, its
-  # declared values compared exactly, as decision 157 has it, `var x real 0` and `var x real
-  # 0.0` two values, `{0, 0.0}`, though either starts a new instance at 0.0,
-  # and that is no var_input of `to`, since a restart keeps a var_input's value. OE-2: nor
-  # a var_external that is a global in either, whose value and initial value are the
+  # An elementary tag both declare, of one type, whose initial value differs, its
+  # declared values compared exactly, `var x real 0` and `var x real 0.0` two values,
+  # `{0, 0.0}`, though either starts a new instance at 0.0 (decisions 29 and 157), and
+  # that is no var_input of `to`, since a restart keeps a var_input's value, nor a
+  # var_external that is a global in either, whose value and initial value are the
   # global's.
   #
-  # M5-11 (decision 157): an array both declare, of one type, its sizes included, is
-  # compared element by element, each element whose declared value differs reported by its
-  # name, `limits[2]`, an element a list does not give at its type's zero; `name` is the
+  # An array both declare, of one type, its sizes included, is compared element by
+  # element, each element whose declared value differs reported by its name,
+  # `limits[2]`, an element a list does not give at its type's zero; `name` is the
   # tag's, which a switch starts whole where it starts it.
   defp changed(from, to),
     do:
@@ -1003,9 +997,9 @@ defmodule Logex.Edit.Plan do
   defp written_alone?(bit, %{writes: writes, bit_writes: {bits, words}}),
     do: alone(Map.fetch(bits, bit), bit, {writes, words, bits})
 
-  # A bool written once; or since M5-8 a bit of a word written once, its word written
-  # through its bits alone, never whole; and since decision 221 a bit of an element so,
-  # its element never written whole, which the walk counts among the array's bit writes.
+  # A bool written once; or a bit of a word written once, its word written through its
+  # bits alone, never whole; or a bit of an element so, its element never written whole,
+  # which the walk counts among the array's bit writes (decision 221).
   defp alone(:error, bit, {writes, _words, _bits}), do: Map.get(writes, bit) == 1
 
   defp alone({:ok, 1}, bit, {writes, words, bits}),
@@ -1015,13 +1009,11 @@ defmodule Logex.Edit.Plan do
 
   defp alone({:ok, _more}, _bit, _writes), do: false
 
-  # A bit's path read from its end, segment by segment, so that an element or a bit inside
-  # an element of an array of blocks, `gs[0].e[1]` or `gs[0].w.3`, at any depth, is read
-  # as the scalar `s1.e[1]` is, where until the review after Milestone 6 (a4-warnings-walk-2)
-  # it was cut at its first `[` and read as `gs`, so that each element's one-shot was
-  # compared with the writes of every element. The segments, each a name, an element
-  # `e[1]` or a bit's number, hold no `.` of their own: a path names an element by its
-  # subscripts' values.
+  # A bit's path read from its end, segment by segment, so that an element or a bit
+  # inside an element of an array of blocks, `gs[0].e[1]` or `gs[0].w.3`, at any depth,
+  # is read as the scalar `s1.e[1]` is, each element's its own. The segments, each a
+  # name, an element `e[1]` or a bit's number, hold no `.` of their own: a path names an
+  # element by its subscripts' values.
   defp last_segment(path), do: Enum.split(String.split(path, "."), -1)
 
   # The element a bit of one is in, `gs[0].e[1]` of `gs[0].e[1].3`; any other bit, an
@@ -1139,9 +1131,9 @@ defmodule Logex.Edit.Plan do
      Enum.sort(requalified(plan.requalified, env, timed ++ inside ++ report ++ unwritten))}
   end
 
-  # M6-7 (decisions 278 and 302): each path whose retention the edit changes, with the
-  # value it holds, which the next warm restart now keeps or no longer keeps; nothing is
-  # written. A plan of none pays one clause.
+  # Each path whose retention the edit changes, with the value it holds, which the next
+  # warm restart now keeps or no longer keeps; nothing is written (decisions 278 and
+  # 302). A plan of none pays one clause.
   defp requalified([], _env, report), do: report
 
   defp requalified(paths, env, report),
@@ -1281,11 +1273,11 @@ defmodule Logex.Edit.Plan do
     {closed(map, plan.opens), reports, pre}
   end
 
-  # RV-35's review: an array of instances the state holds none of, one a block's new
-  # version adds, or one a restart dropped that the program started declares again, starts
-  # whole, as an array tag does, and at the first test one the candidate adds does over
-  # what a plain swap left. It is reported once, by its path, its value a list as a host
-  # is given an array, and no rule of its elements runs.
+  # An array of instances the state holds none of, one a block's new version adds, or
+  # one a restart dropped that the program started declares again, starts whole, as an
+  # array tag does, and at the first test one the candidate adds does over what a plain
+  # swap left. It is reported once, by its path, its value a list as a host is given an
+  # array, and no rule of its elements runs.
   defp moved_array({name, type, presets, kept?}, prefix, {first?, _, _, table}, acc) do
     whole? = whole?(Map.fetch(elem(acc, 0), name), kept?, first?)
     array_started(whole?, {name, prefix <> "." <> name, type, presets}, table, acc)
@@ -1493,12 +1485,12 @@ defmodule Logex.Edit.Plan do
   defp own(stops, %{stops: stops, blocks: blocks}), do: blocks
   defp own(_started, _plan), do: []
 
-  # A timer fits by its member keys (decision 26): a map with none missing. A plain swap can
-  # leave one that lacks some: where the program swapped out held a counter under the name,
-  # a program that writes `t1.pre` and runs no `ton` on it leaves the counter's map with a
-  # `pre`, which the timer rules, reading `.acc`, `.dn` and `.en`, could not take. A value
-  # that is no map under an instance's tag is refused before any step since decision 184,
-  # so the clauses for one are totality only.
+  # A timer fits by its member keys (decision 26): a map with none missing. A plain swap
+  # can leave one that lacks some: where the program swapped out held a counter under
+  # the name, a program that writes `t1.pre` and runs no `ton` on it leaves the
+  # counter's map with a `pre`, which the timer rules, reading `.acc`, `.dn` and `.en`,
+  # could not take. A value that is no map under an instance's tag is refused before any
+  # step (decision 184), so the clauses for one are totality only.
   defp fits?(:block, value), do: is_map(value)
 
   defp fits?({:instances, dims, fit}, value),
@@ -1522,18 +1514,17 @@ defmodule Logex.Edit.Plan do
 
   # ---- a timer across a switch (decision 23; fixes F1 and F6) -----------------------------
 
-  # One timer either program declares, `from` and `to` the presets of the `ton`s that run
-  # it in the program stopped and the one started, nil for none, taken after the start
-  # rules, so one they started is at its initial value, where these rules move nothing.
-  # A resume this edit's last switch made may be undone, its `.pre` moves, it may resume,
-  # and the record keeps the `.pre` left, the one found, and the `last` a resume found.
-  # A map a plain swap left with `.pre` but not every member is one no `ton` of either
-  # program runs (below), so the rules that read the others never reach it.
-  # `key` is the timer's name in the map it lives in, and `name` how the record and the
-  # report name it: a top-level timer's name, or its path inside an instance (M2-5).
-  # M3-1: `.pre` is the type's preset member, `pre` for a timer (Logex.FbType.rules/1).
-  # RV-6 (decision 352): the timer's key read once, an element's name into its array and
-  # index, for the value found and the value put back, where it was read three times.
+  # One timer either program declares, `from` and `to` the presets of the `ton`s that
+  # run it in the program stopped and the one started, nil for none, taken after the
+  # start rules, so one they started is at its initial value, where these rules move
+  # nothing. A resume this edit's last switch made may be undone, its `.pre` moves, it
+  # may resume, and the record keeps the `.pre` left, the one found, and the `last` a
+  # resume found. A map a plain swap left with `.pre` but not every member is one no
+  # `ton` of either program runs (below), so the rules that read the others never reach
+  # it. `key` is the timer's name in the map it lives in, and `name` how the record and
+  # the report name it: a top-level timer's name, or its path inside an instance. `.pre`
+  # is the type's preset member (Logex.FbType.rules/1). The timer's key is read once, an
+  # element's name into its array and index, for the value found and the value put back.
   defp timed({key, name, from, to, %{preset: member} = rules}, undo, clock, {env, _, _} = acc) do
     at = located(key)
     found = located_get(env, at)
@@ -1637,14 +1628,14 @@ defmodule Logex.Edit.Plan do
 
   defp put_element(value, index, element), do: Logex.Array.put(value, index, element)
 
-  # M5-14's review: an array of instances a switch or a prune moves element by element is
-  # opened for it, its elements' changes kept in a map beside the array as it was, and
-  # closed after, the array built again once from its elements in their order where any
-  # changed, so that moving each of n elements is linear in n, where a put into the tuple
-  # for each copied the array each time, quadratic in wall time though linear in reductions,
-  # which count a tuple's copy as about one. Only the plan's rules read an opened array,
-  # through `key_fetch/2` and `key_put/3`, between `opened/2` and `closed/2`. A plan of no
-  # array of instances opens none, and pays one empty list's match a step.
+  # An array of instances a switch or a prune moves element by element is opened for it,
+  # its elements' changes kept in a map beside the array as it was, and closed after,
+  # the array built again once from its elements in their order where any changed, so
+  # that moving each of n elements is linear in n: a put into the tuple for each would
+  # copy the array each time, quadratic in wall time though reductions count a tuple's
+  # copy as about one. Only the plan's rules read an opened array, through `key_fetch/2`
+  # and `key_put/3`, between `opened/2` and `closed/2`. A plan of no array of instances
+  # opens none, and pays one empty list's match a step.
   defp opened(map, []), do: map
   defp opened(map, arrays), do: Enum.reduce(arrays, map, &open/2)
 
@@ -1712,22 +1703,19 @@ defmodule Logex.Edit.Plan do
   defp moved(name, {pre, target, to}, value, {rules, at}),
     do: [{:preset, name, {pre, target}} | done(to, value, name, rules, caught(value, at, rules))]
 
-  # F6: `.dn` is `.acc` against `.pre`, with no latch (docs/naming.md, `ton`), so after a
-  # move it drops at the next scan with its rung true, unless `.pre` - `.acc` ms pass by
-  # then, or rises at that scan, where it is timing. Each counted as `ton` counts it, a
-  # negative `.acc` as 0. A moved `.pre` is never negative where the program started runs
-  # the timer: a switch moves it to a preset, or back from one.
-  # M3-1: by the type's kind; M3-2, by the rule its forecast follows (Logex.FbType.rules/1).
+  # `.dn` is `.acc` against `.pre`, with no latch (fix F6; docs/naming.md, `ton`), so
+  # after a move it drops at the next scan with its rung true, unless `.pre` - `.acc` ms
+  # pass by then, or rises at that scan, where it is timing. Each counted as `ton`
+  # counts it, a negative `.acc` as 0. A moved `.pre` is never negative where the
+  # program started runs the timer: a switch moves it to a preset, or back from one. The
+  # rule is the one its type's forecast follows (Logex.FbType.rules/1).
   #
-  # The review after Milestone 6 (b4-edit-3): a timer that was timing at its last run, `.en`
-  # 1, gains at its next run with its rung true at least the time from that run to the
-  # switch, which a jump, a block whose `cal` was false or a task not yet due held it from
-  # counting, `caught`, in its `.acc`'s units: a drop is forecast only where `.acc` and that
-  # time together are below the new `.pre`, so that one the catch-up makes impossible is
-  # not, where until then it was. Since decision 381 (the maintainer, 2026-11-01) a rise is
-  # forecast where they together reach it, `.acc` below it but the catch-up setting `.dn`
-  # at that run, a `ton`'s and an `rto`'s, where until RV-10 only an `.acc` already at or
-  # past it was. The report's `.acc` is the state's, as a drop's is (decision 421).
+  # A timer that was timing at its last run, `.en` 1, gains at its next run with its
+  # rung true at least the time from that run to the switch, which a jump, a block whose
+  # `cal` was false or a task not yet due held it from counting, `caught`, in its
+  # `.acc`'s units: a drop is forecast only where `.acc` and that time together are
+  # below the new `.pre`, and a rise, a `ton`'s and an `rto`'s, where they together
+  # reach it (decision 381). The report's `.acc` is the state's (decision 421).
   defp done(nil, _value, _name, _rules, _caught), do: []
 
   defp done(

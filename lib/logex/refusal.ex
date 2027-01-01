@@ -1,30 +1,23 @@
 defmodule Logex.Refusal do
   @moduledoc false
-  # RV-5 (the review after Milestone 6, b3-store-image-10 and -11, a7-docs-1): a refusal of
-  # a file the runner reads, the store (`Logex.Retain`) and the forces file
-  # (`Logex.Runner`), and of the image a store holds (`Logex.Runtime.start/2`'s lines, each
-  # naming the store), bounded and printable whatever the file holds. Internal.
+  # A refusal of a file the runner reads, the store (`Logex.Retain`) and the forces file
+  # (`Logex.Runner`), and of the image a store holds (`Logex.Runtime.start/2`'s lines,
+  # each naming the store), bounded and printable whatever the file holds. Internal.
   #
-  # - A refusal is `<path>: line <n>: <problem>` a problem, its first 50 problems and then
-  #   one line that counts the rest, `<path>: and 9949 more problems, not listed`, each
-  #   line at most 1,000 bytes after its path, cut at a character's boundary and ended `…`,
-  #   so that a file
-  #   of a million bad lines is told in some 50 KB, where 10 MB of them were told in 48 MB
-  #   (decision 457, the bounds as built).
-  # - A text of the file a problem quotes is at most 60 bytes, a longer one cut there and
-  #   ended `…`, each byte of it no store or forces file holds shown as its escape, `\xFF`,
-  #   so that a refusal is printable, where a byte past ASCII made `IO.puts/1` of it raise;
-  #   a tab and a carriage return are quoted as they are, as the forces file's refusals
-  #   quoted them before, which its tests pin (M5-11's review). Since decision 410 (RV-13)
-  #   a carriage return ends a line of either file, as LF does, so no line quoted holds
-  #   one.
-  # - Since RV-5's review the file's path, the host's, as each line names it, is printable
-  #   and bounded too (path/1): a control byte, DEL and a byte of no UTF-8 character shown
-  #   as its escape, and a path past 4,096 bytes, the most a path Linux opens holds, shown
-  #   as `…` and its last 4,096, its file's name among them; and a line's 1,000 bytes are
-  #   counted after the path, so that every line names the file, the line and the problem
-  #   whatever the path (decision 419), where a 1,115-byte path filled the line and a byte
-  #   255 in it made the message one `IO.puts/1` raises on.
+  # - A refusal is `<path>: line <n>: <problem>` a problem, its first 50 problems and
+  #   then one line that counts the rest, `<path>: and 9949 more problems, not listed`,
+  #   each line at most 1,000 bytes after its path, cut at a character's boundary and
+  #   ended `…` (decision 457).
+  # - A text of the file a problem quotes is at most 60 bytes, a longer one cut there
+  #   and ended `…`, each byte of it no store or forces file holds shown as its escape,
+  #   `\xFF`, so that a refusal is printable: `IO.puts/1` raises on a byte past ASCII. A
+  #   tab is quoted as it is.
+  # - The file's path, the host's, as each line names it, is printable and bounded too
+  #   (path/1, decision 419): a control byte, DEL and a byte of no UTF-8 character shown
+  #   as its escape, and a path past 4,096 bytes, the most a path Linux opens holds,
+  #   shown as `…` and its last 4,096, its file's name among them; and a line's 1,000
+  #   bytes are counted after the path, so that every line names the file, the line and
+  #   the problem whatever the path.
 
   @shown_problems 50
   @longest_line 1000
@@ -35,9 +28,8 @@ defmodule Logex.Refusal do
   # one past ASCII; each line's text is printable ASCII, its words one space apart.
   @unprintable Enum.map(Enum.concat(0..31, 127..255), &<<&1>>)
 
-  # A file's problems, `{line, problem}` each in line order, as one refusal's message: the
-  # first 50 made lines, the rest counted and none of them made (RV-5's review, where every
-  # problem was made a line and all but 50 dropped).
+  # A file's problems, `{line, problem}` each in line order, as one refusal's message:
+  # the first 50 made lines, the rest counted and none of them made.
   def of(problems, path) do
     {shown, rest} = Enum.split(problems, @shown_problems)
     at = path(path)
