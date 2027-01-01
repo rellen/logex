@@ -27592,6 +27592,25 @@ or public function changes, and no test is added, removed or renamed.
   `Logex.Runner`, and `clauses_test.exs`, which reads every file of the walks and names
   the modules that hold draws.
 
+**RV-52 as built** (2027-01-01, branch `rv52` over `5a4861b`). Comments alone: no rule,
+message, function or published doc changes, and each touched file's syntax tree, its line
+numbers left out, is the base's.
+
+- Comment lines on a line of their own, as the parser reads them: `lib/` 8,844 before and
+  8,161 after, `test/` 13,339 and 13,278; `scripts/`, `examples/` and `laws/` as they were.
+- What went is the history inside a rule: what the code did before, the review that found
+  it and the figures of a fault since mended, which git and `docs/organisation.md` §7 hold.
+  Each rule stays, with the numbers of its decisions. The densest are
+  `lib/logex/retain.ex`, 629 to 472, and the runner's modules.
+- No text was moved: the architecture pages already held the reasons, so the heads of
+  `retain.ex`, `device.ex`, `paths.ex`, `writer.ex` and `compiler/worker.ex` now name the
+  page that does.
+- Two comments were wrong, each checked by running the code or reading its clauses:
+  `device.ex` named `refresh/2`, which takes three arguments; and `retain.ex` said that
+  the refusals of a store that names its program in part or not at all are version 3's,
+  where they are version 4's too.
+- Eight test files' cost tests keep the figure each bound stands on, not every run's.
+
 ### Milestones 6 to 13 — proposed 2026-10-27
 
 The maintainer asked for these after Milestone 5 closed, taken from README's "What logex
@@ -27968,6 +27987,25 @@ online edit that changes a tag's type or an array's size.
   order, and a test with 40 storage bits on one line pins that; do the same here, with a
   test past 32 names. Found by the M1-6 design panel; not M1-6's to change. *(M1-6 gave
   the function a third argument, the `ons` storage bits it leaves to their own warning.)*
+
+- **B11 · Comments that still hold history, a second round.** RV-52 took the strong cases.
+  Left, with the lines each might save, every figure an estimate:
+  - `lib/logex/warnings.ex`, about 120 of 537, and `lib/logex/program.ex`, about 30 of 151:
+    other branches were changing both. The rules of a coil through a tag subscript, decisions
+    235, 246, 253, 257, 372, 405 and 431, are told at each clause, and one page under
+    `docs/architecture/` could hold them, which a maintainer should settle first.
+  - `test/logex/api_contract_runner_test.exs`, about 250 of 1,058, and
+    `test/logex/retain_store_test.exs`, about 250 of 1,061: each comment says what the fault
+    was before the fix beside the rule restated. Some readers want that beside a test.
+  - `test/logex/stalled_disk_test.exs`, about 120 of 574, and the other tests, about 700 of
+    10,585: the same, and the walks' reach by milestone.
+  - The cost tests' figures, about 150 lines over a dozen files: a move to
+    `docs/implementation/record-runs-cost.md`, each bound then naming its row. A bound and
+    its figure would then be changed in two places.
+  - `lib/`'s short comments that open with a decision, an item or a review's label, about
+    150 lines: little is saved a comment, and each is to be read against its code.
+  - The `# Published text:` lines above the and function docs, 131 of them: lists of the decisions a
+    doc rests on, which nothing checks. They are the only pointer from a doc to its reasons.
 
 ---
 
