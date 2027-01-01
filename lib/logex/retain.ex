@@ -38,8 +38,8 @@ defmodule Logex.Retain do
   #   fresh start lays beside the program it is given and warns where they differ
   #   (warning/3). Each line is read wherever it stands (decision 531). A store that
   #   names its program in part is refused: a type and no resource (decision 531), none
-  #   under version 3 or 4 (decision 535), or a resource and no type (decision 539),
-  #   each told only once its count reads (naming/3).
+  #   under version 3 or 4 (decision 535), or, under version 3 or 4, a resource and no
+  #   type (decision 539), each told only once its count reads (naming/3).
   # - Each retained global, `global <name> <type> <value>`; each retained `single`'s
   #   last sample, `trigger <name> <sample>` (decision 313), and a task's own where it
   #   is not its trigger's, `trigger <task> <sample>` (decision 350).
@@ -56,13 +56,15 @@ defmodule Logex.Retain do
   #   line: of every line after the configuration's but the naming lines and itself,
   #   each ended by LF, so that a hand edit that does not mend it is refused at the next
   #   fresh start, told what to write (seal/2, unsealed/3; decisions 664 to 668 and
-  #   671).
+  #   671). A store of version 4 with no `digest` line is refused, at its header
+  #   (decisions 666 to 668).
   # - The end line, `end <count> lines`, its count of lines, the header and the end line
   #   among them, as `wc -l` counts a file whose last line ends with a newline (decision
   #   409). A store of version 2 or later whose last line is no end line, or whose end
   #   line counts other than the lines it has, is refused, naming the file and the line,
-  #   so that a store is read whole or not at all. Why a count catches a cut: a cut
-  #   keeps a file's first bytes, and the end line is the last of them, so any cut but
+  #   so that a store is read whole or not at all, but for one of version 1, which has no
+  #   end line and is read as it was, a cut one among them. Why a count catches a cut: a
+  #   cut keeps a file's first bytes, and the end line is the last of them, so any cut but
   #   of the last newline alone takes it, or leaves its count cut in its digits, smaller
   #   than the lines before it. The count catches, too, a line lost, doubled, added or
   #   removed without changing it.
@@ -614,8 +616,9 @@ defmodule Logex.Retain do
            )
          )
 
-  # One that names its resource and no program type, which no configuration gives, a
-  # hand edit's that took its `program` lines away, is refused too (decision 539),
+  # One of version 3 or 4 that names its resource and no program type, which no
+  # configuration gives, a hand edit's that took its `program` lines away, is refused too
+  # (decision 539),
   # located at its `resource` line, wherever it stands, the line that names the program
   # in part (decision 543), and only once the count reads (naming/3). A `program` line
   # that does not read is told as itself, and the store not told also that it names no

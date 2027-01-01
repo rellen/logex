@@ -30,8 +30,9 @@ defmodule Logex.Runner.Writer do
   #
   # The one write's process is linked to the runner as the period's writer is, so that a
   # runner killed, or crashed, while it waits on a write takes the write down with it:
-  # never a rename once the runner is gone and its files are free for the next runner of
-  # this VM (decision 356). The runner traps exits, so the write's exit is a message to
+  # the write does at most the call of the file system it is in and nothing after, so it
+  # begins no rename once the runner is gone and its files are free for the next runner
+  # of this VM (decision 356). The runner traps exits, so the write's exit is a message to
   # it, taken here with the write's answer, nothing left in its mailbox.
 
   use GenServer
