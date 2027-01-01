@@ -1,16 +1,14 @@
 defmodule Logex.Retain do
   @moduledoc false
-  # M6-5 (docs/organisation.md §4.13, decisions 275, 276, 285 and 312): the store, the file
-  # on the host's disk that stands in for battery-backed memory. Internal: `Logex.Runner`
-  # alone reads and writes it, the core staying pure (decision 282), and a resource's
-  # retained image, `Logex.Runtime.retained/1`'s, is what it holds.
+  # The store, the file on the host's disk that stands in for battery-backed memory
+  # (docs/organisation.md §4.13, decisions 275, 276, 285 and 312). Internal:
+  # `Logex.Runner` alone reads and writes it, the core staying pure (decision 282), and
+  # it holds a resource's retained image, `Logex.Runtime.retained/1`'s. How a start
+  # reads it, with the reasons, is `docs/architecture/store-reading.md`; how it is
+  # written, `store-writes.md`.
   #
-  # Its text is decision 276's, a person's to read after an incident and, where decision
-  # 284 has it, to edit by hand, since decision 355 (RV-5) of version 2 and since decision
-  # 530 (RV-26), as every store the runner writes names its program, of version 3, and
-  # since decision 604 (RV-34), as every one it writes holds the digest of its value lines,
-  # of version 4, each digest after the word of its scheme since decision 641 (RV-34), built
-  # before version 4 landed, so that none is without it:
+  # Its text is a person's to read after an incident and, where decision 284 has it, to
+  # edit by hand:
   #
   #     logex retain 4
   #     configuration plant written 2026-10-27T14:00:00Z
@@ -26,109 +24,71 @@ defmodule Logex.Retain do
   #     digest md5 9e107d9d372bb6826bd81d3542a419d6
   #     end 13 lines
   #
-  # a header, `logex retain 4`; the configuration's name and the time of the write on the
-  # host's wall clock, in UTC to the second, for a person and for `status/1`, never for a
-  # timer; since decision 517 (c) (RV-21) the program the runner ran as it wrote the store,
-  # `resource <scheme> <digest>`, of the configuration's own lines, and `program <type>
-  # <scheme> <digest>`, of each program type's text, in name order, the scheme's word a row
-  # of schemes/0 (decision 641; a store of version 3 or 2 gives each digest alone, MD5's),
-  # since decision 527 (RV-26) as
-  # `Logex.Printer` prints it and since decision 532 (RV-27) with each word logex reads in
-  # any case lowercased and a literal bit number in brackets the plain bit, `XIC` and
-  # `w.[4]` read as `xic` and `w.4` (written_by/1), which a warm fresh start lays beside the
-  # program it is given and warns where they differ (warning/3), a store written before
-  # RV-21 naming none and read as it was, and one that names a type and no resource
-  # refused, each line read wherever it stands (decision 531); since decision 530 (RV-26)
-  # the header `logex retain 3`, where RV-21 wrote these lines under `logex retain 2`, so
-  # that a logex before RV-26 says plainly that it does not read the store's version, where
-  # one before RV-21 told its `resource` line as one before any `instance` line. A store of
-  # `logex retain 2` that names its program, RV-21's, names each type by its text's bytes,
-  # and is laid beside the start's program digested so (compared/3, decision 534); one of
-  # `logex retain 3` that names none, a hand edit's, is refused at its first line, as one
-  # that names it in part is (decision 535, RV-27), where it was read as naming none, and
-  # since decision 539 (RV-28) one that names its resource and no program type at its
-  # `resource` line (decision 543), where it was read and warned that each type was not in
-  # the store, each of the three partial forms told only once its count reads, since
-  # decision 544 (RV-29) decision 531's too (naming/3); encode/2, which names no program,
-  # writes `logex retain 2`; each retained
-  # global, `global <name> <type> <value>`; since decision 313 each
-  # retained `single`'s last sample, `trigger <name> <sample>`, and since RV-3's review a
-  # task's own where it is not its trigger's, `trigger <task> <sample>` (decision 350); and
-  # each instance whose
-  # program retains anything, `instance <name> <program type>`, followed by its lines in
-  # path order (`Logex.Image.ordered/1`), each instance on the way to a value `<path>
-  # <kind>`, an array of instances `m1.lane_t ton[4]`, and each value `<path> <type>
-  # <value>`, an array's elements in the elements' order, the rightmost subscript fastest,
-  # each path the instance's name and then the path inside it, an element by its
-  # subscripts' values (decision 312). An integer and a bool are written in decimal, a real
-  # in the shortest text that reads back to it, a single's for a `real` (`Logex.Real.
-  # spelled/2`), and a timer's `last` never (decision 273); and since decision 604 (RV-34)
-  # the digest of the value lines, `digest <scheme> <digest>`, just before the end line,
-  # the MD5 of every line after the configuration's but the naming lines and itself, each
-  # ended by LF, so that a hand edit that does not mend it is refused at the next fresh
-  # start, told what to write, the scheme's word and the digest its lines give, and the
-  # way out, its version `logex retain 4`, a store of
-  # version 3, 2 or 1, which holds none, read as before and one of 4 with none refused,
-  # told that its end may have been lost and the way out alone (seal/2, unsealed/3;
-  # decisions 664 to 668 and 671).
+  # - The header gives the version. 4, every store the runner writes, names its program
+  #   and holds the digest of its value lines (decision 604), each digest after the word
+  #   of its scheme (decision 641); 3 names its program and holds no such digest
+  #   (decision 530); 2 has an end line (decision 355), names no program, as encode/2
+  #   writes it, or names each type by its text's bytes, as RV-21's logex did
+  #   (compared/3, decision 534); 1 has no end line. Each is read, as it was written.
+  # - The configuration's name, and the time of the write on the host's wall clock, in
+  #   UTC to the second, for a person and for `status/1`, never for a timer.
+  # - The program the runner ran as it wrote the store (decision 517 (c)): `resource
+  #   <scheme> <digest>`, of the configuration's own lines, and `program <type> <scheme>
+  #   <digest>`, of each program type's text, in name order (written_by/1), which a warm
+  #   fresh start lays beside the program it is given and warns where they differ
+  #   (warning/3). Each line is read wherever it stands (decision 531). A store that
+  #   names its program in part is refused: a type and no resource (decision 531), none
+  #   under version 3 or 4 (decision 535), or a resource and no type (decision 539),
+  #   each told only once its count reads (naming/3).
+  # - Each retained global, `global <name> <type> <value>`; each retained `single`'s
+  #   last sample, `trigger <name> <sample>` (decision 313), and a task's own where it
+  #   is not its trigger's, `trigger <task> <sample>` (decision 350).
+  # - Each instance whose program retains anything, `instance <name> <program type>`,
+  #   followed by its lines in path order (`Logex.Image.ordered/1`): each instance on
+  #   the way to a value `<path> <kind>`, an array of instances `m1.lane_t ton[4]`, and
+  #   each value `<path> <type> <value>`, an array's elements in the elements' order,
+  #   the rightmost subscript fastest, each path the instance's name and then the path
+  #   inside it, an element by its subscripts' values (decision 312). An integer and a
+  #   bool are written in decimal, a real in the shortest text that reads back to it, a
+  #   single's for a `real` (`Logex.Real.spelled/2`), and a timer's `last` never
+  #   (decision 273).
+  # - The digest of the value lines, `digest <scheme> <digest>`, just before the end
+  #   line: of every line after the configuration's but the naming lines and itself,
+  #   each ended by LF, so that a hand edit that does not mend it is refused at the next
+  #   fresh start, told what to write (seal/2, unsealed/3; decisions 664 to 668 and
+  #   671).
+  # - The end line, `end <count> lines`, its count of lines, the header and the end line
+  #   among them, as `wc -l` counts a file whose last line ends with a newline (decision
+  #   409). A store of version 2 or later whose last line is no end line, or whose end
+  #   line counts other than the lines it has, is refused, naming the file and the line,
+  #   so that a store is read whole or not at all. Why a count catches a cut: a cut
+  #   keeps a file's first bytes, and the end line is the last of them, so any cut but
+  #   of the last newline alone takes it, or leaves its count cut in its digits, smaller
+  #   than the lines before it. The count catches, too, a line lost, doubled, added or
+  #   removed without changing it.
   #
-  # The end line (decision 355): a store's last line is `end <count> lines`, its count of
-  # lines, the header and the end line among them, as `wc -l` counts a file whose last
-  # line ends with a newline (the words decision 409's), and since decision 410 however
-  # each line ends, LF, CRLF or a lone CR. A store of version 2 whose last line is no end
-  # line, or whose end line counts other than the lines it has, is refused at a fresh
-  # start, naming the file and the line, so that a store is read whole or not at all. Why
-  # a count of lines catches both kinds of cut: a cut keeps a file's first bytes, and the
-  # end line, which holds the count, is the last of them. A cut at a line boundary, or
-  # inside a line before the end line, a value's number cut in its digits among them,
-  # takes the end line with it, and the line that is then last counts nothing; a cut
-  # inside the end line cuts its count or the word after it, and a count cut in its digits
-  # is smaller than the lines before it and it, which the cut did not change. Only a cut
-  # of the last newline alone keeps every line whole, and that store is read. The count
-  # catches, too, a line lost or doubled inside the file, and a line a hand edit added or
-  # removed without changing it. A store of version 1, which has no end line, is read as
-  # it was, a cut one among it; every store written since RV-5 is of version 2, and since
-  # RV-26 of version 3, whose end line is version 2's, a cut one refused naming its own
-  # header.
+  # A store's lines end with LF, as the runner writes them, or with CRLF or a lone CR,
+  # as an editor may save them (decision 410).
   #
-  # A store's lines end with LF, as the runner writes them, and since decision 410 (RV-13)
-  # a line ended by CRLF or a lone CR is read alike, as B8 has the source's and a
-  # configuration file's readers read it, so that a store a hand edit saved with CRLF line
-  # ends starts, where RV-5 (a7-docs-1, c2-runner-persist-10) refused it at its first line
-  # holding a carriage return; a store saved so and cut short is refused as any cut store
-  # is, its last line no end line or its count cut. A refusal names the file and each
-  # line, bounded and printable as `Logex.Refusal` has it, the forces file's and the
-  # image's too (b3-store-image-11); and a comment, a tab and a byte no store holds are
-  # each told as what it is (b3-store-image-10), where a line holding one was told as a
-  # line of no shape, or one before any instance's lines, and an empty line after the end
-  # line as one, where it would be told as a store cut short. Since RV-5's review a store
-  # that begins with a byte-order mark, as an editor that saves UTF-8 with one writes it,
-  # is told so in plain words and the rest read as if it were not there; a store cut after
-  # its header, inside its second line or at its end, is told once, at the line the cut
-  # left last; an end line in a store whose header is not `logex retain 2`, which only
-  # version 2's rule reads, and since RV-26 version 3's, is told as one that header does
-  # not take, never as one before the store's last, its message naming version 2 alone,
-  # since RV-26's review naming versions 3 and 2 in a store of a header this logex does
-  # not read, `logex retain 3 ` mistyped among them, and since decision 536 (RV-27) in a
-  # store of `logex retain 1` too, one message for every header that takes no end line;
-  # and the message for a store cut short said that `start: :cold`
-  # writes over it at once, and since decision 417 (RV-13) says that it copies it first,
-  # to the next of its numbered copies (decision 418), and then writes over it, as a cold
-  # start over any store a fresh start would refuse does (`Logex.Runner`), the way out
-  # every refusal of the naming lines ends with too since decision 540 (RV-28), and since
-  # decision 545 (RV-29) the renamed configuration's, where it said nothing of the copy,
-  # told from one place (`@way_out`, told_once/1), once a refusal; a refusal for what a hand
-  # can mend, a junk line, a naming line's digest mistyped or a miscount, tells none
-  # (decision 545), and since RV-34's second host lane's review a digest line mistyped
-  # tells it where nothing else is wrong, with the digest its lines give (unsealed/3).
-  # Since decision 684 (RV-36) a scheme's word a hand mistyped, where the line is the
-  # store's own, tells what to write and no way out (mistyped/3).
+  # A refusal names the file and each line, bounded and printable as `Logex.Refusal` has
+  # it. What is told as what it is, and once:
+  #
+  # - a comment, a tab, a byte no store holds, an empty line after the end line and a
+  #   byte-order mark, the rest read as if the mark were not there;
+  # - a store cut short, at the line the cut left last;
+  # - an end line under a header that takes none, one message for every such header
+  #   (decision 536);
+  # - the way out, `start: :cold`, which copies the store first and then writes over it,
+  #   in every refusal a hand cannot mend, once a refusal (`@way_out`, told_once/1;
+  #   decisions 417, 540, 545 and 573); a junk line, a digest mistyped in a naming line,
+  #   a miscount and a scheme's word mistyped (mistyped/3, decision 684) tell none, and
+  #   a digest line mistyped tells it with the digest its lines give, where nothing else
+  #   is wrong (unsealed/3).
 
   alias Logex.{Array, Declarations, Image, Real, Refusal}
 
-  # Decision 530 (RV-26): the header of a store that names its program, as the runner
-  # writes every store; and that of one that names none, as encode/2 writes it and every
-  # store was written from decision 355 to RV-26, read as it was.
+  # The header of every store the runner writes; of one of version 3, which names its
+  # program; and of one that names none, encode/2's (decisions 604, 530 and 355).
   @header "logex retain 4"
   @named "logex retain 3"
   @unnamed "logex retain 2"
@@ -140,12 +100,10 @@ defmodule Logex.Retain do
   @naming [@header, @named]
   @ending [@header, @named, @unnamed]
 
-  # Decision 417 (RV-13), and since decision 540 (RV-28) from this one place for every
-  # refusal that tells it, the cut-short store's (ending/4), each of the naming lines'
-  # (unnamed/1) and since decision 545 (RV-29) the renamed configuration's
-  # (configuration/3), each marked by way_out/1 and told by told_once/1: the way to start
-  # over a store a fresh start refuses, a cold start, which copies it first to the next of
-  # its numbered copies (decision 418) and then writes a new store over it.
+  # The way to start over a store a fresh start refuses, a cold start, which copies it
+  # first to the next of its numbered copies (decisions 417 and 418) and then writes a
+  # new store over it: the one text of every refusal that tells it, each marked by
+  # way_out/1 and told by told_once/1 (decision 540).
   @way_out "start it with start: :cold to start over it, which copies it first to the next " <>
              "`.dropped.<n>` beside it and then writes a new store over it"
 
@@ -154,21 +112,19 @@ defmodule Logex.Retain do
   # Each elementary type by its word, as a declaration's type word is read.
   @words Map.new(Declarations.elementary(), &{Declarations.word(&1), &1})
 
-  # Decision 641 (RV-34): the schemes, the one table of them, a row a scheme, `{word,
-  # function, digits}`: the word a line names it by, written lowercase and read in any
-  # case; its function, of a text as iodata, the digest's bytes; and its digest's form, so
-  # many lowercase hexadecimal digits. In a store of `logex retain 4` every digest stands
-  # after its scheme's word, `digest md5 <digest>`, `resource md5 <digest>` and `program
-  # <type> md5 <digest>`, each line naming its own, so that the scheme can change one day
-  # and a store written before the change still be read: the writer writes the first row's
-  # (written/0), the reader reads any row's (line/2, any_case/3) and refuses a line naming
-  # a scheme that is no row, naming it and the rows (unread_scheme/2), and each message
-  # that gives a digest's form reads it here. Another scheme is a row here and a decision
-  # of `docs/organisation.md` §7, and nothing else of the reader or the writer names one:
-  # `retain_store_test.exs` compiles this module with a row added and reads a store of
-  # that row's. MD5 by `:erlang.md5/1`, which needs no `crypto` application, finds a hand
-  # edit that was not mended; it guards nothing against a person who mends it, and no
-  # scheme without a key would (decision 604).
+  # The one table of the digests' schemes, a row a scheme, `{word, function, digits}`
+  # (decision 641): the word a line names it by, written lowercase and read in any case;
+  # its function, of a text as iodata, the digest's bytes; and its digest's form, so
+  # many lowercase hexadecimal digits. Each digest of a store of `logex retain 4` stands
+  # after its scheme's word, so that the scheme can change one day and a store written
+  # before the change still be read: the writer writes the first row's (written/0), the
+  # reader reads any row's and refuses a line naming none, naming it and the rows
+  # (unread_scheme/2). Another scheme is a row here and a decision of
+  # `docs/organisation.md` §7, and nothing else of the reader or the writer names one:
+  # `retain_store_test.exs` compiles this module with a row added. MD5 by
+  # `:erlang.md5/1`, which needs no `crypto` application, finds a hand edit that was not
+  # mended; it guards nothing against a person who mends it, and no scheme without a key
+  # would (decision 604).
   def schemes, do: [{"md5", &:erlang.md5/1, 32}]
 
   # The scheme of the digests of a store of version 3 or 2, which name none: its row stays
@@ -182,12 +138,10 @@ defmodule Logex.Retain do
   # was before decision 517), its header `logex retain 2`.
   def encode(image, at), do: encode(image, at, nil)
 
-  # Decision 517 (c), RV-21: and the program that wrote it, `by` (written_by/1), its
-  # `resource` line and a `program` line a program type, in name order, after the
-  # configuration's line, so that a fresh start can tell a store written by another program
-  # than the one it was given (warning/3); since decision 530 (RV-26) under the header
-  # `logex retain 3`, so that a logex before it says that it does not read the store's
-  # version, where one before RV-21 told a `resource` line as one before any instance's.
+  # And the program that wrote it, `by` (written_by/1), its `resource` line and a
+  # `program` line a program type, in name order, after the configuration's line, so
+  # that a fresh start can tell a store written by another program than the one it was
+  # given (warning/3; decisions 517 (c) and 530).
   def encode(%{configuration: name, globals: globals, instances: instances} = image, at, by) do
     by = by_lines(by)
     globals = for {name, entry} <- Enum.sort(globals), do: ["global #{name} ", entry(entry), "\n"]
@@ -212,13 +166,10 @@ defmodule Logex.Retain do
     ])
   end
 
-  # Decision 604 (RV-34): a store that names its program, every store the runner writes,
-  # holds the digest of its value lines, `digest md5 <digest>` just before its end line,
-  # the MD5 of every line after the configuration's but the naming lines, each ended by LF,
-  # in 32 lowercase hexadecimal digits, after the word of its scheme (decision 641), the
-  # writer's, the first row of schemes/0, so that a hand edit that does not mend it is told
-  # at the next fresh start; a store that names none, encode/2's, holds none, as before
-  # (decisions 664, 665 and 671).
+  # A store that names its program holds the digest of its value lines just before its
+  # end line, by the writer's scheme, so that a hand edit that does not mend it is told
+  # at the next fresh start; one that names none, encode/2's, holds none (decisions 604,
+  # 664, 665 and 671).
   defp seal([], _values), do: []
   defp seal(_by, values), do: ["digest #{word(written())} #{digest(values)}\n"]
 
@@ -238,35 +189,23 @@ defmodule Logex.Retain do
     ]
   end
 
-  # Decision 517 (c), RV-21, and decision 527 (RV-26): the program a configuration runs, as
-  # a store names it, `%{resource: digest, programs: %{type => digest}}`, each digest the
-  # MD5 of a text in 32 lowercase hexadecimal digits. A program type's is of its text and,
-  # where it holds user blocks, of each block's name and text after it, in name order, so
-  # that a block edited is its holder's text changed too; and since decision 527 each text
-  # is the one `Logex.Printer` prints of its parse tree, each literal by its value
-  # (canonical/2), as the configuration's own lines are printed before theirs, so that a
-  # comment, an empty line, CRLF, spacing or a literal respelt, `16#ff` for `255`, in a
-  # name too since RV-26's review, `arr[16#2]` for `arr[2]`, `w.03` for `w.3` and
-  # `int[004]` for `int[4]`, in a program's `.ld` or a block's warns of nothing, where
-  # the bytes of each file were digested and `md5sum conveyor.ld` gave a type with no
-  # blocks; and since decision 532 (RV-27) each word logex reads in any case lowercased,
-  # `XIC` for `xic`, `DINT` for `dint` or `FUNCTION_BLOCK` heading a block's file, and a
-  # literal bit number in brackets the plain bit, `w.[4]` for `w.4`, so that neither warns,
-  # where a tag's name, its case among it, a member's, a label's and a user block's are the
-  # text's (cased/2). One with no source
-  # text, built by hand, of its rungs and tags as data. The resource's is of the
-  # configuration's own lines, its tasks, globals, instances and connections, as
-  # `Logex.Configuration.Text.print/1` prints them with no line of their own, so that a
-  # comment or an empty line added to the file changes nothing and a task, a global, an
-  # instance's type or task, a connection or their order does. The configuration's name is
-  # the store's second line already (decision 285). Since RV-21's review its elements
-  # are printed as one list, in the order `print/1` gives a configuration of no lines,
-  # its tasks, globals, instances and connections, the same text checked once where the
-  # configuration's printing checked each part and then the whole; and the runner makes
-  # it at a fresh start and, for an edit's candidate, at accept in the caller, never in
-  # its own process at a step (`Logex.Runner`'s state).
-  # Since decision 641's review the writer's row is taken once, so that a program type's
-  # digest makes the calls it made before 641, where the table was looked up at each.
+  # The program a configuration runs, as a store names it, `%{resource: digest,
+  # programs: %{type => digest}}` (decision 517 (c)). A program type's digest is of its
+  # text and, where it holds user blocks, of each block's name and text after it, in
+  # name order, so that a block edited is its holder's text changed too; one with no
+  # source text, built by hand, of its rungs and tags as data. Each text is the one
+  # `Logex.Printer` prints of its parse tree, with what logex reads alike spelled alike
+  # (canonical/2, decisions 527 and 532), so that a comment, an empty line, CRLF,
+  # spacing or a literal respelt in a program's `.ld` or a block's warns of nothing. The
+  # resource's is of the configuration's own lines, its tasks, globals, instances and
+  # connections, as `Logex.Configuration.Text.print/1` prints them with no line of their
+  # own, so that a comment or an empty line added to the file changes nothing and a
+  # task, a global, an instance's type or task, a connection or their order does; they
+  # are printed as one list, so that the text is checked once. The configuration's name
+  # is the store's second line already (decision 285). The runner makes it at a fresh
+  # start and, for an edit's candidate, at accept in the caller, never in its own
+  # process at a step. The writer's row is taken once, so that each digest looks nothing
+  # up.
   def written_by(%Logex.Configuration{programs: programs} = configuration),
     do: written_by(written(), programs, configuration)
 
@@ -279,12 +218,10 @@ defmodule Logex.Retain do
         end)
     }
 
-  # Decisions 530 (RV-26) and 534 (RV-27): the program a store of version 2 or 1 names, as
-  # RV-21's logex wrote it, `logex retain 2` with its `resource` and `program` lines, each
-  # type's digest the MD5 of its text's bytes, is laid beside the start's program digested
-  # so, its configuration's lines as ever, so that a fresh start from such a store warns as
-  # RV-21's logex would have, where every type's printed digest would differ from its
-  # bytes' and warn of every program once; a store of version 3 names its program printed
+  # The program a store of `logex retain 2` names, as RV-21's logex wrote it, each
+  # type's digest of its text's bytes, is laid beside the start's program digested so,
+  # its configuration's lines as ever, so that such a store warns only where the program
+  # differs (decision 534); a store of version 3 or 4 names its program printed
   # (written_by/1), which `by` is.
   def compared(
         %{bytes: true} = stored,
@@ -307,13 +244,12 @@ defmodule Logex.Retain do
 
   def compared(stored, by, configuration), do: under(stored, by, :canonical, configuration)
 
-  # Decision 641 (RV-34): a line of the store that names a scheme other than the writer's,
-  # which decoded!/2 marks, `schemes: %{line => word}`, is laid beside the start's text
-  # digested by that scheme, the same text in the same form, so that a store a logex of
-  # another first row wrote warns of what differs and of nothing else; a store whose lines
-  # all name the writer's scheme, every store this logex writes, carries no mark and costs
-  # no digest here. A program type the start does not run is left to warning/3, which
-  # tells it as not in this start.
+  # A line of the store that names a scheme other than the writer's, which decoded!/2
+  # marks, `schemes: %{line => word}`, is laid beside the start's text digested by that
+  # scheme, so that a store a logex of another first row wrote warns of what differs and
+  # of nothing else (decision 641); a store whose lines all name the writer's carries no
+  # mark and costs no digest here. A program type the start does not run is left to
+  # warning/3, which tells it as not in this start.
   defp under(%{schemes: schemes}, by, form, configuration),
     do: Enum.reduce(schemes, by, &under_scheme(&1, &2, form, configuration))
 
@@ -365,16 +301,13 @@ defmodule Logex.Retain do
   defp own_text(nil, program, _form),
     do: :erlang.term_to_binary({program.rungs, program.tags}, [:deterministic])
 
-  # Decision 527 (RV-26): a program's or a block's text as `Logex.Printer` prints its parse
-  # tree, one rung a line and one space between its elements, each literal by its value,
-  # `255` for `16#ff` and `1.0` for `1.0e0`, and since RV-26's review each number in a
-  # name, a subscript, a bit's number or an array's size (by_value/2), and since decision
-  # 532 (RV-27) each word logex reads in any case lowercased and a literal bit number in
-  # brackets as the plain bit, so that what the lexer skips, a comment, an empty line, a
-  # line's end and its spacing, a literal's spelling and what logex reads alike are not
-  # the program's; the declarations are rungs to the parser, and printed so too. A text
-  # that does not lex or parse, which only a program built by hand holds, every compile's
-  # text doing both, is digested as its bytes.
+  # A program's or a block's text as `Logex.Printer` prints its parse tree, one rung a
+  # line and one space between its elements, each literal and each number in a name by
+  # its value (by_value/2), each word logex reads in any case lowercased and a literal
+  # bit number in brackets as the plain bit, so that what the lexer skips and what logex
+  # reads alike are not the program's (decisions 527 and 532); the declarations are
+  # rungs to the parser, and printed so too. A text that does not lex or parse, which
+  # only a program built by hand holds, is digested as its bytes.
   defp canonical(source, read), do: lexed(Logex.Lexer.tokenize(source), source, read)
 
   defp lexed({:ok, tokens, _end_line}, source, read),
@@ -395,36 +328,30 @@ defmodule Logex.Retain do
   defp by_value({:int_lit, line, value, _spelling}, _read), do: {:int_lit, line, value}
   defp by_value({:real_lit, line, value, _spelling}, _read), do: {:real_lit, line, value}
 
-  # RV-26's review: a number in a name, a subscript, a bit's number or an array's size,
-  # by its value too (`Logex.Name.each_by_value/1`), so that `arr[16#2]`, `w.03` and
-  # `int[004]` are `arr[2]`, `w.3` and `int[4]`, as the configuration's own lines read
-  # `int[16#4]`; since decision 532 (RV-27) a literal bit number in brackets the plain
-  # bit, `w.[4]` and `w.[16#4]` both `w.4`, and the name's case read as logex reads it
+  # A number in a name, a subscript, a bit's number or an array's size, by its value too
+  # (`Logex.Name.each_by_value/1`), so that `arr[16#2]`, `w.03` and `int[004]` are
+  # `arr[2]`, `w.3` and `int[4]`; a literal bit number in brackets the plain bit,
+  # `w.[4]` and `w.[16#4]` both `w.4`; and the name's case read as logex reads it
   # (cased/2).
   defp by_value({:name, line, name}, read),
     do: {:name, line, cased(Logex.Name.each_by_value(name), read)}
 
   defp by_value(element, _read), do: element
 
-  # Decision 532 (RV-27): each word logex reads in any case lowercased, wherever it stands
-  # in the tree, so that `XIC start` for `xic start`, `VAR_INPUT`, `RETAIN`, `DINT`,
-  # `TON[4]` for `ton[4]` and, in a block's file, `FUNCTION_BLOCK` change nothing, as the
-  # configuration's print lowercases its keywords: a word that `Logex.Declarations.
-  # reserved/1` names, a mnemonic, a section, a qualifier, an elementary type's word or a
-  # built-in block's type, from the one table that reserves each, whole or as the word
-  # before an array's sizes; and in a block's text the word that heads its file
-  # (`Logex.Declarations.kinds/0`), which a program's text may hold as a tag's name. Every
-  # other name is kept as written, its case its name's: a tag's, a member's, a label's and
-  # a user block's, each of which logex reads by its exact name, so that `Start` for
-  # `start` is another tag and warns. Only a name holding a capital letter is looked at
-  # past one search for one, a program written in lowercase paying that alone; and such a
-  # name's word, the whole name or its part before the first `[` or `.`, is looked up
-  # first among the tags its text declares, none of which a word logex reserves can be,
-  # and kept where it is one, so that a tag in CamelCase, as Logix shops write them,
-  # `Eye`, `C7` or `C[7].q`, costs a map's look-up (RV-27's review: each such name
-  # looked up in the table, and an element's word read past its subscripts, cost a
-  # program of CamelCase tags near a quarter over its texts printed); only a word that is
-  # no tag, a keyword, a label or a user block's name, is looked up in the table.
+  # Each word logex reads in any case lowercased, wherever it stands in the tree, as the
+  # configuration's print lowercases its keywords (decision 532): a word that
+  # `Logex.Declarations.reserved/1` names, a mnemonic, a section, a qualifier, an
+  # elementary type's word or a built-in block's type, whole or as the word before an
+  # array's sizes; and in a block's text the word that heads its file
+  # (`Logex.Declarations.kinds/0`), which a program's text may hold as a tag's name.
+  # Every other name is kept as written, its case its name's: a tag's, a member's, a
+  # label's and a user block's, each of which logex reads by its exact name, so that
+  # `Start` for `start` is another tag and warns. For the cost, only a name holding a
+  # capital letter is looked at past one search for one, and such a name's word, the
+  # whole name or its part before the first `[` or `.`, is looked up first among the
+  # tags its text declares, none of which a word logex reserves can be, and kept where
+  # it is one, so that a CamelCase tag costs a map's look-up and only a word that is no
+  # tag the table's.
   @capitals for c <- ?A..?Z, do: <<c>>
 
   defp cased(name, read), do: capital(:binary.match(name, @capitals), name, read)
@@ -503,51 +430,41 @@ defmodule Logex.Retain do
   def at(wall_ms),
     do: wall_ms |> DateTime.from_unix!(:millisecond) |> DateTime.truncate(:second)
 
-  # The forces file's write rule (decision 127), shared with the store's (decision 275):
-  # the text written whole to `<path>.tmp` beside the file, flushed to the disk, closed and
-  # renamed over it, so that a crash at any moment leaves the old file or the new; a write
-  # that fails leaves the file as it was, `{:error, reason}`, its `.tmp` deleted.
+  # The atomic write of the forces file (decision 127) and the store (decision 275): the
+  # text written whole to `<path>.tmp` beside the file, flushed to the disk, closed and
+  # renamed over it, so that a crash at any moment leaves the old file or the new; a
+  # write that fails leaves the file as it was, `{:error, reason}`, its `.tmp` deleted.
   #
-  # Each write's `.tmp` is its own (M10, RV-4), a new file made under the one name,
-  # exclusively: where something stands at `<path>.tmp` it is deleted and the file made
-  # then, so that a write killed inside a call of the file system, by the runner past its
-  # limit or with the runner as it is killed, the write linked to it
-  # (`Logex.Runner.Writer`), which runs on to its end in the kernel after the kill, a
-  # process killed in a file's call being down at once, and then does nothing more, never
-  # reaches this write's file:
+  # Each write's `.tmp` is a new file made under the one name, exclusively: where
+  # something stands at `<path>.tmp` it is deleted and the file made then (decision
+  # 392). So a write killed inside a call of the file system, which runs on to its end
+  # in the kernel and then does nothing more, never reaches this write's file:
   # - a killed write's open, write, sync or close, raw, reaches its own file, which this
-  #   write's delete unlinks; an open of its that ends after this one finds this file there
-  #   and makes none;
-  # - a killed write's rename, which the VM's file server holds in the order asked, has its
-  #   file whole and synced at `<path>.tmp`, so this write's open finds it there and its
-  #   delete, which goes through that server too, waits for the rename, the store then that
-  #   write, whole, and the `.tmp` free.
+  #   write's delete unlinks; an open of its that ends after this one finds this file
+  #   there and makes none;
+  # - a killed write's rename, which the VM's file server holds in the order asked, has
+  #   its file whole and synced at `<path>.tmp`, so this write's open finds it there and
+  #   its delete, which goes through that server too, waits for the rename, the store
+  #   then that write, whole, and the `.tmp` free.
   # So the store is the old or the new, never a mix, and a write killed in its rename
-  # may still land once the disk answers. A FIFO, a link or a leftover at `<path>.tmp` is
-  # removed, never written through; a directory there cannot be, and the write fails,
+  # may still land once the disk answers. A FIFO, a link or a leftover at `<path>.tmp`
+  # is removed, never written through; a directory there cannot be, and the write fails,
   # `:eisdir`. Only the rename, and a delete where something stands, go through the file
   # server, whose queue every other process's file calls share; the rest is raw.
-  # (Decision 392: one name, its file new each write, where the review suggested a unique
-  # name a write, which would leave each killed write's file beside the store and change
-  # the name decision 325 and the documents give.)
   def written(path, text) when is_binary(path) do
     beside = path <> ".tmp"
     renamed(written_out(made(beside), text), beside, path)
   end
 
-  # Decision 418 (RV-13): a copy of the store, `{path, beside}`, its name of its own,
-  # `<store>.dropped.<n>`, written through the one `.tmp` every copy of the store is
-  # written through, `<store>.dropped.tmp` (decision 392's one `.tmp`, unchanged), by the
-  # same rule, and not renamed over a file that stands at its name as it looks: where
-  # anything stands there, looked at raw once the `.tmp` is written, just before the
-  # rename, which its number, one past the highest that stands
-  # (`Logex.Runner.Writer.copy/3`), leaves only to a file made there since the directory
-  # was read, the write fails, `{:error, :eexist}`, its `.tmp` deleted, the file that
-  # stands untouched. The look and the rename are two calls, the rename through the VM's
+  # A copy of the store, `{path, beside}`, its name of its own, `<store>.dropped.<n>`,
+  # written through the one `.tmp` every copy is written through, `<store>.dropped.tmp`,
+  # by the same rule, and not renamed over a file that stands at its name as it looks,
+  # raw, just before the rename (decision 418): the write then fails, `{:error,
+  # :eexist}`, its `.tmp` deleted, the file that stands untouched and the copy owed
+  # (decision 448). The look and the rename are two calls, the rename through the VM's
   # file server, whose queue on a stalled disk it waits in: a file a host makes at the
-  # copy's name between them is replaced by the copy (decision 449, as built: a rename
-  # that refuses a name that stands is a hard link, which a FAT card has not); one made
-  # before the look fails the copy, owed (decision 448).
+  # copy's name between them is replaced by the copy (decision 449: a rename that
+  # refuses a name that stands is a hard link, which a FAT card has not).
   def written({path, beside}, text),
     do: unreplaced(written_out(made(beside), text), beside, path)
 
@@ -621,9 +538,8 @@ defmodule Logex.Retain do
     {image, written_at}
   end
 
-  # Decision 517 (c), RV-21: the same, and the program the store names as its writer, as
-  # written_by/1 gives one, nil for a store that names none, one written before RV-21 among
-  # them, which is read as it was and warns of nothing.
+  # The same, and the program the store names as its writer, as written_by/1 gives one,
+  # nil for a store that names none, which warns of nothing.
   def decoded!(text, {path, name}) do
     {marked, lines} = text |> lines() |> unended() |> Enum.with_index(1) |> marked()
     {written_at, problems} = headed(lines, name)
@@ -642,9 +558,9 @@ defmodule Logex.Retain do
       digest: nil,
       naming: naming_forms(lines),
       schemed: %{},
-      # Decision 641's review: the table of schemes read once a store, its rows by their
-      # words, the writer's row and version 3's, so that a naming line or a digest line
-      # makes the calls it made before 641, its scheme found in the line's own clause.
+      # The table of schemes read once a store, its rows by their words, the writer's
+      # row and version 3's, so that a naming line or a digest line finds its scheme in
+      # the line's own clause.
       rows: Map.new(schemes(), &{word(&1), &1}),
       writer: written(),
       plain: List.keyfind(schemes(), @unschemed, 0),
@@ -669,27 +585,20 @@ defmodule Logex.Retain do
     {acc.image, written_at, versioned(acc.by, lines, acc.schemed)}
   end
 
-  # Decisions 538 (RV-27) and 544 (RV-29): the one place the naming lines wait. A store
-  # whose end line does not read, cut short or miscounted, is told that alone (decision
-  # 355), and the lines that name its program only once the count reads, each of the three
-  # partial forms alike, decision 531's refusal among them since decision 544, where it was
-  # told beside the count since RV-21's review: a cut before the configuration's line's
-  # end takes the lines that name its program with it, and a store told cut is not also
-  # told what the cut took, so one rule for the three tells the way out once (told_once/1).
-  # An empty line after an end line whose count reads, told as itself, holds them back no
-  # longer (RV-28's review), the count read, where it held them to the next try. A store of
-  # `logex retain 1`, which has no end line, waits for nothing (ended/1).
+  # The one place the naming lines wait (decisions 538 and 544): a store whose end line
+  # does not read, cut short or miscounted, is told that alone, and the lines that name
+  # its program, each of the three partial forms alike, only once the count reads, since
+  # a cut takes them with it, so that a store told cut is not also told what the cut
+  # took. An empty line after an end line whose count reads, told as itself, does not
+  # hold them back. A store of `logex retain 1`, which has no end line, waits for
+  # nothing (ended/1).
   defp naming(acc, lines, []), do: acc |> resourced(lines) |> owed(lines)
   defp naming(acc, _lines, _ending), do: acc
 
-  # Decision 535 (RV-27): a store of `logex retain 3` is one that names the program that
-  # wrote it, as every store the runner writes since decision 530 does, so one that names
-  # none, its `resource` and `program` lines a hand edit took away, is refused, located at
-  # its header, the line that says it names one, the one line that makes the naming lines
-  # owed (decision 537), as decision 531 refuses one that names it in part at its first
-  # `program` line, where it was read as naming none; a cold start copies it first, as any
-  # refused store (decision 417). A store of `logex retain 2` or `logex retain 1` that
-  # names none is read as it was, one relabelled so by hand among them; and one whose
+  # A store of version 3 or 4 is one that names the program that wrote it, so one that
+  # names none, a hand edit's, is refused, located at its header, the line that says it
+  # names one (decisions 535 and 537). A store of `logex retain 2` or `logex retain 1`
+  # that names none is read, one relabelled so by hand among them; and one whose
   # `resource` or `program` line does not read is told that line, and not that it names
   # none (unread_by/2).
   defp owed(%{by: nil, unread_by: unread} = acc, [{header, 1} | _rest])
@@ -705,21 +614,15 @@ defmodule Logex.Retain do
            )
          )
 
-  # Decision 539 (RV-28): one of `logex retain 3` that names its resource and no program
-  # type, which no configuration gives, each declaring a program, a hand edit's that took
-  # its `program` lines away, is refused too, as decisions 531 and 535 refuse the other
-  # two partial forms, where it was read and a warm start from it warned that each type
-  # it runs was not in the store, a cause no hand edit is; located at its `resource`
-  # line, wherever it stands, the line that names the program in part, as decision 531
-  # tells its refusal at the first `program` line and decision 537 tells 535's at the
-  # header only where no line names any of it (decision 543), and only once the count
-  # reads (naming/3), a cut after the `resource` line taking the `program` lines with it.
-  # A `program` line that does not read is told as itself, and the store not told also
-  # that it names no program type (unread_by/2); a second `resource` line that does not
-  # read, beside one that does, is told as itself and the store told this too, since
-  # mending it names no program type (RV-28's review), as decision 531's refusal is told
-  # beside a second `program` line that does not read (resourced/1), each refusal held
-  # back only by a line of the kind it says is missing.
+  # One that names its resource and no program type, which no configuration gives, a
+  # hand edit's that took its `program` lines away, is refused too (decision 539),
+  # located at its `resource` line, wherever it stands, the line that names the program
+  # in part (decision 543), and only once the count reads (naming/3). A `program` line
+  # that does not read is told as itself, and the store not told also that it names no
+  # program type (unread_by/2); a second `resource` line that does not read, beside one
+  # that does, is told as itself and the store told this too, since mending it names no
+  # program type: each refusal is held back only by a line of the kind it says is
+  # missing.
   defp owed(
          %{by: %{resource: resource, programs: programs}, unread_by: unread} = acc,
          [{header, 1} | _rest] = lines
@@ -743,22 +646,16 @@ defmodule Logex.Retain do
   # holds it, its scheme's word among it in a store of `logex retain 4` (decision 641).
   defp text_at(lines, n), do: lines |> List.keyfind(n, 1) |> elem(0)
 
-  # Decision 604 (RV-34): a store of `logex retain 4` holds the digest of its value lines
-  # (seal/2), judged once its count reads and every other line of it does, the last thing
-  # told of a store, so that a store cut short, miscounted or holding a line that does not
-  # read is told that alone, as the naming lines wait for the count (naming/3): one whose
-  # digest is not its lines', a value line a hand edited, added or removed, its count
-  # mended or not, and the digest not mended to it, is refused at its digest line, told the
-  # digest its lines give, so that an edit meant is kept by writing it there, and the way
-  # out; since RV-34's second host lane's review one whose digest line does not read,
-  # a digest mistyped, is told so the same, where it was told that line alone, no way out
-  # and no digest, and is so still beside another problem; and one with no digest line is
-  # refused at its header, told that its end may have been lost and the values after its
-  # last line with it, and the way out alone, since that review offering no digest,
-  # where it offered the digest its lines give and so turned a store cut short, an end line
-  # written after the cut, into one read with the values the cut took at their initial
-  # values, nothing reported (decisions 666 to 668 and 670). A store of version 3, 2 or 1
-  # holds none and is read as before.
+  # A store of `logex retain 4` holds the digest of its value lines (seal/2), judged
+  # last, once its count and every other line read, so that a store cut short,
+  # miscounted or holding a line that does not read is told that alone (decision 604).
+  # One whose digest is not its lines', or whose digest line does not read, is refused
+  # at its digest line, told the digest its lines give, so that an edit meant is kept by
+  # writing it there, and the way out; one with no digest line is refused at its header,
+  # told that its end may have been lost and the values after its last line with it, and
+  # the way out alone, offering no digest, which would turn a store cut short into one
+  # read with the values the cut took at their initial values (decisions 666 to 668 and
+  # 670). A store of version 3, 2 or 1 holds none.
   defp unsealed(%{sealed: true, digest: nil, problems: []} = acc, [], values),
     do:
       problem(
@@ -788,11 +685,11 @@ defmodule Logex.Retain do
 
   defp unsealed(acc, _ending, _values), do: acc
 
-  # Decision 641 (RV-34): what to write in a digest line's place, whole, the scheme's word
-  # and the digest, by the scheme the line names where this logex reads it and by the
-  # writer's where the line names none. Since decision 684 (RV-36) a scheme's word a hand
-  # mistyped, `:typo`, is told that alone and no way to start cold, a fault a hand can
-  # mend (decision 545).
+  # What to write in a digest line's place, whole, the scheme's word and the digest, by
+  # the scheme the line names where this logex reads it and by the writer's where the
+  # line names none (decision 641). A scheme's word a hand mistyped, `:typo`, is told
+  # that alone and no way to start cold, a fault a hand can mend (decisions 545 and
+  # 684).
   defp kept(:typo, message, whole), do: to_keep(message, whole)
 
   defp kept(:unread, message, whole),
@@ -833,18 +730,14 @@ defmodule Logex.Retain do
   defp sealing?("program " <> _rest), do: true
   defp sealing?("digest " <> _rest), do: true
 
-  # The word alone, a digest line that does not read (decision 641's build): no value
-  # line, so that the digest its refusal tells is of the lines without it and reads once
-  # written in its place, where the word was digested as a value line.
+  # The word alone, a digest line that does not read: no value line, so that the digest
+  # its refusal tells is of the lines without it and reads once written in its place.
   defp sealing?("digest"), do: true
   defp sealing?(_text), do: false
 
   # Each refusal of the naming lines, decision 531's, 535's and 539's: what is missing,
-  # then what a store that names its program gives, and since decision 540 (RV-28) the way
-  # to start anyway, `@way_out`, as the cut-short store's ends (ending/4), the one way out
-  # every refused store is told, where 531's and 535's named the fault and the shape alone;
-  # since decision 544 (RV-29) 531's waits for the count as 535's and 539's do (naming/3),
-  # so no store is told one of them beside its cut, where 531's was, the way out twice.
+  # then what a store that names its program gives, and the way to start anyway,
+  # `@way_out` (decision 540).
   defp unnamed(missing, naming),
     do:
       way_out(missing <> ": a store that names the program that wrote it gives " <> given(naming))
@@ -862,9 +755,8 @@ defmodule Logex.Retain do
       "`resource <digest>` straight after its configuration's line, and then a `program " <>
         "<type> <digest>` a type"
 
-  # Decision 641 (RV-34): the naming lines' and the digest line's forms, as a store of
-  # `logex retain 4` holds them, `:schemed`, each digest after its scheme's word, and as
-  # one of version 3 or 2, whose digests name none, holds the naming lines, each message
+  # The naming lines' and the digest line's forms, as a store of `logex retain 4` holds
+  # them, `:schemed`, and as one of version 3 or 2 holds the naming lines, each message
   # that gives a form reading it here but the naming refusals' sentence (given/1).
   defp form(:schemed, "resource"), do: "resource <scheme> <digest>"
   defp form(:schemed, "program"), do: "program <type> <scheme> <digest>"
@@ -872,36 +764,30 @@ defmodule Logex.Retain do
   defp form(_plain, "resource"), do: "resource <digest>"
   defp form(_plain, "program"), do: "program <type> <digest>"
 
-  # Decision 641 (RV-34): how a store's naming lines give their digests, by its header: of
-  # `logex retain 4` after the scheme's word, `:schemed`; of version 3, 2 or 1 alone,
-  # `:plain`, as they were written; and under a header this logex does not read, a later
-  # version's or one mistyped, `:either`, each form read and a line that is neither told
-  # as before, the header's refusal the one that counts, so that a store of version 4
-  # whose header a hand mistyped is not told also that its naming lines are none.
+  # How a store's naming lines give their digests, by its header: of `logex retain 4`
+  # after the scheme's word, `:schemed`; of version 3, 2 or 1 alone, `:plain`; and under
+  # a header this logex does not read, `:either`, each form read, the header's refusal
+  # the one that counts, so that a store of version 4 whose header a hand mistyped is
+  # not told also that its naming lines are none.
   defp naming_forms([{@header, 1} | _rest]), do: :schemed
   defp naming_forms([{header, 1} | _rest]) when header in @headers, do: :plain
   defp naming_forms([]), do: :plain
   defp naming_forms(_unread), do: :either
 
-  # Decisions 540 (RV-28) and 545 (RV-29): a refusal that tells the way to start over a
-  # store, the cut-short store's (ending/4), each of the naming lines' (unnamed/1) and since
-  # decision 545 the renamed configuration's (configuration/3), where it ended "start it
-  # with start: :cold to start over it" and said nothing of the copy, its text marked here
-  # and the way out, `@way_out`, joined to it by `: ` in told_once/1, the one place it is
-  # told. A refusal for what a hand can mend, a junk line, a digest mistyped or a
-  # miscount, tells none, so that an operator mends it and keeps the count, where a cold
-  # start sets it back to its initial value (decision 545).
+  # A refusal that tells the way to start over a store, the cut-short store's
+  # (ending/4), each of the naming lines' (unnamed/1) and the renamed configuration's
+  # (configuration/3), its text marked here and the way out, `@way_out`, joined to it by
+  # `: ` in told_once/1, the one place it is told. A refusal for what a hand can mend
+  # tells none, so that an operator mends it and keeps the count, where a cold start
+  # sets it back to its initial value (decision 545).
   defp way_out(text), do: {:way_out, text}
 
-  # The way out told once a refusal (decision 573): at the first line, in
-  # line order, of the refusal's lines that tell it, so that a store told the renamed
-  # configuration and a naming refusal, or a cut, is told it once, at line 2 or, where
-  # decision 535's refusal comes first, at line 1, the lines after it ending at what they
-  # say is missing or wrong, and the way out shown wherever any line that tells it is,
-  # among `Logex.Refusal`'s first 50: each such line quotes only texts `Logex.Refusal`
-  # bounds, at most 60 bytes each, so that with the way out it stays within the 1,000
-  # bytes a refusal shows of a line (RV-29's review); since decision 544 no other store
-  # has two lines that tell it.
+  # The way out told once a refusal (decision 573): at the first line, in line order, of
+  # the refusal's lines that tell it, the lines after it ending at what they say is
+  # missing or wrong, and so shown wherever any line that tells it is, among
+  # `Logex.Refusal`'s first 50: each such line quotes only texts `Logex.Refusal` bounds,
+  # at most 60 bytes each, so that with the way out it stays within the 1,000 bytes a
+  # refusal shows of a line.
   defp told_once(problems), do: elem(Enum.map_reduce(problems, :untold, &out_told/2), 0)
 
   defp out_told({n, {:way_out, text}}, :untold), do: {{n, text <> ": " <> @way_out}, :told}
@@ -924,16 +810,14 @@ defmodule Logex.Retain do
   defp otherwise_schemed(by, schemed) when map_size(schemed) == 0, do: by
   defp otherwise_schemed(by, schemed), do: Map.put(by, :schemes, schemed)
 
-  # Decision 517 (c), RV-21, and decision 527 (RV-26): what a warm fresh start warns of,
-  # nil where the store names no program, written before RV-21, or the very program the
-  # start was given; otherwise one message, naming the start's store as the host spelled
-  # it, the configuration's own lines where their digest differs and each program type
-  # whose digest differs, is only the store's or only the start's, in name order, the
-  # first ten and then a count, and since decision 527 both causes, a deploy of changed
-  # files, or an edit tested or assembled online, which lives in the runner and the store,
-  # that never reached the files the start was given, where it named the edit alone. It
-  # changes nothing else: the image is laid over the start's configuration by name and type
-  # as decision 277 has it.
+  # What a warm fresh start warns of, nil where the store names no program or the very
+  # program the start was given; otherwise one message, naming the start's store as the
+  # host spelled it, the configuration's own lines where their digest differs and each
+  # program type whose digest differs, is only the store's or only the start's, in name
+  # order, the first ten and then a count, and both causes, a deploy of changed files,
+  # or an edit tested or assembled online that never reached the files the start was
+  # given (decisions 517 (c) and 527). It changes nothing else: the image is laid over
+  # the start's configuration by name and type as decision 277 has it.
   def warning(nil, _by, _path), do: nil
 
   def warning(stored, by, path),
@@ -970,11 +854,9 @@ defmodule Logex.Retain do
         "never reached the files, this start runs the program it was given, with the " <>
         "store's retained values laid over it by name and type"
 
-  # RV-5's review: a store that begins with a byte-order mark, as an editor that saves
-  # UTF-8 with one writes it, told so in plain words at its first line, and the rest of
-  # the store read as if the mark were not there, so that its header and its end line are
-  # each judged as they are, where the header was told as no store's and its true end
-  # line as one before the store's last.
+  # A store that begins with a byte-order mark, as an editor that saves UTF-8 with one
+  # writes it, told so at its first line, and the rest read as if the mark were not
+  # there, so that its header and its end line are each judged as they are.
   defp marked([{<<0xEF, 0xBB, 0xBF, first::binary>>, 1} | rest]),
     do:
       {[
@@ -991,32 +873,26 @@ defmodule Logex.Retain do
   defp begun(first) when first in @headers, do: first
   defp begun(_first), do: @header
 
-  # RV-5's review: the header's problems at the line judged as the store's end line, or
-  # after it, which only a store cut inside its first two lines has, not told, that line
-  # told once as the store's last and every problem in line order, where a cut inside the
-  # second line told it twice and a cut after the first told the second before it.
+  # The header's problems at the line judged as the store's end line, or after it, which
+  # only a store cut inside its first two lines has, not told: that line is told once,
+  # as the store's last.
   defp before_end(problems, nil), do: problems
   defp before_end(problems, last), do: for({n, _} = problem <- problems, n < last, do: problem)
 
-  # Decision 355: a store of version 2 ends with its end line, `end <count> lines`, the
-  # count every line it has, the header and the end line among them; its lines before it
-  # are the store's, and a last line that is no end line, or whose count is not the
-  # store's, is a problem of its line, the store refused whole, so that a store cut short
-  # anywhere is never read short (see the head of this module). The last line of such a
-  # store is judged as its end line alone, so that a line a cut left half is told once,
-  # its number given back, nil for a store judged by version 1's rule. A store of version
-  # 1 has no end line and is read as it was. The end line's own problem and those of the
-  # empty lines after it come apart, so that the naming lines wait for the count alone
-  # (naming/3, decision 538), an empty line after an end line whose count reads told
-  # beside them (RV-28's review).
+  # A store of version 2 or later ends with its end line (decision 355): its lines
+  # before it are the store's, and a last line that is no end line, or whose count is
+  # not the store's, is a problem of its line, the store refused whole. The last line of
+  # such a store is judged as its end line alone, so that a line a cut left half is told
+  # once, its number given back, nil for a store judged by version 1's rule, which has
+  # none. The end line's own problem and those of the empty lines after it come apart,
+  # so that the naming lines wait for the count alone (naming/3).
   defp ended([{header, 1} | _rest] = lines) when header in @ending,
     do: trailing(Enum.reverse(lines), [], header)
 
   defp ended(lines), do: {lines, [], [], nil}
 
-  # RV-5 (b3-store-image-10): an empty line after the last a store holds, which a hand
-  # edit's editor may leave, told as what it is, the line before it judged as the end
-  # line, where it was told as a store cut short.
+  # An empty line after the last a store holds, which a hand edit's editor may leave,
+  # told as what it is, the line before it judged as the end line.
   defp trailing([{"", n} | rest], empty, header) when rest != [],
     do: trailing(rest, [n | empty], header)
 
@@ -1033,10 +909,8 @@ defmodule Logex.Retain do
 
   defp ending(["end", count, "lines"], text, n, _header), do: counted(number(count), text, n)
 
-  # Decision 417 (RV-13): the remedy says that a cold start copies the store first, under
-  # the next of its numbered copies (decision 418), and then writes over it, where it
-  # warned the operator to copy it aside first; since decision 530 (RV-26) naming the
-  # store's own header, `logex retain 3` or `logex retain 2`.
+  # The remedy says that a cold start copies the store first and then writes over it
+  # (decision 417), and names the store's own header.
   defp ending(_other, text, n, header),
     do: [
       {n,
@@ -1064,12 +938,9 @@ defmodule Logex.Retain do
          "count of lines a whole number"}
     ]
 
-  # Decision 410 (RV-13): a store's lines end with LF, CRLF or a lone CR alike, as B8 has
-  # the source's and a configuration file's readers read them (`Logex.Lexer`,
-  # `Logex.Configuration.Text`), so that a store a hand edit saved with CRLF line ends,
-  # or a lone CR's, is read as the store it is, where since RV-5 it was refused at its
-  # first line holding a carriage return; the runner writes LF. `\r\n` is one line end,
-  # the longest of the three where they meet, and `\r\r\n` two, a line left empty between
+  # A store's lines end with LF, CRLF or a lone CR alike, as the source's and a
+  # configuration file's readers read them (decision 410). `\r\n` is one line end, the
+  # longest of the three where they meet, and `\r\r\n` two, a line left empty between
   # them, as the lexer reads it.
   defp lines(text), do: String.split(text, ["\r\n", "\r", "\n"])
 
@@ -1120,14 +991,11 @@ defmodule Logex.Retain do
 
   defp configuration(["configuration", name, "written", time], _text, name), do: time_lines(time)
 
-  # Decision 545 (RV-29): a store of another configuration, as a renamed one's is, starts
-  # only cold, its refusal ending with the full way out (way_out/1), the copy among it,
-  # where it ended "start it with start: :cold to start over it". Both names quoted as a
-  # refusal quotes any text, at most 60 bytes (`Logex.Refusal`), this configuration's own
-  # among them since RV-29's review, so that the line keeps the way out within the 1,000
-  # bytes `Logex.Refusal` shows of a line, where a name of some 650 bytes or more, which a
-  # configuration may have, pushed it past them and the refusal told it nowhere
-  # (decision 574, the name cut at 60 bytes).
+  # A store of another configuration, as a renamed one's is, starts only cold, its
+  # refusal ending with the way out (way_out/1). Both names are quoted as a refusal
+  # quotes any text, at most 60 bytes (`Logex.Refusal`), this configuration's own among
+  # them, so that the line keeps the way out within the 1,000 bytes `Logex.Refusal`
+  # shows of a line (decision 574).
   defp configuration(["configuration", stored, "written", time], _text, name),
     do:
       [
@@ -1164,10 +1032,9 @@ defmodule Logex.Retain do
   defp utc({:ok, at, 0}), do: at
   defp utc(_other), do: nil
 
-  # Each line after the header: a global, a trigger, an instance, or one of the instance's
-  # lines, a kind or a value. Since RV-5 (b3-store-image-10) a comment, `//` or `#`, a tab
-  # and a byte no store holds are each told as what they are, where a line holding one
-  # was told as a line of no shape, or as one that comes before any instance's lines.
+  # Each line after the header: a global, a trigger, an instance, or one of the
+  # instance's lines, a kind or a value. A comment, `//` or `#`, a tab and a byte no
+  # store holds are each told as what they are.
   defp line({<<"//", _::binary>> = text, n}, acc), do: problem(acc, n, commented(text))
   defp line({<<"#", _::binary>> = text, n}, acc), do: problem(acc, n, commented(text))
 
@@ -1208,26 +1075,19 @@ defmodule Logex.Retain do
 
   defp line(["instance", name, program], at, acc), do: instance(name, program, at, acc)
 
-  # Decision 517 (c), RV-21: the program that wrote the store, its resource's digest and a
-  # program type's, each once, each digest 32 lowercase hexadecimal digits, as encode/3
-  # writes it; a word that is no path, having no `.`, so that no instance's line is one.
-  # Each is read wherever it stands, as a global's and a trigger's line are, a line's kind
-  # its first word; and a type's name is any name, as an `instance` line's is, `ton` and
-  # `end` naming types a configuration may hold. Since RV-21's review a store that
-  # names a program type names its resource too (resourced/1), so that a store whose
-  # `resource` line a hand edit took away is refused, where it was read and warned that the
-  # configuration's lines differed, which nothing said.
-  # Decision 641 (RV-34): in a store of `logex retain 4` each digest stands after its
-  # scheme's word, a row of schemes/0 read in any case (any_case/3); in one of version 3 or
-  # 2 it stands alone, MD5's, as it was written (no_digest/3). A line of the other
-  # version's form is told as one that is no line of its store's (no_line/3), in a store
-  # of version 4 with the form that names the scheme and what the writer writes; under a
-  # header this logex does not read, either form is read (naming_forms/1).
-  # Since decision 641's review a scheme's word as a row spells it, as the writer writes
-  # it, is found in the clause's head, a map's key, and only another looked for again in
-  # lowercase (any_case/3), so that a store the runner wrote pays for its scheme no call
-  # a line, where a look-up of the table, a lowercasing and the row's word compared with
-  # the writer's cost a naming line some 24 reductions, one of version 3 some 19.
+  # The program that wrote the store, its resource's digest and a program type's, each
+  # once; `resource` and `program` are no path, having no `.`, so that no instance's
+  # line is one. Each is read wherever it stands, as a global's and a trigger's line
+  # are, a line's kind its first word; and a type's name is any name, as an `instance`
+  # line's is, `ton` and `end` naming types a configuration may hold. In a store of
+  # `logex retain 4` each digest stands after its scheme's word, a row of schemes/0 read
+  # in any case; in one of version 3 or 2 it stands alone, MD5's (no_digest/3). A line
+  # of the other version's form is told as one that is no line of its store's
+  # (no_line/3); under a header this logex does not read, either form is read
+  # (naming_forms/1). A scheme's word as a row spells it, as the writer writes it, is
+  # found in the clause's head, a map's key, and only another looked for again in
+  # lowercase (any_case/3), so that a store the runner wrote pays no call a line for its
+  # scheme.
   defp line(["resource", word, digest], at, %{naming: naming, rows: rows} = acc)
        when naming != :plain and is_map_key(rows, word),
        do: by_entered(digested(:erlang.map_get(word, rows), digest), :schemed, :resource, at, acc)
@@ -1247,10 +1107,10 @@ defmodule Logex.Retain do
        when naming != :schemed,
        do: by_entered(digested(plain, digest), :plain, :resource, at, acc)
 
-  # Decision 604 (RV-34): the digest of a store of `logex retain 4`'s value lines, read
-  # wherever it stands, once, as the naming lines are; one that does not read told as
-  # itself, and the store not told also that it holds none; one in a store of another
-  # version told so, which holds none.
+  # The digest of a store of `logex retain 4`'s value lines, read wherever it stands,
+  # once, as the naming lines are; one that does not read told as itself, and the store
+  # not told also that it holds none; one in a store of another version told that it
+  # holds none.
   defp line(["digest", word, digest], at, %{sealed: true, rows: rows} = acc)
        when is_map_key(rows, word),
        do: sealed_entered(digested(:erlang.map_get(word, rows), digest), at, acc)
@@ -1309,9 +1169,8 @@ defmodule Logex.Retain do
   defp line(["program" | _words], {text, n}, acc),
     do: problem(unread_by(acc, :program), n, no_line(text, "program", acc.naming))
 
-  # Decision 355: an end line anywhere but last, which no path is, having no `.`; and since
-  # RV-5's review one in a store not judged by version 2's rule, its header not `logex
-  # retain 2`, told so, where its last line was told as one before the store's last.
+  # An end line anywhere but last, which no path is, having no `.` (decision 355); and
+  # one in a store whose header is of no version that ends with one, told so.
   defp line(["end", _count, "lines"], {text, n}, %{ended: true} = acc),
     do:
       problem(
@@ -1321,13 +1180,11 @@ defmodule Logex.Retain do
           "line"
       )
 
-  # RV-26's review and decision 536 (RV-27): in a store whose first line takes no end
-  # line, a header this logex does not read or `logex retain 1`, an end line is told as one
-  # of either header that takes one, `logex retain 3`, which the runner writes since
-  # decision 530, or `logex retain 2`, which it wrote before, one message for every such
-  # header, where it named version 2 alone, so that a hand edit of a version 3 store, its
-  # header mistyped or made `logex retain 1`, is not pointed at version 2's, which would
-  # read its digests as RV-21's and warn that its text differs though nothing does.
+  # In a store whose first line takes no end line, a header this logex does not read or
+  # `logex retain 1`, an end line is told as one of the headers that take one, one
+  # message for every such header, so that a hand edit of a later store, its header
+  # mistyped or made `logex retain 1`, is not pointed at version 2's, which would read
+  # its digests as of its texts' bytes (decision 536).
   defp line(["end", _count, "lines"], {text, n}, acc),
     do:
       problem(
@@ -1354,18 +1211,16 @@ defmodule Logex.Retain do
           "`instance <name> <program type>`, `<path> <kind>` or `<path> <type> <value>`"
       )
 
-  # Decision 641's review: in a store of `logex retain 4` a line of no shape is told the
-  # digest line's form too, which it may be, its words not one space apart, where since
-  # decision 604 the list named the naming lines alone; a store of another version holds
-  # no digest line.
+  # In a store of `logex retain 4` a line of no shape is told the digest line's form
+  # too, which it may be, its words not one space apart; a store of another version
+  # holds no digest line.
   defp sealing_form(:schemed), do: "`#{form(:schemed, "digest")}`, "
   defp sealing_form(_plain), do: ""
 
-  # A `resource`, a `program` or a `digest` line that is not its form, the form its store's
-  # version gives (form/2): and since decision 641 (RV-34), in a store of `logex retain 4`,
-  # told that each digest names its scheme, with the line as the writer writes it, so that
-  # a line of version 3's form, `resource <digest>`, a hand's or a script's, is told what
-  # to add.
+  # A `resource`, a `program` or a `digest` line that is not its form, the form its
+  # store's version gives (form/2): in a store of `logex retain 4`, told that each
+  # digest names its scheme, with the line as the writer writes it, so that a line of
+  # version 3's form is told what to add.
   defp no_line(text, kind, :schemed),
     do:
       "#{quoted(text)} is no #{kind}'s line of a store of `#{@header}`, which names each " <>
@@ -1389,26 +1244,19 @@ defmodule Logex.Retain do
       "#{quoted(text)} names the scheme #{quoted(word)}, which this logex does not read: " <>
         "it reads #{listed(Enum.map(schemes(), &"`#{word(&1)}`"))}"
 
-  # Decision 641's review: the schemes named as the header's refusal names the versions,
-  # each but the last after a comma and the last after `and`, where a second row would
-  # have been joined by commas alone.
+  # The schemes named as the header's refusal names the versions, each but the last
+  # after a comma and the last after `and`.
   defp listed([one]), do: one
   defp listed(words), do: Enum.join(Enum.drop(words, -1), ", ") <> " and " <> List.last(words)
 
   defp problem(acc, n, message), do: %{acc | problems: [{n, message} | acc.problems]}
 
-  # RV-21's review: a store that names its writer's program types names its resource
-  # too, a problem of the first `program` line where it does not, as the reader read it.
-  # The line is the three words the reader took it as, each one space apart. Since
-  # decision 544 (RV-29) it is told only once the count reads, as 535's and 539's are
-  # (naming/3), where it was told beside an end line that does not read since RV-21's
-  # review, the cut-short message beside it so that the way out was told twice: a cut
-  # keeps the `resource` line, which comes before every `program` line the runner writes,
-  # so only a hand edit makes this store, and one rule for the three partial forms tells
-  # a store miscounted or cut short its end line alone, and this refusal at the next try,
-  # once the count reads. A `resource` line that does not read holds it back, the line it
-  # says is missing perhaps that one mistyped; a second `program` line that does not read,
-  # beside one that does, does not (RV-28's review).
+  # A store that names its writer's program types names its resource too, a problem of
+  # the first `program` line where it does not, as the reader read it: three words, each
+  # one space apart (decision 531), told only once the count reads (naming/3, decision
+  # 544). A `resource` line that does not read holds it back, the line it says is
+  # missing perhaps that one mistyped; a second `program` line that does not read,
+  # beside one that does, does not.
   defp resourced(%{by: %{resource: nil}, unread_by: %{resource: true}} = acc, _lines), do: acc
 
   defp resourced(%{by: %{resource: nil}} = acc, lines) do
@@ -1606,11 +1454,10 @@ defmodule Logex.Retain do
     once(acc, key, at, &put_entry(kind, name, entry, &1))
   end
 
-  # Decision 517 (c), RV-21: a digest, as encode/3 writes one, and since decision 641
-  # (RV-34) by its scheme's row, so many lowercase hexadecimal digits, `{:ok, row,
-  # digest}`; one that is not its row's form `{:error, row, digest}`, told the form its row
-  # gives (no_digest/3), with the row, by which a digest line mistyped is told the digest
-  # its lines give (unsealed/3).
+  # A digest, as encode/3 writes one, by its scheme's row, so many lowercase hexadecimal
+  # digits, `{:ok, row, digest}`; one that is not its row's form `{:error, row,
+  # digest}`, told the form its row gives (no_digest/3), with the row, by which a digest
+  # line mistyped is told the digest its lines give (unsealed/3).
   defp digested({_word, _function, digits} = row, digest) when byte_size(digest) == digits,
     do: hex(Base.decode16(digest, case: :lower), row, digest)
 
@@ -1656,10 +1503,9 @@ defmodule Logex.Retain do
   defp sealed_entered({:typo, row}, {text, n}, acc),
     do: unread_digest(acc, n, no_line(text, "digest", :schemed), row, :typo)
 
-  # Decision 685 (RV-36): a `digest` line that reads after one that does not is told at
-  # once, as naming what the first names, so that the first is told alone and the operator
-  # removes one line and mends the other in one repair, where it was kept from the first's
-  # place and not told, so that the line the refusal gave, written in, left two.
+  # A `digest` line that reads after one that does not is told at once, as naming what
+  # the first names, so that the operator removes one line and mends the other in one
+  # repair (decision 685).
   defp sealed_entered(
          {:ok, _row, _digest},
          {text, n},
@@ -1667,9 +1513,9 @@ defmodule Logex.Retain do
        ),
        do: problem(acc, n, named_already(text, first))
 
-  # Decision 701 (RV-37): a `digest` line that reads after one of a scheme this logex does
-  # not read is told too, where the first alone was told, with the way out as the one thing
-  # to do: where its digest is the value lines', the first is told to be removed.
+  # A `digest` line that reads after one of a scheme this logex does not read is told
+  # too, with the way out as the one thing to do: where its digest is the value lines',
+  # the first is told to be removed (decision 701).
   defp sealed_entered({:ok, row, digest}, {text, n}, %{unschemed: first} = acc)
        when first != nil,
        do: judged_second(summed(acc), {row, digest}, {text, n}, first)
@@ -1694,11 +1540,11 @@ defmodule Logex.Retain do
 
   defp kept_by(false, _first), do: ""
 
-  # Decision 684 (RV-36): where logex can tell that a `digest` line whose word it does not
-  # read is this store's own, the line is a hand's typo and no later logex's: its words
-  # swapped, the second a scheme's, `digest <digest> md5`, or its digest the value lines'
-  # by a scheme logex reads, `digest mb5 <digest>`. Any other is a scheme logex does not
-  # read, as before.
+  # Where logex can tell that a `digest` line whose word it does not read is this
+  # store's own, the line is a hand's typo and no later logex's (decision 684): its
+  # words swapped, the second a scheme's, `digest <digest> md5`, or its digest the value
+  # lines' by a scheme logex reads, `digest mb5 <digest>`. Any other is a scheme logex
+  # does not read.
   defp mistyped({:unknown, _word} = unknown, digest, %{rows: rows} = acc),
     do: own_swapped(swapped(unknown, digest, rows), digest, acc)
 
@@ -1722,10 +1568,10 @@ defmodule Logex.Retain do
 
   defp sealed_judged({read, acc}, at), do: sealed_entered(read, at, acc)
 
-  # Decision 684 (RV-36): the two words of a digest written the wrong way round, the second
-  # a scheme this logex reads: `{:swapped, row, digest}`, the digest the first word. A
-  # naming line's digest is of a program's text, which the store's reader does not have, so
-  # only its swapped words tell it as the store's own (PLAN.md's RV-36, question 5).
+  # The two words of a digest written the wrong way round, the second a scheme this
+  # logex reads: `{:swapped, row, digest}`, the digest the first word. A naming line's
+  # digest is of a program's text, which the store's reader does not have, so only its
+  # swapped words tell it as the store's own (decision 684).
   defp swapped({:unknown, first} = unknown, second, rows),
     do: swapped_to(Map.fetch(rows, String.downcase(second)), first, unknown)
 
@@ -1734,11 +1580,10 @@ defmodule Logex.Retain do
   defp swapped_to({:ok, row}, first, _unknown), do: {:swapped, row, first}
   defp swapped_to(:error, _first, unknown), do: unknown
 
-  # Decision 604 (RV-34), since RV-34's second host lane's review: the first digest
-  # line that does not read, kept to be told once the store's other lines are judged
-  # (unsealed/3), with the digest its lines give, and the way out where its fault is no
-  # typo (kept/3), where nothing else is wrong; one after another digest line told as
-  # itself at once.
+  # The first digest line that does not read, kept to be told once the store's other
+  # lines are judged (unsealed/3), with the digest its lines give, and the way out where
+  # its fault is no typo (kept/3), where nothing else is wrong; one after another digest
+  # line told as itself at once.
   defp unread_digest(%{digest: nil} = acc, n, message, row, fault),
     do: %{acc | digest: {:unread, n, message, row, fault}}
 
@@ -1780,11 +1625,9 @@ defmodule Logex.Retain do
         &%{&1 | by: put_by(key, digest, by_of(&1.by)), schemed: Map.put(&1.schemed, key, word)}
       )
 
-  # RV-27's review: a `resource` or `program` line that does not read, its digest none or
-  # its words not the line's, told as itself, and the store not told also that it names
-  # no resource (resourced/1) or none (naming/3), which it may name once that line is
-  # mended: decision 535 refuses a store with neither line, and decision 531 one that names
-  # a type and no resource, where such a line is one.
+  # A `resource` or `program` line that does not read, told as itself, and the store not
+  # told also that it names no resource (resourced/1) or none (naming/3), which it may
+  # name once that line is mended.
   defp unread_by(acc, kind), do: %{acc | unread_by: Map.put(acc.unread_by, kind, true)}
 
   defp by_kind({:program, _name}), do: :program
