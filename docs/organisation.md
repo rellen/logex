@@ -17936,6 +17936,29 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      `ArgumentError`, naming the entry, for the two, an array's size among the integers.
      `-0.0` stays written as `0.0`, documented. Not taken: left as built, documented.
 
+718. **Six readings kept (RV-51),** those decision 705 and RV-42 left open and built, put
+     to the maintainer: (1) a step of an edit taken while the runner is tripped whose store
+     write fails, or is cut at its limit, is taken and answered `{:ok, report}`, the
+     failure told by `status/1` and to the subscribers; (2) a cancel from the accept, which
+     changes nothing, writes nothing; (3) a `retain` taken away, a retained global or
+     instance taken out, and an instance made another program type each stop retaining a
+     value, so that the step copies the store first (decision 714); (4) the copy is of the
+     store on disk, without the values a failed write never put there; (5) with no store on
+     disk, the step writes one, and no copy is made or owed; (6) a program edited by hand
+     after it was handed in and checked (decision 190) is trusted. IEC 61131-3 covers none
+     of them.
+
+     **Taken: all kept** (the maintainer, 2027-01-01).
+
+719. **A storage bit written through a tag subscript (RV-51),** RV-42's reading 4: beside
+     `ons w[0]`, the storage-bit warning says "`ote` writes `w[0]`" of `ote w[i]`, which
+     writes it only where `i` is 0; decision 715 mended `ote w.[n]` alone.
+
+     **Taken: may write** (the maintainer, 2027-01-01): the warning says so of each write
+     through a tag subscript, of an element, `move x w[i]`, or of a bit of one, `ote
+     w[i].3`, a `cal`'s output among them. A write by literals, or of a word whole, keeps
+     `writes`. Not taken: `writes`, as built.
+
 ---
 
 ## 8. Sources, and what is unverified

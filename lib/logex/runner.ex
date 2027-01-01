@@ -9,8 +9,8 @@ defmodule Logex.Runner do
   # 465, 466, 467, 468, 469, 470, 472, 473, 474, 475, 482, 483, 484, 485, 486, 487, 488,
   # 489, 490, 491, 492, 493, 495, 497, 500, 501, 502, 503, 504, 507, 508, 509, 510, 517,
   # 518, 527, 528, 530, 531, 532, 533, 534, 535, 537, 539, 540, 543, 544, 545, 573, 600,
-  # 603, 604, 641, 658, 659, 660, 663, 664, 668, 670, 677, 682, 684, 705, 707, 712 and
-  # 714.
+  # 603, 604, 641, 658, 659, 660, 663, 664, 668, 670, 677, 682, 684, 705, 707, 712, 714
+  # and 718.
   @moduledoc """
   The wall-clock runner: a process that runs 1 configuration on a clock, through the devices
   that its points are bound to.
@@ -595,8 +595,7 @@ defmodule Logex.Runner do
 
   So what an edit step changed while tripped, such as a count that it newly retains, survives
   a power cut. The step is taken and answered `{:ok, report}` also when the write fails or is
-  cut off. A `cancel/1` from the accept changes nothing and writes nothing. These last 2
-  rules are provisional.
+  cut off. A `cancel/1` from the accept changes nothing and writes nothing.
 
   A step of an edit, taken while tripped, can stop retaining a value. This happens when it
   removes a `retain`, or a retained tag, global or instance. It also happens when an instance

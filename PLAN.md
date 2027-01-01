@@ -27526,6 +27526,8 @@ change; no rule, behaviour or assertion.
   2. *A cancel from the accept,* which changes nothing. (a) Writes none; (b) writes, so
      that a trip's write that failed is tried again.
 
+  *(2027-01-01: answered, each (a), decision 718.)*
+
 **RV-42 as built** (2026-12-25, branch `rv42` over `2771fef`): decisions 714 and 715, one
 defect and stale pages. Each rule has a test that a mutant of it turns red.
 
@@ -27559,6 +27561,8 @@ defect and stale pages. Each rule has a test that a mutant of it turns red.
      destination then made an integer over a real source. (a) Trusted, the scan raising
      Erlang's error as before; (b) a check of each result, a cost on every scan. A `sqrt`
      so edited raises logex's message.
+
+  *(2027-01-01: answered: 1, 2, 3 and 5 each (a), decision 718; 4 (b), decision 719.)*
 - *Found, not fixed:* a program edited by hand so that `real_to_int` or a truncation
   writes into a real passes the check, holds an integer in a real, and its next scan is
   refused as a state outside its type.
@@ -27569,6 +27573,15 @@ which stalled the runner for seconds at each step; a literal where an instructio
 `nil` after a step that found no store file, though a start had made a copy; and the
 hand-in check reads a `cal`'s block once a `cal`, 38 ms for 2,000 `cal`s of a block of
 1,000 members.
+
+**RV-51 as built** (2027-01-01, branch `rv51` over `5a4861b`): the maintainer's answers
+to the seven readings of decision 705 and RV-42. Decision 718 keeps six as built.
+
+- *719*: the storage-bit warning says `may write` of each write through a tag subscript,
+  an element's or a bit of one's, a `cal`'s output among them (`Logex.Warnings`). A
+  configuration's storage-bit warning said so already. Pinned values changed: the
+  warning's text in `tag_subscript_test.exs`, and two examples, on the warnings and the
+  bitwise instructions pages.
 
 **RV-25 as built** (2026-12-23, branch `rv25` over `afa9694`). A move: no rule, message
 or public function changes, and no test is added, removed or renamed.

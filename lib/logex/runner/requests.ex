@@ -251,9 +251,9 @@ defmodule Logex.Runner.Requests do
   # of the resource as the step leaves it, synchronously and as a trip's write is made and
   # reported (Store.kept_store/2), so that what it changed, a count it newly retains among
   # it, survives a power cut; a write that fails or is cut changes neither the step, which
-  # is taken, nor its answer (provisional). A step that changes the resource writes: test,
+  # is taken, nor its answer (decision 718). A step that changes the resource writes: test,
   # untest, assemble, and a cancel from an untest, which prunes; a cancel from the accept
-  # changes nothing and writes none (provisional). While running the period writes, and a
+  # changes nothing and writes none (decision 718). While running the period writes, and a
   # step writes none; with no store there is none to write (Store.kept_store/2). Decision
   # 714: where the step stops retaining a value `held`, the resource before it, retained,
   # the store as it stands is owed a `.dropped.<n>` copy before the write

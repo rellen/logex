@@ -383,7 +383,7 @@ changes the scan of the next pulse.
 
 | Part | Rule |
 |---|---|
-| Message | `` `<mnemonic>` writes `<bit>`, the storage bit of the `<one-shot>` on line <n>: the one-shot then fires on the wrong scans ``, or `in this rung` in place of `on line <n>`. For a write of a bit with its number in a tag, `may write` is in place of `writes`. |
+| Message | `` `<mnemonic>` writes `<bit>`, the storage bit of the `<one-shot>` on line <n>: the one-shot then fires on the wrong scans ``, or `in this rung` in place of `on line <n>`. For a write through a tag subscript, or of a bit with its number in a tag, `may write` is in place of `writes`. |
 | Cause | An instruction that is not the one-shot, and that can write its storage bit. That is a write of any kind: an `ote`, an `otl`, an `otu`, or a write of the word of the bit. It is also a write through a tag that can write the storage bit. |
 | `<one-shot>` | `ons`, `osr` or `osf` |
 | Order | Each such write gets the warning, before the one-shot in the text or after it. |
@@ -1003,8 +1003,8 @@ $ mix run warnings-writes.exs
       22  xic stop ote edges[i,1]
       23  xic start ons flags[1].3 ote motor
       24  xic stop ote flags[i].3
-    line 22: warning: `ote` writes `edges[1,1]`, the storage bit of the `ons` on line 21: the one-shot then fires on the wrong scans
-    line 24: warning: `ote` writes `flags[1].3`, the storage bit of the `ons` on line 23: the one-shot then fires on the wrong scans
+    line 22: warning: `ote` may write `edges[1,1]`, the storage bit of the `ons` on line 21: the one-shot then fires on the wrong scans
+    line 24: warning: `ote` may write `flags[1].3`, the storage bit of the `ons` on line 23: the one-shot then fires on the wrong scans
 ```
 
 ### Cases 29 to 43: 2 writes with no warning
