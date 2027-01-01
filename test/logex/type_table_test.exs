@@ -511,6 +511,14 @@ defmodule Logex.TypeTableTest do
              ) == [0, 0]
     end
 
+    # `lamp` is a coil's, which writes its bool into the whole instance, a line more.
+    defp coil_on("lamp"),
+      do:
+        "\n`motor`'s `ote` on line 6 writes a bool into `lamp`, an rto, which is no bool, " <>
+          "integer or bit-string type: `motor` was edited by hand after it compiled"
+
+    defp coil_on(_read), do: ""
+
     # Decision 169: no text declares a var_input or var_output that holds an instance, so a
     # program edited by hand to hold one is the host's mistake, one ArgumentError at the
     # check, never a diagnostic, connected or not, whatever it is connected to.
@@ -525,7 +533,7 @@ defmodule Logex.TypeTableTest do
         assert raised(fn -> Configuration.check(plant(edited, member, to)) end) ==
                  "`motor`'s #{section(member)} `#{member}` holds an rto, which no text " <>
                    "declares: an instance is the program's own, declared with `var`, so " <>
-                   "`motor` was edited by hand after it compiled"
+                   "`motor` was edited by hand after it compiled" <> coil_on(member)
       end
 
       both = %{motor | tags: motor.tags |> Map.update!("run", rto) |> Map.update!("lamp", seal)}
@@ -543,7 +551,7 @@ defmodule Logex.TypeTableTest do
             )
           ] do
         assert raised(fn -> check.(plant(both, "run", "g")) end) =~
-                 ~r/\A`motor`'s var_output `lamp` holds an instance of `seal`, which no text declares: .*\n`motor`'s var_input `run` holds an rto, which no text declares: .*hand after it compiled\z/
+                 ~r/\A`motor`'s var_output `lamp` holds an instance of `seal`, which no text declares: .*\n`motor`'s var_input `run` holds an rto, which no text declares: .*hand after it compiled\n`motor`'s `ote` on line 6 writes a bool into `lamp`, an instance of `seal`, which is no bool, integer or bit-string type: .*hand after it compiled\z/
       end
 
       # From a configuration file's text against the programs given as data too.

@@ -657,6 +657,8 @@ defmodule Logex.Runtime do
     (`Logex.Program.units/1`)
   - `reals`, `arrays` or `retained` that are not those of the tags
   - a bitwise instruction whose destination has no type that it can compute in
+  - an instruction that writes a value into a type of another kind, for example a
+    `real_to_int` whose destination was made a real
   - a struct where a map must be, such as a `Date` or a `Time` as the tags, blocks, arrays,
     units or reals of the program
   - a tag of the table, or of the table of a held body, that is no `%Logex.Tag{}`, such as

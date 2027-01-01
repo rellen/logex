@@ -1028,6 +1028,339 @@ defmodule Logex.RealTest do
     end
   end
 
+  # So is every other value: an integer, a bit string or a bool goes into no real, but where
+  # a `move` or a `cal` makes it one, an integer or a bit string into no bool, and none into
+  # a whole instance or array. Each was held there, and the next scan refused the state as
+  # outside its type.
+  describe "a program edited by hand never writes a value into a type of another kind" do
+    @kinds "var go bool\nvar a real 2.5\nvar i int 7\nvar t bool\nvar w word\nvar at dint\n" <>
+             "var g gate\nvar gs gate[2]\nvar tm ton\nvar c ctu\n"
+
+    defp gate do
+      {:ok, half} =
+        Logex.compile("function_block half\nvar_output y real\nmove 1 y", name: "half")
+
+      {:ok, gate} =
+        Logex.compile(
+          "function_block gate\nvar_input f bool\nvar_input x real\nvar_output y real\n" <>
+            "var_output n int\nvar h half\nvar m int\ncal h y\nreal_to_int x n\nmove n m",
+          name: "gate",
+          types: [half]
+        )
+
+      [half, gate]
+    end
+
+    defp kinds(text), do: program(@kinds <> text, gate())
+
+    # The instruction on line `line` with its operands replaced, as a hand edit replaces one.
+    defp operands(program, line, operands) do
+      rungs =
+        for {:rung, elements} <- program.rungs do
+          {:rung, Enum.map(elements, &given(&1, line, operands))}
+        end
+
+      %{program | rungs: rungs}
+    end
+
+    defp given({symbol, line, _}, line, operands), do: {symbol, line, operands}
+    defp given(other, _line, _operands), do: other
+
+    defp into(mnemonic, value, destination, which, line \\ 12) do
+      "`p`'s `#{mnemonic}` on line #{line} writes #{value} into #{destination}, #{which}: `p` was " <>
+        "edited by hand after it compiled"
+    end
+
+    @no_number "which is no integer or bit-string type"
+    @no_bits "which is no bool, integer or bit-string type"
+
+    # The defect as PLAN.md records it, with a truncation and a conversion to a bit string.
+    test "a conversion or a truncation to an integer or a bit string into a real" do
+      for {from, mnemonic, d, value} <- [
+            {"a", "real_to_int", "int", "an integer"},
+            {"a", "real_trunc_int", "int", "an integer"},
+            {"i", "int_to_dint", "dint", "an integer"},
+            {"w", "word_to_int", "int", "an integer"},
+            {"i", "int_to_word", "word", "a bit string"}
+          ] do
+        compiled = kinds("var d #{d}\n#{mnemonic} #{from} d")
+        assert Logex.Program.edited_by_hand(compiled) == []
+
+        refused(retyped(compiled, :real), [into(mnemonic, value, "`d`, a real", @no_number)])
+        refused(retyped(compiled, :bool), [into(mnemonic, value, "`d`, a bool", @no_number)])
+      end
+    end
+
+    test "a coil's or a one-shot's bool into a real, each bit it writes" do
+      for mnemonic <- ~w(ote otl otu ons) do
+        compiled = kinds("var d bool\n#{mnemonic} d")
+        refused(retyped(compiled, :lreal), [into(mnemonic, "a bool", "`d`, an lreal", @no_bits)])
+      end
+
+      for mnemonic <- ~w(osr osf) do
+        compiled = kinds("var d bool\nvar e bool\n#{mnemonic} d e")
+
+        refused(compiled |> retyped(:real) |> retyped("e", :real), [
+          into(mnemonic, "a bool", "`d`, a real", @no_bits, 13),
+          into(mnemonic, "a bool", "`e`, a real", @no_bits, 13)
+        ])
+      end
+
+      # Held as 0 or 1, which an integer and a bit string hold too.
+      for type <- [:int, :word] do
+        assert Logex.Program.edited_by_hand(retyped(kinds("var d bool\note d"), type)) == []
+      end
+    end
+
+    test "a `move`'s integer or bit string into a bool, and never one into a real" do
+      compiled = kinds("var d int\nmove i d")
+      refused(retyped(compiled, :bool), [into("move", "an integer", "`d`, a bool", @no_number)])
+      assert Logex.Program.edited_by_hand(retyped(compiled, :real)) == []
+
+      compiled = kinds("var d word\nmove w d")
+      refused(retyped(compiled, :bool), [into("move", "a bit string", "`d`, a bool", @no_number)])
+
+      compiled = kinds("var d int\nmove 5 d")
+      refused(retyped(compiled, :bool), [into("move", "an integer", "`d`, a bool", @no_number)])
+
+      # 0 and 1 are a bool's values.
+      assert Logex.Program.edited_by_hand(retyped(kinds("var d int\nmove 1 d"), :bool)) == []
+    end
+
+    test "into a whole instance or array, and into an element of a tag that is no array" do
+      compiled = kinds("var d int\nmove i d")
+      ton = Logex.FbType.builtins()["ton"]
+
+      for {type, shown} <- [
+            {ton, "a ton"},
+            {{:block, "gate"}, "an instance of `gate`"}
+          ] do
+        edited = retyped(compiled, type)
+        refused(edited, [into("move", "an integer", "`d`, #{shown}", @no_number)])
+      end
+
+      element = {:element, 12, "i", [1], "i[1]"}
+
+      refused(operands(kinds("var d bool\note d"), 12, [element]), [
+        into("ote", "a bool", "`i[1]`", "whose array is an int, no array")
+      ])
+    end
+
+    test "into an element, one a tag subscripts, and a member at any depth of a block's" do
+      for element <- ["d[1]", "d[at]"] do
+        compiled = kinds("var d int[2]\nreal_to_int a #{element}")
+        edited = retyped(compiled, {:array, :real, [2]})
+        edited = %{edited | arrays: Logex.Program.arrays(edited.tags)}
+
+        refused(edited, [into("real_to_int", "an integer", "`#{element}`, a real", @no_number)])
+      end
+
+      compiled = kinds("var d int\nmove i d")
+
+      # A `move` makes no integer a real in a member, as it does in a tag.
+      for {path, name} <- [{["g", "y"], "g.y"}, {["g", "h", "y"], "g.h.y"}] do
+        edited = operands(compiled, 12, [{:name, 12, "i"}, {:member, 12, path}])
+        refused(edited, [into("move", "an integer", "`#{name}`, a real", @no_number)])
+      end
+
+      edited = operands(compiled, 12, [{:name, 12, "i"}, {:member, 12, ["c", "q"]}])
+      refused(edited, [into("move", "an integer", "`c.q`, a bool", @no_number)])
+    end
+
+    # Found by the review of this check: the member was written into the value's place.
+    test "a member of a tag or an element that is no instance, and a bit of one" do
+      shown = fn name, part, type ->
+        "`#{name}`, #{part} of #{type}"
+      end
+
+      no_members = "which has no members"
+
+      for {rung, mnemonic, value, name, part} <- [
+            {"move 5 d.pv", "move", "an integer", "d.pv", "a member"},
+            {"ote d.r", "ote", "a bool", "d.r", "a member"},
+            {"int_to_dint i d.pv", "int_to_dint", "an integer", "d.pv", "a member"},
+            {"ote d.pv.0", "ote", "a bool", "d.pv.0", "a bit of a member"},
+            {"and t t d.pv.[at]", "and", "a bool", "d.pv.[at]", "a bit of a member"}
+          ] do
+        compiled = kinds("var d ctu\n#{rung}")
+        assert Logex.Program.edited_by_hand(compiled) == []
+
+        for {type, of} <- [int: "an int", real: "a real"] do
+          refused(retyped(compiled, type), [
+            into(mnemonic, value, shown.(name, part, of), no_members)
+          ])
+        end
+
+        whole = {:array, Logex.FbType.builtins()["ctu"], [2]}
+
+        refused(retyped(compiled, whole), [
+          into(mnemonic, value, shown.(name, part, "an array of 2 ctus"), no_members)
+        ])
+      end
+
+      for {rung, mnemonic, value, name, part} <- [
+            {"move 5 d[1].pv", "move", "an integer", "d[1].pv", "a member"},
+            {"move 5 d[at].pv", "move", "an integer", "d[at].pv", "a member"},
+            {"ote d[1].pv.0", "ote", "a bool", "d[1].pv.0", "a bit of a member"}
+          ] do
+        compiled = kinds("var d ctu[2]\n#{rung}")
+        assert Logex.Program.edited_by_hand(compiled) == []
+
+        refused(retyped(compiled, :int), [
+          into(mnemonic, value, "`#{name}`", "whose array is an int, no array")
+        ])
+
+        ints = retyped(compiled, {:array, :int, [2]})
+
+        refused(%{ints | arrays: Logex.Program.arrays(ints.tags)}, [
+          into(mnemonic, value, shown.(name, part, "an int"), no_members)
+        ])
+      end
+
+      # Read, such a member gives no value of a wrong kind.
+      read = kinds("var d ctu\nvar n dint\nmove d.cv n")
+      assert Logex.Program.edited_by_hand(retyped(read, :int)) == []
+    end
+
+    test "a bit of a value that has none, whatever writes it" do
+      for {rung, mnemonic} <- [
+            {"ote d.3", "ote"},
+            {"ote d.[at]", "ote"},
+            {"move t d.3", "move"},
+            {"and t t d.3", "and"},
+            {"not t d.[at]", "not"}
+          ] do
+        compiled = kinds("var d word\n#{rung}")
+        assert Logex.Program.edited_by_hand(compiled) == []
+        name = rung |> String.split() |> List.last()
+
+        for {type, shown} <- [real: "a real", bool: "a bool"] do
+          refused(retyped(compiled, type), [
+            into(mnemonic, "a bool", "`#{name}`, a bit of #{shown}", @no_number)
+          ])
+        end
+      end
+    end
+
+    test "a whole instance or array is no value to copy, by a `move` or into a block" do
+      compiled = kinds("var d int\nmove i d")
+
+      for {source, name, shown} <- [
+            {{:name, 12, "tm"}, "tm", "a ton"},
+            {{:name, 12, "gs"}, "gs", "an array of 2 instances of `gate`"},
+            {{:element, 12, "gs", [1], "gs[1]"}, "gs[1]", "an instance of `gate`"},
+            {{:member, 12, ["g", "h"]}, "g.h", "an instance of `half`"}
+          ] do
+        refused(operands(compiled, 12, [source, {:name, 12, "d"}]), [
+          "`p`'s `move` on line 12 copies `#{name}`, #{shown}, which is no elementary type: " <>
+            "`p` was edited by hand after it compiled"
+        ])
+      end
+
+      compiled = kinds("var d real\nvar n int\ncal g t a d n")
+      ports = for name <- ~w(g tm a d n), do: {:name, 13, name}
+
+      refused(operands(compiled, 13, ports), [
+        "`p`'s `cal` on line 13 copies `tm`, a ton, which is no elementary type: `p` was " <>
+          "edited by hand after it compiled"
+      ])
+    end
+
+    test "by a `cal`, in and out, an element's too" do
+      for instance <- ["g", "gs[1]"] do
+        compiled = kinds("var d real\nvar n int\ncal #{instance} t a d n")
+        assert Logex.Program.edited_by_hand(compiled) == []
+
+        refused(retyped(compiled, "n", :bool), [
+          into("cal", "an integer", "`n`, a bool", @no_number, 13)
+        ])
+
+        for {type, value} <- [int: "an integer", word: "a bit string"] do
+          refused(retyped(compiled, "t", type), [
+            "`p`'s `cal` on line 13 copies #{value} into `gate`'s var_input `f`, a bool, " <>
+              "#{@no_number}: `p` was edited by hand after it compiled"
+          ])
+        end
+
+        # A `cal` makes an integer a real, into its block and out of it.
+        assert Logex.Program.edited_by_hand(retyped(compiled, "a", :int)) == []
+        assert Logex.Program.edited_by_hand(retyped(compiled, "n", :real)) == []
+      end
+    end
+
+    # A block's body is walked as the program is, one that another block runs among them.
+    test "in a block's body, at any depth" do
+      {:ok, top} =
+        Logex.compile(
+          "function_block top\nvar_input x real\nvar g gate\nvar y real\nvar n int\n" <>
+            "cal g 0 x y n",
+          name: "top",
+          types: gate()
+        )
+
+      compiled = program("var k top\ncal k 1.5", [top | gate()])
+      assert Logex.Program.edited_by_hand(compiled) == []
+
+      blocks =
+        Map.update!(compiled.blocks, "gate", fn gate ->
+          %{gate | body: retyped(gate.body, "n", :bool)}
+        end)
+
+      refused(%{compiled | blocks: blocks}, [
+        "`real_to_int` on line 9 of `gate`'s body writes an integer into `n`, a bool, " <>
+          "#{@no_number}: `p` was edited by hand after it compiled"
+      ])
+    end
+
+    # Every instruction that writes, from the compiler's own table, its destination made each
+    # elementary type: refused where the kind is another, restated here, and nowhere else.
+    test "every instruction that writes is held to its destination's kind" do
+      held =
+        for {word, {_symbol, signature}} when is_list(signature) <- Logex.Compiler.instructions(),
+            {{:write, slot}, at} <- Enum.with_index(signature),
+            type <- Logex.Declarations.elementary() do
+          declared =
+            for {{_, slot}, n} <- Enum.with_index(signature),
+                do: "var o#{n} #{concrete(slot)}\n"
+
+          names = Enum.map_join(0..(length(signature) - 1), " ", &"o#{&1}")
+          compiled = program("#{declared}#{word} #{names}")
+          assert {word, Logex.Program.edited_by_hand(compiled)} == {word, []}
+
+          lines = Logex.Program.edited_by_hand(retyped(compiled, "o#{at}", type))
+          assert {word, type, lines == []} == {word, type, takes?(word, slot, kind(type))}
+          word
+        end
+
+      # 6 coils and one-shots, `move`, 8 of arithmetic with `sqrt`, 8 bitwise, 56 integer
+      # conversions, 76 of bit strings, 34 of reals and 16 truncations.
+      assert held |> Enum.uniq() |> length() == 205
+    end
+
+    defp concrete(:any), do: "int"
+    defp concrete(:any_num), do: "int"
+    defp concrete(:any_int), do: "int"
+    defp concrete(:any_real), do: "real"
+    defp concrete(:any_bitwise), do: "word"
+    defp concrete(type), do: Logex.Declarations.word(type)
+
+    defp kind(:bool), do: :bool
+    defp kind(type) when type in [:real, :lreal], do: :real
+    defp kind(type) when type in [:byte, :word, :dword, :lword], do: :bits
+    defp kind(_type), do: :integer
+
+    # `move` makes an integer a real; the rest compute in their destination's type, or write
+    # the one their name gives.
+    defp takes?("move", _slot, kind), do: kind != :bool
+    defp takes?("mod", _slot, kind), do: kind == :integer
+    defp takes?(_word, :any_num, kind), do: kind in [:integer, :real]
+    defp takes?(_word, :any_real, kind), do: kind == :real
+    defp takes?(_word, :any_bitwise, kind), do: kind != :real
+    defp takes?(_word, :bool, kind), do: kind != :real
+    defp takes?(_word, slot, kind) when slot in [:real, :lreal], do: kind == :real
+    defp takes?(_word, _whole, kind), do: kind in [:integer, :bits]
+  end
+
   describe "a real's value from a host (decision 166) and in a state (decision 150)" do
     test "an integer input is stored as the nearest real, only one past the range refused" do
       program =

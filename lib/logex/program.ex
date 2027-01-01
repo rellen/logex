@@ -321,6 +321,10 @@ defmodule Logex.Program do
                 word = Logex.Declarations.conversion(from, to),
                 do: String.to_atom(word)
 
+  # The instructions that write bools, each into every operand they have: the coils and the
+  # one-shots.
+  @coils [:ote, :otl, :otu, :ons, :osr, :osf]
+
   # M5-8 (decisions 147 and 155): the bitwise instructions, which compute in their
   # destination's type too, an integer's or a bit string's, each writing its last operand.
   @bitwise [:and, :or, :xor, :not, :shl, :shr, :rol, :ror]
@@ -428,6 +432,20 @@ defmodule Logex.Program do
   # and since M5-8 the bit strings, which a bitwise instruction computes in too.
   @integers Logex.Declarations.integers()
   @bit_strings Logex.Declarations.bit_strings()
+  @whole @integers ++ @bit_strings
+
+  # The conversions and truncations into an integer or a bit string, each to the kind of
+  # value it writes, whatever its destination is.
+  @to_whole for(
+              from <- Logex.Declarations.convertible() ++ @reals,
+              to <- @whole,
+              word = Logex.Declarations.conversion(from, to),
+              do: {word, to}
+            )
+            |> Enum.concat(for from <- @reals, to <- @integers, do: {"#{from}_trunc_#{to}", to})
+            |> Map.new(fn {word, to} ->
+              {String.to_atom(word), Map.get(%{true: :bit_string}, to in @bit_strings, :integer)}
+            end)
 
   defp computing(type, kind) when type in @integers and kind != :real, do: {:ok, type}
   # M5-10: a real, which the arithmetic computes in, and `sqrt`'s destination always.
@@ -790,9 +808,20 @@ defmodule Logex.Program do
   | An arithmetic instruction whose destination has no integer or real type (`destination/2`), for example one retyped or taken out of the table | 1 line |
   | A bitwise instruction whose destination has no type that it can compute in (`destination/3`) | 1 line |
   | A real written where no real is: by a `move` or arithmetic that reads a real, a conversion to a real or a `cal` | 1 line |
+  | An integer, a bit string or a bool written into a real: by a conversion, a truncation, a coil, `ons`, `osr` or `osf`. A `move` or a `cal` changes the value to a real in a tag or an element, but not in a member | 1 line for each destination |
+  | An integer or a bit string written into a bool, for example by a `move`. The literals 0 and 1 are values of a bool | 1 line |
+  | A value written into a whole instance or array, or a whole instance or array that a `move` or a `cal` copies | 1 line |
+  | A write of a bit of a tag, an element or a member that is not an integer or a bit string, such as `ote w.3` with `w` a real | 1 line |
+  | A write of an element of a tag that is not an array | 1 line |
+  | A write of a member, or of a bit of a member, of a tag or an element that is not an instance, such as `move 5 c.pv` with `c` an int | 1 line |
+  | A `cal` that copies a value into a `var_input` of another kind | 1 line |
   | A `mod` whose destination is a real | 1 line |
   | A literal where an instruction writes, such as `ote 1` | 1 line |
   | An entry of the rungs that is not a rung | 1 line |
+
+  The function does not compare the ranges of 2 integer or bit-string types. So it accepts
+  an `int_to_dint` whose destination was made an `sint`. It also accepts an instruction that
+  writes a tag that the program does not declare.
 
   ## Order and cost
 
@@ -1113,13 +1142,17 @@ defmodule Logex.Program do
 
   defp judged(_other, _at, acc), do: acc
 
-  # A real goes only where a real is, which the compiler holds every write to: a scan of a
-  # program edited by hand that writes one elsewhere computes a float in an integer, or
-  # holds one there, and raised Erlang's error. So each instruction that writes a real,
-  # one that reads a real among them, is held to a real destination, `mod`, which computes
-  # in integers alone, to an integer one, and a `cal` to its block's formals.
-  defp crossed({:move, line, [source, destination]}, {tags, where, types} = at, acc),
-    do: into_real(real?(source, at), :move, line, destination, {tags, where, types}, acc)
+  # A value goes only where its kind is, which the compiler holds every write to. A real
+  # goes only into a real: a scan of a program edited by hand that writes one elsewhere
+  # computes a float in an integer, or holds one there, and raised Erlang's error. So each
+  # instruction that writes a real, one that reads a real among them, is held to a real
+  # destination, `mod`, which computes in integers alone, to an integer one, and a `cal` to
+  # its block's formals. An integer, a bit string or a bool goes into no real, but where a
+  # `move` or a `cal` makes it one, an integer or a bit string into no bool, and none of
+  # them into a whole instance or array, nor either of those into a value's place: a scan
+  # held it there, and the next refused the state as outside its type.
+  defp crossed({:move, line, [source, destination]}, at, acc),
+    do: moved(held(source, at), source, {:move, line}, destination, at, acc)
 
   defp crossed({:mod, line, [_, _, destination] = operands}, {tags, where, _} = at, acc),
     do: remainder(destination(destination, tags, :arithmetic), line, operands, where, at, acc)
@@ -1132,10 +1165,79 @@ defmodule Logex.Program do
   defp crossed({symbol, line, [_, destination]}, at, acc) when symbol in @to_reals,
     do: into_real(true, symbol, line, destination, at, acc)
 
+  defp crossed({symbol, line, [_, destination]}, at, acc) when is_map_key(@to_whole, symbol),
+    do: into(:maps.get(symbol, @to_whole), {symbol, line}, destination, at, acc)
+
+  defp crossed({symbol, line, [written]}, at, acc) when symbol in @coils,
+    do: into(:bool, {symbol, line}, written, at, acc)
+
+  defp crossed({symbol, line, [storage, pulse]}, at, acc) when symbol in @coils,
+    do: into(:bool, {symbol, line}, pulse, at, into(:bool, {symbol, line}, storage, at, acc))
+
+  # A bitwise instruction computes in its destination's type, which judged/3 holds, so that
+  # a bit is all it can write into a value of another kind.
+  defp crossed({symbol, line, [_ | _] = operands}, at, acc) when symbol in @bitwise,
+    do: into_bit(List.last(operands), {symbol, line}, at, acc)
+
   defp crossed({:cal, line, [instance | operands]}, {tags, _, types} = at, acc),
     do: ports(block_of(instance, tags, types), line, operands, at, acc)
 
   defp crossed(_other, _at, acc), do: acc
+
+  defp into_bit({:bit, _, _, _, _, _} = bit, op, at, acc), do: into(:bool, op, bit, at, acc)
+  defp into_bit({:bit_at, _, _, _, _, _} = bit, op, at, acc), do: into(:bool, op, bit, at, acc)
+  defp into_bit(_no_bit, _op, _at, acc), do: acc
+
+  # A `move`, and a `cal`'s copy out, by the kind of value it takes.
+  defp moved(:real, _source, {symbol, line}, destination, at, acc),
+    do: into_real(true, symbol, line, destination, at, acc)
+
+  defp moved({:many, type}, source, op, _destination, at, acc),
+    do: told(op, "copies #{shown(source)}, #{a(type)}, which is no elementary type", at, acc)
+
+  defp moved(kind, _source, op, destination, at, acc),
+    do: into(made_real(destination, kind), op, destination, at, acc)
+
+  # A `move` and a `cal` write the nearest value of a real into a tag or an element that is
+  # one (`reals`); no other instruction does, nor do they into a member.
+  defp made_real({:name, _, _}, kind), do: {:or_real, kind}
+  defp made_real({:element, _, _, _, _}, kind), do: {:or_real, kind}
+  defp made_real({:element_at, _, _, _, _, _}, kind), do: {:or_real, kind}
+  defp made_real(_member_or_bit, kind), do: kind
+
+  # A value of `kind`, never a real, into a destination, told where it is of another. One
+  # the routine does not declare is not told: a scan holds the value there, of no type.
+  defp into(kind, op, destination, at, acc),
+    do: misfit(misfit_of(kind, placed(destination, at)), {kind, destination}, op, at, acc)
+
+  defp misfit(nil, _written, _op, _at, acc), do: acc
+
+  defp misfit(what, {kind, destination}, op, {_, where, _} = at, acc),
+    do: told(op, "writes #{a_kind(kind)} into #{written(destination, what, where)}", at, acc)
+
+  defp misfit_of(_kind, nil), do: nil
+  defp misfit_of(_kind, {:bit_of, _type} = what), do: what
+  defp misfit_of(_kind, {:not_an_array, _type} = what), do: what
+  defp misfit_of(_kind, {:no_members, _type} = what), do: what
+  defp misfit_of({:or_real, _kind}, type) when type in @reals, do: nil
+  defp misfit_of({:or_real, kind}, type), do: misfit_of(kind, type)
+  defp misfit_of(_kind, type) when type in @whole, do: nil
+  defp misfit_of(:bool, :bool), do: nil
+  defp misfit_of(:bool, type), do: {:bits, type}
+  defp misfit_of(_number, type), do: {:number, type}
+
+  defp a_kind({:or_real, kind}), do: a_kind(kind)
+  defp a_kind(:bool), do: "a bool"
+  defp a_kind(:integer), do: "an integer"
+  defp a_kind(:bit_string), do: "a bit string"
+
+  defp told({symbol, line}, problem, {_, {program, _block} = where, _}, {lines, called}),
+    do:
+      {[
+         "#{located(where)}#{quoted(symbol)} on line #{Logex.Lexer.inspected(line)}" <>
+           "#{within(where)} #{problem}: #{named(program)} was edited by hand after it compiled"
+         | lines
+       ], called}
 
   # A `mod` that computes in a real is told it is no integer's; any other is held as the
   # arithmetic is.
@@ -1149,7 +1251,7 @@ defmodule Logex.Program do
   # number is told by judged/3.
   defp arithmetic_reals(symbol, line, operands, {:ok, type}, at, acc) when type in @integers do
     {sources, [destination]} = Enum.split(operands, -1)
-    into_real(Enum.any?(sources, &real?(&1, at)), symbol, line, destination, at, acc)
+    into_real(Enum.any?(sources, &(held(&1, at) == :real)), symbol, line, destination, at, acc)
   end
 
   defp arithmetic_reals(_symbol, _line, _operands, _found, _at, acc), do: acc
@@ -1194,25 +1296,42 @@ defmodule Logex.Program do
 
   defp ported(false, _type, _operands), do: []
 
-  defp port({{{:write, from}, _formal}, destination}, {_type, line}, at, acc) when from in @reals,
-    do: into_real(true, :cal, line, destination, at, acc)
+  defp port({{{:write, from}, formal}, destination}, {_type, line}, at, acc),
+    do: moved(kind_of(from), {:name, line, formal.name}, {:cal, line}, destination, at, acc)
 
-  defp port({{{:value, to}, formal}, source}, {type, line}, at, acc) when to not in @reals,
-    do: into_port(real?(source, at), type, formal, line, at, acc)
+  defp port({{{:value, to}, formal}, source}, cal, at, acc),
+    do: into_port(held(source, at), to, {source, formal}, cal, at, acc)
 
-  defp port(_fits, _cal, _at, acc), do: acc
-
-  defp into_port(false, _type, _formal, _line, _at, acc), do: acc
-
-  defp into_port(true, type, formal, line, {_, {program, _block} = where, _}, {lines, called}),
+  # A var_input that is a real takes the nearest value of any number (`as_real/2` of the
+  # runtime), and one of another kind what a destination of its type would.
+  defp into_port({:many, type}, _to, {source, _formal}, {_type, line}, at, acc),
     do:
-      {[
-         "#{located(where)}#{quoted(:cal)} on line #{Logex.Lexer.inspected(line)}#{within(where)} copies a real into " <>
-           "#{quoted(type.name)}'s var_input #{Logex.Lexer.quoted_text(formal.name)}, " <>
-           "#{a(formal.type)}, which is no real type: #{named(program)} was edited by hand " <>
-           "after it compiled"
-         | lines
-       ], called}
+      told(
+        {:cal, line},
+        "copies #{shown(source)}, #{a(type)}, which is no elementary type",
+        at,
+        acc
+      )
+
+  defp into_port(_number, to, _port, _cal, _at, acc) when to in @reals, do: acc
+
+  defp into_port(:real, to, {_source, formal}, cal, at, acc),
+    do: ill_ported("a real", formal, {:real, to}, cal, at, acc)
+
+  defp into_port(kind, to, {_source, formal}, cal, at, acc),
+    do: ill_ported(a_kind(kind), formal, misfit_of(kind, to), cal, at, acc)
+
+  defp ill_ported(_value, _formal, nil, _cal, _at, acc), do: acc
+
+  defp ill_ported(value, formal, what, {type, line}, {_, where, _} = at, acc),
+    do:
+      told(
+        {:cal, line},
+        "copies #{value} into #{quoted(type.name)}'s var_input " <>
+          written({:name, line, formal.name}, what, where),
+        at,
+        acc
+      )
 
   # The user block an instance operand names, its own type or one of the table's.
   defp block_of({:name, _, name}, tags, types), do: block_in(Map.get(tags, name), types)
@@ -1230,39 +1349,92 @@ defmodule Logex.Program do
   defp block_in(%Logex.Tag{type: %Logex.FbType{} = type}, _types), do: type
   defp block_in(_no_block, _types), do: nil
 
-  # Whether an operand a slot reads is a real: a literal, a tag, an element of an array of
-  # reals, or a member of a block's instance.
-  defp real?({:real_lit, _, _}, _at), do: true
-  defp real?({:real_lit, _, _, _}, _at), do: true
+  # The kind of value an operand a slot reads holds: a literal's own, or that of the type
+  # of a tag, an element, a bit or a member. 0 and 1 are a bool's values and any number's,
+  # and what the routine does not declare reads as 0. A whole instance or array is
+  # none, `{:many, type}`.
+  defp held({:real_lit, _, _}, _at), do: :real
+  defp held({:real_lit, _, _, _}, _at), do: :real
+  defp held({:int_lit, _, value}, _at), do: whole_kind(value)
+  defp held({:int_lit, _, value, _}, _at), do: whole_kind(value)
+  defp held(operand, at), do: kind_of(type_of(operand, at))
 
-  defp real?({:name, _, name}, {tags, _, _}), do: real_type?(Map.get(tags, name))
+  defp whole_kind(value) when value in [0, 1], do: :bool
+  defp whole_kind(_value), do: :integer
 
-  defp real?({:element, _, array, _, _}, {tags, _, _}),
-    do: real_type?(of_elements(Map.get(tags, array)))
+  defp kind_of(nil), do: :bool
+  defp kind_of({:not_an_array, _type}), do: :bool
+  defp kind_of({:no_members, _type}), do: :bool
+  defp kind_of(:bool), do: :bool
+  defp kind_of(type) when type in @integers, do: :integer
+  defp kind_of(type) when type in @bit_strings, do: :bit_string
+  defp kind_of(type) when type in @reals, do: :real
+  defp kind_of(type), do: {:many, type}
 
-  defp real?({:element_at, _, array, _, _, _}, {tags, _, _}),
-    do: real_type?(of_elements(Map.get(tags, array)))
+  # The type a destination holds its value in: a bit's is a bool where the value that
+  # holds it has bits, and `{:bit_of, type}` where it has none.
+  defp placed({:bit, _, holder, _, _, _}, at), do: bit_in(type_of(holding(holder), at))
+  defp placed({:bit_at, _, holder, _, _, _}, at), do: bit_in(type_of(holding(holder), at))
+  defp placed(destination, at), do: type_of(destination, at)
 
-  # Logic reads one member of a block's instance, never a member of a member.
-  defp real?({:member, _, [instance, member]}, {tags, _, types}),
-    do: real_member?(block_in(Map.get(tags, instance), types), member)
+  defp holding(path) when is_list(path), do: {:member, nil, path}
+  defp holding(operand), do: operand
 
-  defp real?({:member, _, element, [member]}, {tags, _, types}),
-    do: real_member?(block_of(element, tags, types), member)
+  defp bit_in(type) when type == nil or type in @whole, do: :bool
+  defp bit_in({:not_an_array, _type} = what), do: what
+  defp bit_in({:no_members, _type} = what), do: what
+  defp bit_in(type), do: {:bit_of, type}
 
-  defp real?(_no_real, _at), do: false
+  # An operand's type, `nil` where nothing declares it, a user block's as its table names
+  # it, `{:not_an_array, type}` for an element of a tag that is none, or `{:no_members,
+  # type}` for a member of a value or of a whole array.
+  defp type_of({:name, _, name}, {tags, _, _}), do: tag_type(Map.get(tags, name))
 
-  defp real_type?(%Logex.Tag{type: type}), do: type in @reals
-  defp real_type?(_no_tag), do: false
+  defp type_of({:element, _, array, _, _}, {tags, _, _}), do: element_type(Map.get(tags, array))
 
-  defp real_member?(%Logex.FbType{members: members}, name) when is_list(members),
+  defp type_of({:element_at, _, array, _, _, _}, {tags, _, _}),
+    do: element_type(Map.get(tags, array))
+
+  defp type_of({:bit, _, _, _, _, _}, _at), do: :bool
+  defp type_of({:bit_at, _, _, _, _, _}, _at), do: :bool
+
+  defp type_of({:member, _, [instance | path]}, {tags, _, types}),
+    do: member_type(tag_type(Map.get(tags, instance)), path, types)
+
+  defp type_of({:member, _, element, path}, {_, _, types} = at),
+    do: member_type(type_of(element, at), path, types)
+
+  defp type_of(_no_tag, _at), do: nil
+
+  defp tag_type(%Logex.Tag{type: type}), do: type
+  defp tag_type(_no_tag), do: nil
+
+  defp element_type(%Logex.Tag{type: {:array, type, _dims}}), do: type
+  defp element_type(%Logex.Tag{type: type}), do: {:not_an_array, type}
+  defp element_type(_no_tag), do: nil
+
+  defp member_type(type, [], _types), do: type
+
+  defp member_type({:block, name}, path, %{} = types) when is_map_key(types, name),
+    do: member_type(:maps.get(name, types), path, types)
+
+  defp member_type(%Logex.FbType{members: members}, [member | path], types)
+       when is_list(members),
+       do: member_type(typed_member(members, member), path, types)
+
+  defp member_type({:not_an_array, _type} = what, _path, _types), do: what
+
+  defp member_type(type, _path, _types) when is_elementary(type) or is_array(type),
+    do: {:no_members, type}
+
+  defp member_type(_no_instance, _path, _types), do: nil
+
+  defp typed_member(members, name),
     do:
-      Enum.any?(
+      Enum.find_value(
         members,
-        &match?(%Logex.FbType.Member{name: ^name, type: type} when type in @reals, &1)
+        &(is_struct(&1, Logex.FbType.Member) and &1.name == name and &1.type)
       )
-
-  defp real_member?(_no_block, _name), do: false
 
   defp legs([leg | rest], at, lines), do: legs(rest, at, elements(leg, at, lines))
   defp legs(_end, _at, lines), do: lines
@@ -1453,6 +1625,15 @@ defmodule Logex.Program do
   defp written(destination, {:bits, type}, _where),
     do: "#{shown(destination)}, #{a(type)}, which is no bool, integer or bit-string type"
 
+  defp written(destination, {:number, type}, _where),
+    do: "#{shown(destination)}, #{a(type)}, which is no integer or bit-string type"
+
+  defp written(destination, {:bit_of, type}, _where),
+    do: "#{shown(destination)}, a bit of #{a(type)}, which is no integer or bit-string type"
+
+  defp written(destination, {:no_members, type}, _where),
+    do: "#{shown(destination)}, #{part(destination)} of #{a(type)}, which has no members"
+
   defp written(destination, {:not_an_array, type}, _where),
     do: "#{shown(destination)}, whose array is #{a(type)}, no array"
 
@@ -1468,6 +1649,10 @@ defmodule Logex.Program do
   # M5-14: a member of an element of an array of instances so.
   defp written({:member, _, _element, [member]} = destination, {:no_member, type}, _where),
     do: "#{shown(destination)}, and #{a(type)} has no #{quoted(member)}"
+
+  defp part({:bit, _, _, _, _, _}), do: "a bit of a member"
+  defp part({:bit_at, _, _, _, _, _}), do: "a bit of a member"
+  defp part(_member), do: "a member"
 
   # Decision 190: what a scan of a program edited by hand after its check is told of a
   # destination it reaches, in the words above.
