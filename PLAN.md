@@ -11598,6 +11598,184 @@ output comes back on from the store itself; and a program that marks nothing beh
 exactly as before.
 
 
+### Milestone 7 — the time types and literals
+
+**Designed 2027-01-01** (`docs/organisation.md` §4.14), on `5a4861b`; **no code, and no
+answer from the maintainer yet.** The scope is the one line of "Milestones 6 to 13",
+below. §4.14 takes the first option of each choice here as **provisional**; the
+maintainer confirms or changes them, they become decisions in §7, and only then does M7-1
+start.
+
+**In short.** A program can say `var soak time T#90s` and `ton belt T#5s`. `time` is a
+whole number of milliseconds, `ltime` of nanoseconds, the very numbers timers count
+today, and the host goes on reading integers. The units are checked: a duration no longer
+slips into a plain number tag without a named conversion, which is what breaks programs
+that do so with `.acc`.
+
+**The choices**, those hard to undo first. The option marked *(provisional)* is the
+recommended one.
+
+1. **What is a timer's `.acc`?** `examples/line.ld`, a conveyor, has `move lube.acc
+   run_ms`, where `run_ms` is a `dint`.
+   - *(provisional)* A duration. `gt lube.acc 500` and `ton t 5000` still compile; the
+     `move` is refused, told `time_to_dint`, or `run_ms` is declared a `time`. The host
+     reads the same number. Programs that copy `.acc` or `.pre` to or from a number tag
+     need one edit a line.
+   - A number still; a new timer, `ton_time`, has the durations. Nothing breaks, and logex
+     has two on-delay timers in milliseconds for good.
+   - A duration that also goes into a `dint` without being told. Nothing breaks, and a
+     mix-up of ms and a count is not caught.
+2. **How long can a `time` be?** A lamp-hours total is the case that hurts.
+   - *(provisional)* About ±24.8 days, in milliseconds, as Siemens has it and as `ton`
+     counts now. Lamp hours past that need `ltime`.
+   - 0 to 49.7 days, as CODESYS. Twice the reach, but `sub` of a later time from an
+     earlier one cannot be negative, and `ton`'s limit changes.
+   - About ±292,000 years, 64 bits of milliseconds. No overflow in practice, unlike any
+     vendor's TIME, and `time` then does not fit in `ltime`.
+3. **What does the Elixir host see for a fan's `run_on` of 90 seconds?**
+   - *(provisional)* `90000` for a `time`, `90000000000` for an `ltime`, both ways, so
+     `:timer.seconds(90)` works. The host must know which type it reads.
+   - Elixir's `%Duration{}`. The unit is plain, but every host, device and test that reads
+     `.acc` today changes.
+   - Nanoseconds for both. One unit, but every host that reads `.acc` in ms changes.
+4. **May a bare number stand for a duration?** `move 5000 belt_time`, with `belt_time` a
+   `time`.
+   - *(provisional)* Yes, everywhere, in the place's own unit: 5,000 ms, or 5,000 ns where
+     an `ltime` is due. Old programs keep compiling; a reader still has to know the unit.
+   - Only as a timer's preset. `gt t.acc 500` must become `gt t.acc T#500ms`: safer to
+     read, and more programs break.
+   - Nowhere. `ton t 5000` stops compiling.
+5. **How is a duration written in the store and the forces file?** The conveyor's lube
+   timer stands at 62 hours.
+   - *(provisional)* `m1.lube.acc time T#2d14h`, and a plain number is read too. The store
+     becomes version 5; older ones are still read, the 62 hours kept.
+   - `m1.lube.acc time 223200000`. Nothing new to read or write, and a person after an
+     incident has to divide.
+6. **Dates, and a clock the program can read?** "Switch the yard lamp on at 18:00."
+   - *(provisional)* Neither now. The host gives the program `hour` and `minute` inputs,
+     as it can today.
+   - The types `date`, `tod` and `dt`, filled in by the host: `ge now_tod tod#18:00`.
+     About doubles the milestone, and reserves the name `date`.
+   - Those and a clock instruction. The scan then depends on something the host did not
+     give it, which logex has avoided, and summer time has to be settled.
+7. **A sum too big for a `time`?** A fan's running total stands at 20 days and 10 more are
+   added.
+   - *(provisional)* It wraps to about −19.7 days and the `add` passes no power, as every
+     integer in logex. A rung after the `add` can latch a fault lamp.
+   - It stops at 24.8 days, with no power. Kinder on a display, and a second rule for
+     overflow.
+8. **A literal finer than its type?** `ton horn T#1.5ms`.
+   - *(provisional)* Refused, told `T#1ms`, `T#2ms` or a long timer with `LT#1.5ms`.
+   - Rounded, with a warning. Programs pasted from elsewhere compile; the timer is not
+     what the rung says.
+9. **The short prefix on a long timer?** `ton cure T#30d`, where `cure` is a `ton_ltime`.
+   - *(provisional)* Refused, told `LT#30d`, as 30 days is no `time`; `ton cure T#5d` is
+     fine. A literal means the same wherever it stands.
+   - Taken, as the long timer can hold it. Less to type; the same literal is then valid on
+     one rung and refused on another.
+10. **Which conversions between durations and numbers?** Showing `lube.acc` on a panel.
+    - *(provisional)* Four, each keeping the number: `time_to_dint`, `dint_to_time`,
+      `ltime_to_lint`, `lint_to_ltime`. For seconds as a `real` the program goes on with
+      `dint_to_real` and `div`.
+    - To and from every integer and real type, 40 mnemonics. One rung fewer each time,
+      and 36 more words no tag can have. Can be added later.
+11. **Rounding, where a duration comes out uneven?** `ltime_to_time` of 2.6 ms, or 5 ms
+    multiplied by 0.5.
+    - *(provisional)* To the nearest, a tie to the even one, as `real_to_int`: 3 ms and
+      2 ms. A `div` by a whole number still cuts off, as `div` does.
+    - Always cut off: 2 ms and 2 ms. Never longer than the truth, and unlike logex's other
+      conversions.
+12. **`abs` and `neg` of a duration?** The gap between two eyes on a conveyor, whichever
+    box came first.
+    - *(provisional)* Yes: `sub eye_2 eye_1 gap`, then `abs gap gap`. IEC's ABS is for
+      numbers only, so this is logex's addition.
+    - No, as IEC. The program compares and subtracts the other way round on a second rung.
+13. **IEC's long names `ton_time`, `tof_time`, `tp_time`, and `rto_time`?**
+    - *(provisional)* Taken, as second words for `ton`, `tof`, `tp` and `rto`, as
+      `ctu_dint` is for `ctu`. Messages say `ton`.
+    - Left out: four fewer reserved words, and IEC's name is an unknown type. (With the
+      second option of 1 they are needed.)
+14. **A preset taken from a tag on the timer's rung?** The operator sets `soak` on a panel:
+    `ton oven soak`.
+    - *(provisional)* Not now: `move soak oven.pre` on a rung above, as today.
+    - Yes, as IEC and Siemens have it. Shorter; what an online edit does to a preset and
+      what a `move` into `.pre` then means both need new rules.
+15. **Durations in the configuration file?** `task fast interval T#10ms priority 1`.
+    - *(provisional)* Taken, beside `interval 10`, for `interval` and `watchdog`. The host
+      still sees 10.
+    - Not taken: one way to write it, unlike the programs' own.
+
+**The items.** Each lands as Milestone 6's did: words surveyed in `docs/naming.md` before
+code, a gated series with its mutation table, its rules in the contract walks, its pages
+and examples with it, Elixir's side widened in the same commit as the text. A program with
+no `time` or `ltime` and no number crossing a timer's member compiles and scans as before,
+in reductions too. Sizes use Milestone 5's key, unmeasured.
+
+| Item | What | Choices | Needs | Size |
+|---|---|---|---|---|
+| M7-1 | `time` and `ltime` as types, `move`, comparisons, the six conversions | 2, 3, 4, 7, 10, 11 | — | L |
+| M7-2 | The literals | 4, 8, 9 | M7-1, one push | L |
+| M7-3 | The store, version 5, and the forces file | 5 | M7-2, one push | M |
+| M7-4 | Arithmetic | 7, 11, 12 | M7-3 | M |
+| M7-5 | Timers keep durations | 1, 13, 14 | M7-4 | L |
+| M7-6 | Durations in the configuration file | 15 | M7-2 | S |
+| M7-7 | The contract walks | all | M7-6 | L |
+| M7-8 | The documents | all | M7-7 | S |
+
+- **M7-1 · The types.** The two rows, kind `:duration`, each place of §4.14's "Everywhere a
+  type stands", from text and from Elixir, initial values as bare counts; `time` into
+  `ltime` by a lowered node. *Done when* a `time` and an `ltime` at each limit and one past
+  it are taken and refused, with pinned messages, as a tag, an array's element, a block's
+  member, a global, a connection, a host's input, a device's value and a force; `move` and
+  the comparisons of a `time` with an `ltime` agree with an oracle in nanoseconds; each
+  pair with a number tag is refused, naming its conversion where there is one; the six
+  conversions are exact or round as Q11 says; an edit from `dint` to `time` is refused; and
+  the commit names `time` as a tag's name among what it breaks.
+- **M7-2 · The literals.** *Done when* every example of IEC Table 8 is read to its value
+  or, `t#12h4m34ms230us400ns`, refused with its advice; every malformed form (no unit, a
+  unit twice or out of order, a later unit past its limit, a fraction not last, an
+  exponent, a space) is refused at its column; the printer's round trip has both forms in
+  `@required_shapes`; a tag `t`, a tag `ms` and the mnemonic `lt` compile beside them; the
+  golden record changes only for sources holding a `#`; and a respelled preset changes no
+  rung in an edit. **M7-1 to M7-3 land in one push**, so that no logex on `main` writes a
+  duration into a version 4 store.
+- **M7-3 · The files.** *Done when* a retained `time` and an `ltime`, alone and in an
+  array, return exactly through a stop and a warm start, written as §4.14 spells them; a
+  hand-written count and literal read alike; a literal that fits neither its type nor the
+  grammar is refused at its line; stores of versions 1 to 4 read as before; and a force
+  written as a literal comes back after a restart.
+- **M7-4 · Arithmetic.** *Done when* `add sub mul div neg abs` agree with an oracle on
+  exact integers and ratios over both types and every number type, at the limits too, no
+  power exactly where the stored value is not the exact or once-rounded one; a zero divisor
+  gives 0, no power and the minor fault; `mod`, a product of two durations and a ratio of
+  two are refused with advice; and a fan's run total passing 24.8 days wraps and lights
+  its latched lamp.
+- **M7-5 · Timers.** `.pre` and `.acc` change type, the aliases land, and every page and
+  example that carries one into a number changes with it. *Done when* `ton belt T#5s` and
+  `ton belt 5000` compile to equal rungs and run alike, and each of the eight timers
+  likewise; every refusal names its conversion; a program that only presets, tests and
+  compares gives the same outputs and environment on every scan as on the parent commit,
+  on drawn programs; a version 4 store with a `dint` `.acc` warm-starts the lube timer at
+  its 62 hours; a running timer's edit from `5000` to `T#8s` moves the preset by §4.9's
+  rule; and the changelog shows the two ways to mend `move lube.acc run_ms`.
+- **M7-6 · The configuration file.** *Done when* `interval T#10ms` and `watchdog T#50ms`
+  give the configuration `10` and `50` do; `T#0s`, a negative one and one out of range are
+  refused as their numbers are; and a file's text prints back exactly.
+- **M7-7 · The contract walks.** *Done when* the walks draw both types, literals and bare
+  counts through programs, blocks, arrays, connections, devices, forces, restarts, stores
+  and edits, against oracles that keep every duration as nanoseconds and call nothing of
+  logex's, each new rule in the asserted reach.
+- **M7-8 · The documents.** *Done when* the types, timers, literals, conversions, runner,
+  forcing and configuration references, the glossary, the cheatsheet and the host contract
+  say it; `guides/reference/not-supported.md` and the pages that say logex has no time
+  types say what is still missing, dates and a clock; and §4.12's and §4.13's deferrals
+  carry notes.
+
+**Risks.** M7-5 is the one that breaks programs, so it stands alone and after the
+conversions it names. The factor of a million between the two types is a new kind of
+mistake for the code itself, where until now a widening never changed a number: each place
+that copies a value, a connection, a `cal`, an edit, a restart, needs its own mutant.
+
 ### The review after Milestone 6 — 2026-11-01
 
 The maintainer asked for a critical review of the whole codebase once Milestone 6 closed,
