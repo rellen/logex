@@ -11,10 +11,8 @@ defmodule Logex.Runner.Devices do
   alias Logex.Runner.{Device, Forcing, Rounds, Start, Trip}
 
   # Each device opened in device-name order, its process linked to the runner, and read
-  # once; the first that cannot be opened closes every one opened before it.
-  # Decision 398 (RV-11): each device's opening limited by its own `open:`, where every
-  # device call was limited by the idle watchdog and a poll period (decision 128): no
-  # device's heartbeat is at stake while one opens, none having heard a deadline yet.
+  # once, limited by its own `open:`, no device having heard a deadline yet (decision
+  # 398); the first that cannot be opened closes every one opened before it.
   def opening([{name, module, opts, points} | rest], opened, read, start) do
     {:ok, pid} = device(name, {module, opts}, points, start, 0)
 
@@ -64,11 +62,10 @@ defmodule Logex.Runner.Devices do
   defp misfit({:ok, _changes}, _device), do: nil
   defp misfit({:fault, cause}, device), do: {device, shown(device, cause)}
 
-  # Decision 399 (RV-11): an address a fault names is shown as the configuration writes
-  # it, `panel.i.7`, a reading's being an input's, where the adapter's own list,
-  # `{:unknown_address, ~c"\a"}`, printed as a charlist; one that is no list of whole
-  # numbers, which no configuration writes, as the adapter gave it (decision 443). The
-  # device is told its refusal by the adapter's own address, by which it holds the point.
+  # An address a fault names is shown as the configuration writes it, `panel.i.7`, a
+  # reading's being an input's (decision 399); one that is no list of whole numbers,
+  # which no configuration writes, as the adapter gave it (decision 443). The device is
+  # told its refusal by the adapter's own address, by which it holds the point.
   def shown(device, {:unknown_address, address}),
     do: {:unknown_address, written(fields?(address), device, address)}
 
@@ -95,11 +92,11 @@ defmodule Logex.Runner.Devices do
   end
 
   # A device's values checked, in address order, each against the device's input points
-  # (decision 114): `{:ok, changes}`, each by its global's name, or `{:fault, cause}` for
-  # the first address that is no input point's, `{:unknown_address, address}`, or value
-  # that does not fit its point, `{:bad_value, address, value}`.
-  # M9 (RV-4): each change taken onto the front, the list reversed once at the end, so that
-  # the check is linear in the device's points, where an append made it quadratic.
+  # (decision 114): `{:ok, changes}`, each by its global's name, or `{:fault, cause}`
+  # for the first address that is no input point's, `{:unknown_address, address}`, or
+  # value that does not fit its point, `{:bad_value, address, value}`. Each change is
+  # taken onto the front, the list reversed once at the end, so that the check is linear
+  # in the device's points.
   def vetted(device, values, state),
     do: in_order(Enum.reduce_while(Enum.sort(values), {:ok, []}, &check(device, &1, &2, state)))
 

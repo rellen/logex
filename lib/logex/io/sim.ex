@@ -349,18 +349,18 @@ defmodule Logex.IO.Sim do
 
   # The inputs set, and, where they changed and the sim reports to a device, reported to
   # it from the caller, which then waits through `:sys` until the device has handled it.
-  # Decision 517 (e) (RV-21): the addresses are taken by the device the sim is named for
-  # as the set reaches it, so that where a runner opened it between the look and the set
-  # they are taken again, by the name it has now, and never set by the one it had.
+  # The addresses are taken by the device the sim is named for as the set reaches it, so
+  # that where a runner opened it between the look and the set they are taken again, by
+  # the name it has now, and never set by the one it had (decision 517 (e)).
   defp setting(sim, taken), do: setting(sim, taken, GenServer.call(sim, :named))
 
   defp setting(sim, taken, named),
     do: set!(GenServer.call(sim, {:set, taken.(named), named}), sim, taken)
 
-  # M5-13's review: an address past the sim's inputs, where it was started with `inputs:`,
-  # is the test's mistake, as a point bound past them is the host's, and nothing is set.
-  # Decision 517 (e) (RV-21): once a runner has opened the sim, in the configuration's
-  # text, as the test wrote it.
+  # An address past the sim's inputs, where it was started with `inputs:`, is the test's
+  # mistake, as a point bound past them is the host's, and nothing is set; told, once a
+  # runner has opened the sim, in the configuration's text, as the test wrote it
+  # (decision 517 (e)).
   defp set!(:renamed, sim, taken), do: setting(sim, taken)
 
   # RV-32's review, F2: the sim's own count, which `inputs:` gave and may be long, is
@@ -566,10 +566,9 @@ defmodule Logex.IO.Sim do
   def handle_call(:outputs, _from, state),
     do: {:reply, spelled(state.named, :output, state.outputs), state}
 
-  # RV-21's review: the writes as they are kept and the name they are spelled by, the
-  # spelling the caller's (writes/1), so that a sim keeping 100,000 writes spends no more
-  # of its own time on writes/1 once a runner has opened it than before, a runner's device
-  # waiting on it meanwhile.
+  # The writes as they are kept and the name they are spelled by, the spelling the
+  # caller's (writes/1), so that a sim keeping 100,000 writes spends none of its own
+  # time on it, a runner's device waiting on it meanwhile.
   def handle_call(:writes, _from, state),
     do: {:reply, {Enum.reverse(Enum.take(state.writes, state.kept)), state.named}, state}
 
@@ -595,10 +594,10 @@ defmodule Logex.IO.Sim do
   def handle_call({:take, :read, _polled}, _from, state), do: taken(:read, state)
   def handle_call({:take, callback}, _from, state), do: taken(callback, state)
 
-  # Decision 462: the hold armed by hold/1, a reread waiting in it its caller, `{:holding,
-  # from, monitor}`, answered by let_go/1; a reread whose process goes down meanwhile
-  # spends it (handle_info/2). Since decision 477 (RV-18) a let-go of the hold armed, no
-  # reread in it, is the test's mistake, the hold left armed, where it was taken back.
+  # The hold armed by hold/1, a reread waiting in it its caller, `{:holding, from,
+  # monitor}`, answered by let_go/1; a reread whose process goes down meanwhile spends
+  # it (handle_info/2, decision 462). A let-go of the hold armed, no reread in it, is
+  # the test's mistake, the hold left armed (decision 477).
   def handle_call(:hold, _from, %{hold: nil} = state), do: {:reply, :ok, %{state | hold: :armed}}
   def handle_call(:hold, _from, state), do: {:reply, :held, state}
 
@@ -703,9 +702,9 @@ defmodule Logex.IO.Sim do
   defp spelled(named, direction, values),
     do: Map.new(values, fn {address, value} -> {at(named, direction, address), value} end)
 
-  # Every write, each address spelled once for them all, so that a sim that keeps 100,000
-  # writes of a few outputs spells a few, not 100,000 of each; in the caller's process,
-  # writes/1's, since RV-21's review.
+  # Every write, each address spelled once for them all, so that a sim that keeps
+  # 100,000 writes of a few outputs spells a few, not 100,000 of each; in the caller's
+  # process, writes/1's.
   defp each_spelled(writes, nil), do: writes
 
   defp each_spelled(writes, named) do
@@ -714,9 +713,8 @@ defmodule Logex.IO.Sim do
   end
 
   # Opened by the process that holds it, or by any once none does; named for the device
-  # only where it is opened, since RV-21's review, so that an open refused, another
-  # device holding the sim, leaves the name its holder's, where it renamed the sim for the
-  # device it refused.
+  # only where it is opened, so that an open refused, another device holding the sim,
+  # leaves the name its holder's.
   defp opening({holder, held}, pid, _opener, state) when holder != pid,
     do: {:reply, {:held, holder, held}, state}
 

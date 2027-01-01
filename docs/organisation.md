@@ -5038,6 +5038,166 @@ Siemens' current retentive memory sizes; TwinCAT's matching rule; Schneider's be
 whether OTP 28 can sync a directory; what Logix's first scan does with a bad index left in
 a tag across a power-up; and the exact label TIA gives its retain column.
 
+### 4.14 The time types and literals (Milestone 7)
+
+**Designed 2027-01-01, nothing built and nothing decided.** Every choice the maintainer
+has to make is taken below at its recommended option and is **provisional**; `PLAN.md`,
+"Milestone 7", lists the fifteen of them (Q1 to Q15) with the other options. The rest of
+this section follows from decisions already taken, or is a routine choice named as one.
+
+**What there is today**, each run on `5a4861b`. A duration is a bare integer: `ton t 2000`
+is 2,000 ms, and the same number on a `ton_ltime` is 2,000 ns. `t.pre` and `t.acc` are a
+`dint` of a plain timer and an `lint` of a long one, so that `move t.acc ms`, `add t.acc 5
+ms`, `move ms t.pre` and even `xic t.acc.3` compile. `T#5s`, `LT#1ms` and `D#2026-01-01`
+are each ``illegal character "#"``, and `5s` lacks its separator, so **no program that
+compiles today holds a `#` after a name outside a comment, and the literals break none**. `time`, `ltime`,
+`tod`, `date` and `dt` are free names, and `var time bool` compiles.
+
+**The record.**
+
+| | TIME | LTIME | To and from numbers | Timer's preset and elapsed | Source |
+|---|---|---|---|---|---|
+| IEC Ed 3 | range and precision the implementer's (Table 10 f12a, footnote b) | signed 64-bit ns (f12b, footnote m); may be updated every µs or ms (footnote q) | none: Figure 11 marks each cell "-", and an implementer may add them | TIME, or LTIME (Table 46) | pp.31–33, 67, 115 |
+| Logix 5x80 | signed 64-bit µs, about ±106,750 days; beside it TIME32, 32-bit µs, about ±35 min | 64-bit ns, its range **unverified** | **unverified** | TIMER: DINT ms; TIMER_T: a TIME (§4.12's reading of RM018A p.111) | Rockwell's help, v37 to v38, *Time and date data types* and *ADD*, **seen only through a search's summaries** |
+| Siemens | signed 32-bit ms, −24d20h31m23s648ms to 24d20h31m23s647ms | signed 64-bit ns, S7-1500 | explicit; the rules **unverified** | TIME, or LTIME | the S7 comparison list, 11/2022, and guideline 81318674, both through a search's summaries |
+| CODESYS | **unsigned** 32-bit ms, 0 to 49d17h2m47s295ms | unsigned 64-bit ns | `TIME_TO_ULINT(T#1d2h3m4s5ms)` is 93784005, a count of ms | TIME (`LTON`: LTIME, **unverified**) | its help, *TIME* and *Time conversion*, read |
+
+So the conventional family does have time types on its newest controllers, ladder's ADD
+among the instructions that take them; its TIMER stays a DINT of ms. What each vendor's
+ADD stores past the limit is **unverified**; Siemens' T_DIFF clears ENO.
+
+IEC's own rules, read in Ed 3: duration literals, §6.3.4 and Table 8 (p.29); TIME widens
+into LTIME and the reverse is explicit, Figures 11 and 12 (pp.67–68) and Table 26
+(pp.85–86), "a possible loss of precision may occur"; the arithmetic, Table 35 (pp.93–94),
+is ADD and SUB of two durations and MUL and DIV of a duration by an ANY_NUM, and "it shall
+be an error" past the range; ANY_DURATION is under ANY_MAGNITUDE and outside ANY_NUM
+(Figure 5), so ABS, an ANY_NUM function (Table 28), does not take one; and a task's
+INTERVAL is a TIME, `t#20ms` (Table 63's examples).
+
+**The types** (Q2, Q3). Two rows of `Logex.Declarations`' table, of a new kind
+`:duration`:
+
+| Word | Kept as | Range | Zero |
+|---|---|---|---|
+| `time` | a whole number of **milliseconds**, 32 bits signed | `T#-24d20h31m23s648ms` to `T#24d20h31m23s647ms` | `T#0s` |
+| `ltime` | a whole number of **nanoseconds**, 64 bits signed | about ±292 years | `LT#0s` |
+
+These are the counts the timers keep today, with a unit. A value is an Elixir integer, so
+the host reads and writes `5000` for a `time` of five seconds, which is what
+`:timer.seconds(5)` gives. The clock does not change: `now` and every `elapsed_ms` are
+whole milliseconds, so a long timer still moves in steps of 1,000,000 ns (§4.12).
+
+**The literals** (Q4, Q8, Q9). `T#` or `TIME#` is a `time`, `LT#` or `LTIME#` an `ltime`,
+in any case. After the `#`, with no space: an optional `+` or `-`; then units from the
+largest down, each once, out of `d h m s ms us ns`, a `_` allowed between two; the last may
+have a fraction, with no exponent. The first unit may pass its usual limit, `T#90m`; a
+later one may not, `T#1h90m` refused, as IEC lets only the most significant one overflow.
+- A literal must be a value of its own type, exactly: `T#1.5ms` is refused, told the
+  nearest two or `LT#1.5ms`, and `T#30d` is told `LT#30d`. IEC's own example
+  `t#12h4m34ms230us400ns` is therefore refused, IEC leaving TIME's precision to the
+  implementer.
+- A `T#` literal goes where an `ltime` is due, as `time` widens; an `LT#` literal where a
+  `time` is due is refused, told to write `T#`.
+- A bare integer goes where a duration is due and counts the place's unit, as on a timer
+  today: `ton t 5000`, `gt t.acc 500`, `var soak time 90000`. A real literal does not.
+- The lexer takes the prefix and its `#` together, before a name, so a tag `t`, `lt t.acc
+  T#500ms` and the mnemonic `lt` are unchanged, and `t #5s` stays an error. The AST gains
+  `{:time_lit, line, ms}` and `{:ltime_lit, line, ns}`, each with its spelling as written;
+  the printer prints that, and `value/1` and `spelling/1` read both. An edit that only
+  respells `5000` as `T#5s` changes no rung, as `1500.0` to `1.5e3` does not.
+
+**Instructions.**
+
+| | Takes | Result |
+|---|---|---|
+| `move`, a `cal`'s operands, connections | `time` into `time` or `ltime`, `ltime` into `ltime` | widening multiplies by 1,000,000, always exact |
+| `eq ne lt gt le ge` | two durations, of either type | compared as times |
+| `add sub` | two durations into a duration | decision 147: computed in the destination's type |
+| `mul` | a duration and a number, either way round, into a duration | a real factor: computed exactly, rounded once (Q11) |
+| `div` | a duration by a number, into a duration | an integer divisor truncates, as `div` does; a real one rounds; 0 as any zero divisor |
+| `neg abs` | a duration (Q12) | of its type |
+| `mod sqrt`, the bitwise ones, a bit `soak.3` | refused | told to convert |
+
+Past its type's range a result wraps with no power (Q7), as decision 146 has every
+integer do: `T#20d` and `T#10d` into a `time` give `T#-19d17h2m47s296ms` and no power. A
+duration divided by a duration, a ratio, has no IEC function and is refused: convert both.
+A duration beside an integer or real *tag* is refused, naming the conversion.
+
+**Conversions** (Q10, Q11), six mnemonics. `time_to_ltime` and `ltime_to_time` are IEC's
+(Table 26); the second rounds to the nearest millisecond, a tie to the even one, as
+`real_to_int` rounds, then wraps. `time_to_dint` and `dint_to_time`, `ltime_to_lint` and
+`lint_to_ltime` are logex's addition, by CODESYS's names: each keeps the number, a count
+of ms or ns, and can lose nothing. Any other goes by way of these.
+
+**Timers** (Q1, Q13, Q14). `.pre` and `.acc` become a `time` on `ton tof tp rto` and an
+`ltime` on the four `_ltime` timers. The member names stay (`docs/naming.md`'s Timers
+table), with no `.pt` or `.et`. The instruction takes a bare number or a literal from 0 up:
+`ton belt T#5s`. `ton_time`, `tof_time` and `tp_time`, IEC's typed names (Table 46
+features 2b, 3b, 1b), and `rto_time` beside `rto_ltime`, are second words for the plain
+types, as decision 163 has `ctu_dint`. A preset from a tag stays `move soak t.pre`.
+Everything a timer does in time is as it was.
+
+*What breaks.* A program that only presets its timers, tests their bits, or compares
+`.acc` with a bare number compiles unchanged. One that carries `.acc` or `.pre` to or from
+a number tag is refused at its line, told the conversion: `move lube.acc run_ms` in
+`examples/line.ld` either declares `run_ms` a `time`, its host reading the same integer, or
+becomes `time_to_dint lube.acc run_ms`. So is arithmetic on them into a number, and a bit
+of them, `t.acc.3`.
+
+**Everywhere a type stands.** By the one table, as for an integer of its width: a tag of
+any section, initial values, arrays of up to three dimensions, a block's members, globals
+located or not, a `var_external` of exactly its global's type, a host's input. A device's
+point of type `time` gives and takes the integer count of ms, `ltime` of ns, one outside
+the range a bad value; `Logex.IO.Point` says the type. A connection widens as a `move`.
+
+**Files on disk** (Q5). A value is written as its shortest literal, units largest first
+and no `_`: `m1.lube.acc time T#2d14h`. Both files are read with a literal or a bare
+count, so that a person may write either. The store becomes `logex retain 5`; an older
+logex refuses it by its version. Versions 1 to 4 are still read, and in them a built-in
+timer's `.pre` and `.acc` line of `dint` or `lint` is taken as the same count of the new
+type, so that the lube's 62 hours survive the upgrade. A tag the programmer changes from
+`dint` to `time` is dropped and reported as any change of type is (decision 277). The
+forces file has no version and names no type; a force from the host is an integer.
+
+**Online edit.** No new state and no new report: an added tag starts at its initial value,
+a changed initial value is reported as an integer's is, a changed preset moves by §4.9's
+rule, and `dint` to `time`, or `time` to `ltime`, is a type change, refused until a
+restart. The member types come with the logex version, which no edit crosses.
+
+**Configuration** (Q15). `task fast interval T#10ms priority 1 watchdog T#50ms` is read
+beside the bare number; the configuration as data keeps whole milliseconds (decision 13),
+and the file's text keeps the spelling, so `print(read(text))` stays exact.
+
+**Reserved words.** In every `.ld` and `.logex` file, in any case: `time` and `ltime`. In
+every `.ld` file: the six conversions and the four timer words. `time` is the one likely to
+break a tag. `t`, `lt#` and the unit letters reserve nothing.
+
+**Dates and a clock** (Q6): neither comes with this milestone. The core reads no clock, and
+Ed 3's text, searched, has no function that reads one; without one a date type holds only
+what the host gives. Today's answer stands, the host giving `hour` and `minute` as `int`
+inputs. `date`, `tod` and `dt` are not reserved ahead of time.
+
+**Routine choices.**
+- *The scale is settled when the program compiles*: a widened operand is lowered to a node
+  of its own, read by `Logex.Walk`, so that a routine with no duration pays nothing; over
+  looking up two units on every scan.
+- *A generic class `:any_duration`* in the signatures, and `mul` and `div` checked whole as
+  three-operand arithmetic is; over typed mnemonics, `mul_time`.
+- *One internal module* reads and spells a literal, as `Logex.Real` does for reals.
+- *No Elixir `Duration` and no public parser*: `:timer.seconds/1` serves a `time`.
+
+**Deferred**: dates, times of day and any clock; microseconds in the core's `now`; a
+preset named by a tag; typed literals of other types, `int#5`; a duration as text
+(Milestone 11); Logix's TIME32 and Siemens' S5TIME, **not adopted**.
+
+**Sources.** Ed 3 was read directly on 2027-01-01 in the copy `docs/instruction-sets.md`
+§9 lists, at the pages cited; CODESYS's two help pages likewise. Rockwell's site refused
+every request, so its rows, and Siemens', rest on search summaries. **Unverified**, beside
+the table's marks: whether any vendor rounds or refuses `T#1.5ms`; whether CODESYS,
+Siemens or Logix takes a bare number for a TIME; Ed 4's text; Ed 3 Table 46's footnote a,
+which bars features 2b and 3b "in textual languages" and probably means the graphical 2d
+and 3d.
+
 ---
 
 ## 5. Decided now, and deferred

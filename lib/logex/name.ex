@@ -1,23 +1,21 @@
 defmodule Logex.Name do
   @moduledoc false
-  # RV-2 (the review after Milestone 6, H5): the one reading of a name the lexer cut,
-  # which every reader of a lexed name shares, where until then several re-split names
-  # with weaker rules of their own and raised on names the lexer gives.
+  # The one reading of a name the lexer cut, which every reader of a lexed name shares.
   #
   # A name is its parts, split at each `.`: exact, since the lexer puts no `.` inside
-  # brackets, `lines[1].gates[0]` the parts `lines[1]` and `gates[0]` and `w.[n]` the parts
-  # `w` and `[n]`. Each part is one of four shapes, by the lexer's grammar
+  # brackets, `lines[1].gates[0]` the parts `lines[1]` and `gates[0]` and `w.[n]` the
+  # parts `w` and `[n]`. Each part is one of four shapes, by the lexer's grammar
   # (`Logex.Lexer`'s moduledoc): a word, `w`; a word with one pair of brackets closing
   # it, an element's subscripts or a type word's sizes, `grid[1,7]` or `int[8]`, each
   # subscript a tag's name or one number; an integer, a bit's number, `3` of `w.3`; and,
-  # last, a bit number in brackets, `[n]` or `[16#4]`. The readers here read a part, or a
-  # whole name where they say so, and each is total: a text of no shape it reads is said
-  # so, never raised on, since a host's key, an image's path and a store's line reach
-  # some of them unlexed.
+  # last, a bit number in brackets, `[n]` or `[16#4]`. The readers here read a part, or
+  # a whole name where they say so, and each is total: a text of no shape it reads is
+  # said so, never raised on, since a host's key, an image's path and a store's line
+  # reach some of them unlexed.
   #
   # The compiler splits an operand's name once into its parts and tells each part's
-  # shape by its last byte in a clause's guard, as it did, so that a program of plain tags
-  # compiles in what it did; only a part with brackets reaches a reader here.
+  # shape by its last byte in a clause's guard, so only a part with brackets reaches a
+  # reader here.
 
   @doc false
   # A part with subscripts split into its word and each subscript as written,
@@ -30,9 +28,7 @@ defmodule Logex.Name do
     do: element_at(:binary.split(name, ["[", "]"], [:global]), name)
 
   # Exactly two brackets, the first a `[` straight after the word and the second the `]`
-  # that ends the name, read in one split: an element's name costs what `Logex.Array`'s
-  # cut at the first `[` did but a reduction or two (RV-2's review), however its brackets
-  # are written.
+  # that ends the name, read in one split, for its cost.
   defp element_at([word, inside, ""], name)
        when word != "" and binary_part(name, byte_size(word), 1) == "[" and
               binary_part(name, byte_size(name) - 1, 1) == "]",
@@ -74,16 +70,13 @@ defmodule Logex.Name do
   def bracketed(part) when is_binary(part), do: nil
 
   @doc false
-  # Decision 384 (the maintainer, 2026-11-01): an element a host or the forces file names
-  # by numbers, each subscript one integer literal, is the element of their values, so
-  # `temps[03]` and `temps[16#3]` name `temps[3]`, a based literal by its value too
-  # (decision 426), and `w[01,2]` `w[1,2]`, as `put_inputs/3`
-  # and `get/2` read a subscript (decisions 222 and 312): the name by its values, or the
-  # text as it is where it is no element named by numbers, `temps[i]`, `temps` or `x.y`.
-  # Since the review of RV-10 each subscript is the literal and nothing else, as the lexer
-  # cuts a name, so that `temps[3 ]` and `temps[3//x]`, which `get/2` and the forces file
-  # take as no name, are none here either, where until the review the lexer's skipping of
-  # a space or a comment after the number read them as `temps[3]`.
+  # An element a host or the forces file names by numbers, each subscript one integer
+  # literal, is the element of their values, so `temps[03]` and `temps[16#3]` name
+  # `temps[3]`, and `w[01,2]` `w[1,2]`, as `put_inputs/3` and `get/2` read a subscript
+  # (decisions 384 and 426): the name by its values, or the text as it is where it is no
+  # element named by numbers, `temps[i]`, `temps` or `x.y`. Each subscript is the
+  # literal and nothing else, as the lexer cuts a name, so that `temps[3 ]` and
+  # `temps[3//x]` are none.
   def by_value(name) when is_binary(name), do: valued(element(name), name)
 
   defp valued({word, subscripts}, name),
@@ -113,16 +106,16 @@ defmodule Logex.Name do
   defp literal_name(false, _element, name), do: name
 
   @doc false
-  # Decision 527 (RV-26's review): a lexed name with each number in it by its value, as a
-  # store's digest reads a program's text: each subscript or size that is one integer
-  # literal and nothing else, `arr[2]` of `arr[16#2]`, `arr[02]` or `arr[0_2]`, `g[1,i]` of
-  # `g[01,i]` and `int[4]` of `int[004]`, and a bit's number, `w.3` of `w.03`, each by its
-  # plain decimal, as a literal outside a name is; and since decision 532 (RV-27) a literal
-  # bit number in brackets as the plain bit it names, `w.4` of `w.[4]`, `w.[16#4]` or
-  # `w.[04]`, read by bracketed/1 as the compiler reads it, the very bit (decision 213). A
-  # tag's name in brackets, `w.[n]` or `arr[i]`, and every word as written, its case among
-  # them, which a store's digest reads past this (`Logex.Retain`). Total on a text: a part
-  # of no shape it reads is kept as written. A name with no `.` and no `[`, most of a
+  # A lexed name with each number in it by its value, as a store's digest reads a
+  # program's text (decision 527): each subscript or size that is one integer literal
+  # and nothing else, `arr[2]` of `arr[16#2]`, `arr[02]` or `arr[0_2]`, `g[1,i]` of
+  # `g[01,i]` and `int[4]` of `int[004]`, and a bit's number, `w.3` of `w.03`, each by
+  # its plain decimal, as a literal outside a name is; and a literal bit number in
+  # brackets as the plain bit it names, `w.4` of `w.[4]`, `w.[16#4]` or `w.[04]`, read
+  # by bracketed/1 as the compiler reads it (decisions 213 and 532). A tag's name in
+  # brackets, `w.[n]` or `arr[i]`, and every word as written, its case among them, which
+  # a store's digest reads past this (`Logex.Retain`). Total on a text: a part of no
+  # shape it reads is kept as written. A name with no `.` and no `[`, most of a
   # program's, is looked at once and given back.
   def each_by_value(name) when is_binary(name),
     do: parted_by_value(:binary.match(name, [".", "["]), name)
@@ -160,13 +153,12 @@ defmodule Logex.Name do
   defp subscript_text(_tag, text), do: text
 
   @doc false
-  # RV-6 (decision 352): an element's name as logex spells it, `Logex.Array.name/2`'s,
-  # `lane_t[2]` or `grid[1,7]`, its word and each subscript's value, `{"grid", [1, 7]}`,
-  # read with no lexer, each subscript plain decimal digits, at most 18 of them, which the
-  # lexer would read as the same integer; nil for any other text, `temps[03]` among them,
-  # whose reader is element/1 and subscript/1. An online edit's switch reads each element
-  # it moves by its name, and read through the lexer each took some 70 reductions a
-  # subscript where this takes a few.
+  # An element's name as logex spells it, `Logex.Array.name/2`'s, `lane_t[2]` or
+  # `grid[1,7]`, its word and each subscript's value, `{"grid", [1, 7]}`, read with no
+  # lexer, since an online edit's switch reads each element it moves by its name: each
+  # subscript plain decimal digits, at most 18 of them, which the lexer would read as
+  # the same integer; nil for any other text, `temps[03]` among them, whose reader is
+  # element/1 and subscript/1.
   def spelled(name) when is_binary(name), do: spelled_of(element(name))
 
   defp spelled_of({word, texts}), do: decimals(texts, word, [])

@@ -2,26 +2,25 @@ defmodule Logex.Wrap do
   @moduledoc false
   # How a number is brought into its type, the one place the runtime does it. It is a
   # module of its own so that a law can be proved about it for every input
-  # (`laws/test/integer_laws_test.exs`; decision 703): a law calls only public functions,
-  # and the runtime's public functions are its host contract. A change here that changes
-  # the compiled code can break the law's proof (docs/implementation/testing-laws.md).
-  # Internal: its callers have checked their arguments.
+  # (`laws/test/integer_laws_test.exs`; decision 703): a law calls only public
+  # functions, and the runtime's public functions are its host contract. A change here
+  # that changes the compiled code can break the law's proof
+  # (docs/implementation/testing-laws.md). Internal: its callers have checked their
+  # arguments.
   #
   # `wrapped/2` gives `{power, stored}` for a type of `Logex.Declarations.table/0` but
   # `bool` and the bit strings:
   #
-  # - M5-2: a result is brought into an integer type by keeping its low bits, the type's
-  #   width of them, read in two's complement, and passes no power on the scan where that
-  #   stored value is not the exact one (decision 146, superseding decision 77's
-  #   saturation); no fault is recorded for it. A result inside the type is itself and
-  #   passes power. M5-3: so too into every integer type, a conversion's, its width and
-  #   kind the one table's, read unsigned for an unsigned type; and since M5-4 an
-  #   arithmetic result, into its destination's type.
-  # - M5-10 (decision 150): a real result is the real's nearest value, with power, or past
-  #   its range saturated at its largest finite value, the sign kept, with no power.
+  # - a result, an arithmetic's or a conversion's, is brought into an integer type by
+  #   keeping its low bits, the type's width of them, read in two's complement, or
+  #   unsigned for an unsigned type, and passes no power on the scan where that stored
+  #   value is not the exact one (decision 146); no fault is recorded for it. A result
+  #   inside the type is itself and passes power;
+  # - a real result is the real's nearest value, with power, or past its range saturated
+  #   at its largest finite value, the sign kept, with no power (decision 150).
   #
-  # `low/3` is the low `width` bits of an integer, read in two's complement for `:signed`
-  # and as they are for `:unsigned`.
+  # `low/3` is the low `width` bits of an integer, read in two's complement for
+  # `:signed` and as they are for `:unsigned`.
 
   alias Logex.Declarations
 

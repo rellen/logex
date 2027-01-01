@@ -160,26 +160,19 @@ defmodule Logex.Lexer do
   @doc false
   def largest_exponent, do: @largest_exponent
 
-  # Decision 583 (RV-31): the one place a number is cut where a message quotes it. A
-  # compile quotes a literal past `longest_number/0` characters by its first 24 and `…`,
-  # with how many it has (`{:long_number, run}`, below); a host's refusal quotes a number
-  # given from Elixir past that length the same way, its first 24 characters and `…`, and
-  # how many it has, `100000000000000000000000… (100001 characters)`, so that the
-  # refusals of `Logex.Tag.new!/5`, `Logex.Configuration.Global.new!/3` and
-  # `Logex.Configuration.check/1` stay short however long the number, and cheap: a long
-  # integer's text is never made whole, `Integer.to_string/1`'s time growing with the
-  # square of its digits, 9 s of a million, where its first digits and its length take a
-  # power of ten and one division, some 20,000 reductions at 100,000 digits and 33,000 at
-  # 400,000. Their time grows faster than the digits: the power and the division are
-  # big-integer work, which reductions count little of, some 4 ms of a refusal at 100,000
-  # digits, 20 ms at 400,000 and 90 ms at a million, where the whole text took 0.09 s,
-  # 1.3 s and 9 s (RV-31's review, F3; the growth test reads reductions). A number of at most
-  # `longest_number/0` characters is quoted whole, as a compile quotes a literal it reads
-  # (decision 584), and any other value as `inspect/1` shows it, with its limits, each long
-  # number in it cut (`inspected/2`, decision 585). Since decision 586 (RV-32) every
-  # refusal of the host contract that quotes a value the host gave quotes it through
-  # these, and `inspected/2` is the one call of `inspect/1` in lib/, outside the host
-  # contract too (`quoted_test.exs`; decision 611).
+  # The one place a number is cut where a message quotes it (decision 583). A compile
+  # quotes a literal past `longest_number/0` characters by its first 24 and `…`, with
+  # how many it has (`{:long_number, run}`, below), and a host's refusal quotes a number
+  # given from Elixir past that length the same way, `100000000000000000000000… (100001
+  # characters)`, so that each refusal stays short, and cheap: a long integer's text is
+  # never made whole, `Integer.to_string/1`'s time growing with the square of its
+  # digits, 9 s of a million, where its first digits and its length take a power of ten
+  # and one division. A number of at most `longest_number/0` characters is quoted whole
+  # (decision 584), and any other value as `inspect/1` shows it, with its limits, each
+  # long number in it cut (`inspected/2`, decision 585). Every refusal of the host
+  # contract that quotes a value the host gave quotes it through these, and
+  # `inspected/2` is the one call of `inspect/1` in lib/ (`quoted_test.exs`; decisions
+  # 586 and 611).
   @shown_start 24
   @past_positive Integer.pow(10, @longest_number)
   @past_negative -Integer.pow(10, @longest_number - 1)
@@ -189,8 +182,7 @@ defmodule Logex.Lexer do
 
   @doc false
   # Whether a number is past `longest_number/0` characters, and so quoted cut: a message
-  # that gives a line to copy, an example, gives none with a long number in it (RV-31's
-  # review, F5).
+  # that gives a line to copy, an example, gives none with a long number in it.
   def long_number?(n) when is_long(n), do: true
   def long_number?(_n), do: false
 
@@ -220,12 +212,10 @@ defmodule Logex.Lexer do
 
   defp inspected_part(value, options), do: Inspect.inspect(value, options)
 
-  # RV-32's review, F3: a struct that shows itself, a `Date`, a `Time` or a `Version`,
-  # writes its integers out whole, never through `inspect_fun`, so one that holds a long
-  # integer in its first `@looked` terms, or has more, is shown field by field, as
-  # `inspect/1` shows a struct with no `Inspect` of its own, each field through the cut,
-  # `%Date{year: 100000000000000000000000… (100001 characters), month: 1, ...}`; a struct
-  # with none, as every struct of logex's, is shown so already (decision 615).
+  # A struct that shows itself, a `Date`, a `Time` or a `Version`, writes its integers
+  # out whole, never through `inspect_fun`, so one that holds a long integer in its
+  # first `@looked` terms, or has more, is shown field by field, as `inspect/1` shows a
+  # struct with no `Inspect` of its own, each field through the cut (decision 615).
   @looked 200
 
   defp struct_part(Inspect.Any, struct, options), do: Inspect.inspect(struct, options)
@@ -262,24 +252,20 @@ defmodule Logex.Lexer do
 
   defp long_within?([_term | terms], left), do: long_within?(terms, left - 1)
 
-  # A name or a location as a message quotes it: text whole, in backquotes, as decision
-  # 585 has it, and a binary that is no text, not UTF-8, or any other value, as
-  # `inspected/2` shows it, so that a refusal is text however a host's name is made
-  # (RV-32's review, F1 and F4). Since decision 613 (RV-33) a text past 4,096 bytes,
-  # `inspect/1`'s `printable_limit`, is cut there, at a character's boundary, and told it
-  # was cut and how long it was, `` `aaaa…` (1000000 bytes) ``, as a long number is told
-  # its count (decision 583): its first 4,096 bytes are all the cut reads, so a megabyte
-  # of a name costs what 4,096 bytes do, where it was told whole, a megabyte in some 2 s.
-  # A text of 4,096 bytes or fewer is whole. A text past them is judged text by those
-  # first 4,096 bytes alone, as `inspect/1` judges one by its `printable_limit`, so one
-  # whose bytes past them are no UTF-8 is cut as text (RV-33's review, F6); and one whose
-  # first 4,096 bytes are no text, but for the start of a character the cut split, is shown
-  # as `inspected/2` shows a binary that is none, a byte that starts no character among
-  # them, `0x80` or `0xFF`, never taken for a split one's. Since RV-33's review (F7) a text
-  # that holds a control character, a newline among them, is shown as `inspected/2` shows
-  # it, `"x\\nand 7 more mistakes, not listed"`, so that no name a host gives writes a line
-  # of a refusal of its own, a count's among them. A text shown as a value, through
-  # `inspected/2`, is cut as `inspect/1` cuts it, at 4,096 characters (decision 628).
+  # A name or a location as a message quotes it: text whole, in backquotes, and a binary
+  # that is no text, not UTF-8, or any other value, as `inspected/2` shows it, so that a
+  # refusal is text however a host's name is made (decision 585). A text past 4,096
+  # bytes, `inspect/1`'s `printable_limit`, is cut there, at a character's boundary, and
+  # told how long it was, `` `aaaa…` (1000000 bytes) `` (decision 613). It is judged
+  # text by those first 4,096 bytes alone, all the cut reads, so one whose bytes past
+  # them are no UTF-8 is cut as text; and one whose first 4,096 bytes are no text, but
+  # for the start of a character the cut split, is shown as `inspected/2` shows a binary
+  # that is none, a byte that starts no character among them, `0x80` or `0xFF`, never
+  # taken for a split one's. A text that holds a control character, a newline among
+  # them, is shown as `inspected/2` shows it, `"x\\nand 7 more mistakes, not listed"`,
+  # so that no name a host gives writes a line of a refusal of its own. A text shown as
+  # a value, through `inspected/2`, is cut as `inspect/1` cuts it, at 4,096 characters
+  # (decision 628).
   @longest_text 4_096
 
   # The bytes of the control characters, C0 and DEL, which `inspect/1` writes escaped.
@@ -298,18 +284,17 @@ defmodule Logex.Lexer do
   def quoted_text(other), do: inspected(other)
 
   @doc false
-  # RV-33's review (F3): a name as a compile's diagnostic quotes it, whole however long, as
-  # before decision 613, which cuts a name in a refusal of the host contract alone
-  # (decision 633); a binary that is no text as
+  # A name as a compile's diagnostic quotes it, whole however long, a refusal of the
+  # host contract alone cutting one (decision 633); a binary that is no text as
   # `inspected/2` shows it.
   def quoted_whole(text) when is_binary(text), do: quoted_text(String.valid?(text), text)
   def quoted_whole(other), do: inspected(other)
 
   @doc false
-  # RV-33's review (F2): a word a refusal writes in backquotes itself, `` `#{word}` ``: a
-  # text through the cut above, a number as `quoted_number/1` quotes it, and an atom or any
-  # other word as it was, so that every refusal of the host contract quotes a name past
-  # 4,096 bytes cut, where some wrote it out whole, a megabyte (decision 613).
+  # A word a refusal writes in backquotes itself, `` `#{word}` ``: a text through the
+  # cut above, a number as `quoted_number/1` quotes it, and an atom or any other word as
+  # it was, so that every refusal of the host contract quotes a name past 4,096 bytes
+  # cut (decision 613).
   def quoted(text) when is_binary(text), do: quoted_text(text)
   def quoted(n) when is_number(n), do: quoted_number(n)
   def quoted(word), do: "`#{word}`"
@@ -324,10 +309,10 @@ defmodule Logex.Lexer do
   defp plain(:nomatch, _text, shown), do: shown
   defp plain(_control, text, _shown), do: inspected(text)
 
-  # A cut text's start, its last character whole: the bytes that start a character the cut
-  # split dropped, a lead byte and as many of its continuation bytes as fit, at most three,
-  # or `:none` where the start is no text so cut, a byte that starts no character in its
-  # last three among them (RV-33's review, F6).
+  # A cut text's start, its last character whole: the bytes that start a character the
+  # cut split dropped, a lead byte and as many of its continuation bytes as fit, at most
+  # three, or `:none` where the start is no text so cut, a byte that starts no character
+  # in its last three among them.
   defp text_start(true, start), do: start
 
   defp text_start(false, start) do
@@ -515,9 +500,9 @@ defmodule Logex.Lexer do
       "#{shown(text)} is no number logex holds: an lreal's smallest above 0.0 is " <>
         "2.2250738585072014e-308"
 
-  # RV-2 (M13): a number past the longest logex reads is quoted by its first characters
-  # alone, so that its message stays short however long the number is: the one cut
-  # (decision 583), which a host's refusal of a long number makes too (`quoted_number/1`).
+  # A number past the longest logex reads is quoted by its first characters alone, the
+  # one cut (decision 583), which a host's refusal of a long number makes too
+  # (`quoted_number/1`).
   def format_error({:long_number, text}),
     do:
       "#{quoted_start(text)} is no number logex reads: a number is written in at most " <>
@@ -543,9 +528,8 @@ defmodule Logex.Lexer do
   defp quoted_start(<<start::binary-size(@shown_start), _::binary>>), do: shown(start <> "…")
   defp quoted_start(text), do: shown(text)
 
-  # RV-2 (the review after Milestone 6, a1-frontend-10): a run quoted as a string even
-  # where it holds a control byte, `"a.[n\0]"`, where inspect/1 showed it as a list of
-  # bytes.
+  # A run quoted as a string even where it holds a control byte, `"a.[n\0]"`, which
+  # inspect/1 shows as a list of bytes.
   defp shown(text), do: inspected(text, binaries: :as_strings)
 
   # M5-10: B2's lexeme after a real, `1.5L`, is told so, and after an integer as it was.
@@ -640,19 +624,17 @@ defmodule Logex.Lexer do
   defp newline(rest, l, _c, [{:rnd, _} | _] = acc), do: lex(rest, l + 1, 1, acc)
   defp newline(rest, l, c, acc), do: lex(rest, l + 1, 1, [{:rnd, {l, c}} | acc])
 
-  # A number's lexeme, measured: its sign and decimal digits, and any `_` among them; then
-  # either a `#` and the rest of a based numeral, which may hold a sign so that `16#-1` is
-  # named whole and refused, and a later `#`, so that Ada's `16#ff#` is too (M5-7's
-  # review), or B2's mistyped run, or nothing more. B2: digits running
-  # straight on into a letter are one mistyped lexeme, not a number and then a tag — `mov
-  # 1bst aa` used to lex as `1` and `bst` and fail much later, unlocated. The error names
-  # the whole run (`1bst`, not `1b`). `mov 123 hh`, a bare `1`, a tag ending in digits and
-  # `1(` are unaffected. Logix's suffixes, `5U` and `5L` (RM018A p.870), are B2's lexeme
-  # too, being no IEC form (decision 149).
+  # A number's lexeme, measured: its sign and decimal digits, and any `_` among them;
+  # then either a `#` and the rest of a based numeral, which may hold a sign so that
+  # `16#-1` is named whole and refused, and a later `#`, so that Ada's `16#ff#` is too,
+  # or a mistyped run, or nothing more. Digits running straight on into a letter are one
+  # mistyped lexeme, not a number and then a tag, so that `mov 1bst aa` is a located
+  # error naming the whole run (`1bst`, not `1b`). `mov 123 hh`, a bare `1`, a tag
+  # ending in digits and `1(` are unaffected. Logix's suffixes, `5U` and `5L` (RM018A
+  # p.870), are mistyped lexemes too, being no IEC form (decision 149).
   #
-  # Plain digits, the commonest number by far, are read by `String.to_integer/1`, as before
-  # decision 149; a number with a `_` in it, `separated/2`'s, or a `#` is checked digit by
-  # digit first.
+  # Plain digits, the commonest number by far, are read by `String.to_integer/1`; a
+  # number with a `_` in it, `separated/2`'s, or a `#` is checked digit by digit first.
   defp numeral(<<d, rest::binary>>, n) when d in ?0..?9, do: numeral(rest, n + 1)
   defp numeral(<<?_, rest::binary>>, n), do: separated(rest, n + 1)
   defp numeral(<<?#, _::binary>> = rest, n), do: based(rest, n)
@@ -791,18 +773,18 @@ defmodule Logex.Lexer do
   defp real_token(true, at, value, _text), do: {:real_lit, at, value}
   defp real_token(false, at, value, text), do: {:real_lit, at, value, text}
 
-  # A real's value: each of its digit runs held to the `_` rule an integer's is, then read
-  # with its `_`s left out, and −0.0 kept as 0.0. One past an lreal's largest value,
-  # `1.0e400`, which no float holds, is named whole. Since decision 228 a subnormal double,
-  # `1.0e-310`, is read as itself, which its slot refuses when the program compiles, told
-  # it is too near 0.0 for its real (decision 216's rule, through
-  # `Logex.Real.flushed?/2`); and since decision 231 one no double holds but 0.0,
-  # `1.0e-400`, its digits not all 0, is read as 0.0 with its spelling kept, the token
-  # `{:real_lit, loc, 0.0, "1.0e-400"}`, which `Logex.Parser.underflowed?/1` tells from a
-  # zero, `0.0e-400`, and its slot refuses in the same words, where until then the lexer
-  # refused it as `{:real_small, run}`, which `Logex.Configuration.Text.read/1` alone
-  # still gives it (decision 713): since decision 237 a configuration's compile tells it
-  # in its global's words, and a forces file holds it as 0.0.
+  # A real's value: each of its digit runs held to the `_` rule an integer's is, then
+  # read with its `_`s left out, and −0.0 kept as 0.0. One past an lreal's largest
+  # value, `1.0e400`, which no float holds, is named whole. A subnormal double,
+  # `1.0e-310`, is read as itself, which its slot refuses when the program compiles,
+  # told it is too near 0.0 for its real (decisions 216 and 228, through
+  # `Logex.Real.flushed?/2`); and one no double holds but 0.0, `1.0e-400`, its digits
+  # not all 0, is read as 0.0 with its spelling kept, the token `{:real_lit, loc, 0.0,
+  # "1.0e-400"}`, which `Logex.Parser.underflowed?/1` tells from a zero, `0.0e-400`, and
+  # its slot refuses in the same words (decision 231). A configuration's compile tells
+  # it in its global's words (decision 237), `Logex.Configuration.Text.read/1` alone
+  # gives it as the lex error `{:real_small, run}` (decision 713), and a forces file
+  # holds it as 0.0.
   defp held(value) when value == 0.0, do: {:ok, 0.0}
   defp held(value), do: {:ok, value}
 
@@ -1053,10 +1035,9 @@ defmodule Logex.Lexer do
 
   defp dot(<<?., ?[, ?-, _::binary>> = rest, n), do: {:bracketed, closing(rest, n)}
 
-  # Since M5-9's review, brackets that no one name fills and closes, `s.[]`, `s.[n`,
-  # `s.[n.m]` or `s.[ n ]`, are named whole through their `]`, and so is a bracket held
-  # apart from its name's `.`, `s. [n]`, where until then each ended the name before its
-  # `.`, an illegal character (decision 713).
+  # Brackets that no one name fills and closes, `s.[]`, `s.[n`, `s.[n.m]` or `s.[ n ]`,
+  # are named whole through their `]`, and so is a bracket held apart from its name's
+  # `.`, `s. [n]` (decision 713).
   defp dot(<<?., ?[, _::binary>> = rest, n), do: {:bracket, closing(rest, n)}
 
   defp dot(<<?., ws, _::binary>> = rest, n) when ws in [?\s, ?\t], do: spaced(rest, n)

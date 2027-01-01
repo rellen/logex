@@ -242,10 +242,10 @@ defmodule Logex.Walk do
   # since the element moves as the tag does: it is itself, as the element `w[i]` is.
   def bit_name({:bit, _, {:element_at, _, _, _, _, _}, _n, _mask, _name} = bit), do: bit
 
-  # RV-2 (H5's third root): a bit of a member of an element, `lc[1].pv.0`, by its
-  # element's name, its member's path and its number, `lc[1].pv.0`, as a scalar
-  # instance's member's bit is named, `c.pv.0`; one of an element a tag subscripts,
-  # `lc[i].pv.0`, names no one bit, as the element does not.
+  # A bit of a member of an element, `lc[1].pv.0`, by its element's name, its member's
+  # path and its number, as a scalar instance's member's bit is named, `c.pv.0`; one of
+  # an element a tag subscripts, `lc[i].pv.0`, names no one bit, as the element does
+  # not.
   def bit_name({:bit, _, {:member, _, {:element, _, _, _, _} = element, members}, n, _, _}),
     do: Enum.join([bit_name(element) | members], ".") <> "." <> Integer.to_string(n)
 

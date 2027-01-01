@@ -10,13 +10,11 @@ defmodule Logex.Runner.Files do
 
   alias Logex.Runner.{Forces, Paths, Writer}
 
-  # Decision 356: the files a runner holds, each `{path, role, option, given}`, its store
-  # and its forces file and then the `.tmp` beside each, so that a file another runner
-  # holds is named before a `.tmp` that meets one; and since decision 360 (RV-5) the
-  # `.tmp` the copies a start keeps of its store are written through, and since decision
-  # 418 (RV-13) every copy's name, `<store>.dropped.<n>`, which `Logex.Runner.Paths`
-  # checks against every other runner's files where no row could claim them, in place of
-  # the one `<store>.dropped` decision 360 had.
+  # The files a runner holds (decision 356), each `{path, role, option, given}`, its
+  # store and its forces file and then the `.tmp` beside each, so that a file another
+  # runner holds is named before a `.tmp` that meets one; and the `.tmp` the copies of
+  # its store are written through. Every copy's name, `<store>.dropped.<n>`,
+  # `Logex.Runner.Paths` checks against every other runner's files.
   def held_files(store, store_at, forces, forces_at) do
     files = held_file(store, store_at, :retain) ++ held_file(forces, forces_at, :forces)
 
@@ -47,21 +45,18 @@ defmodule Logex.Runner.Files do
   defp held_file(nil, nil, _role), do: []
   defp held_file(given, at, role), do: [{at, role, role, given}]
 
-  # Decision 356, checked in the caller before either file is read, so that a file another
-  # runner holds is told as that, never as what it holds; where the name the runner is
-  # started under is taken already, the start is `{:already_started, pid}`, OTP's, which
-  # GenServer.start_link/3 gives before the runner's init/1 claims anything, and nothing is
-  # checked here. The claim in init/1 decides, two starts at once among it.
-  # Decision 475, a runner killed (RV-18's review, finding 1): a file whose claim stands
-  # under a pid no longer alive, a runner killed, whose terminate/2 never ran, or a holder
-  # killed, is left: a write of it that process began, killed with it, may still have its
-  # rename or delete in the VM's file server's queue, which lands once the disk answers,
-  # so the start takes it only once the file server has answered a look the start makes
-  # now, in a process of its own within the write limit, every call before it answered,
-  # the file then as the dead process's writes left it; one the server has not answered
-  # by then refuses the start, the file named as left, as a holder's is named held, so
-  # that no runner starts on a file a late write then changes under it. On a healthy disk
-  # the look answers at once, and the next start takes the file, as before.
+  # Checked in the caller before either file is read, so that a file another runner
+  # holds is told as that, never as what it holds (decision 356); where the name the
+  # runner is started under is taken already, the start is `{:already_started, pid}`,
+  # OTP's, which GenServer.start_link/3 gives before the runner's init/1 claims
+  # anything, and nothing is checked here. The claim in init/1 decides, two starts at
+  # once among it. A file whose claim stands under a pid no longer alive is left: a
+  # write that process began may still have its rename or delete in the VM's file
+  # server's queue, so the start takes it only once the file server has answered a look
+  # the start makes now, in a process of its own within the write limit, every call
+  # before it answered; one the server has not answered by then refuses the start, the
+  # file named as left, so that no runner starts on a file a late write then changes
+  # under it (decision 499).
   def unheld!(true, _held, _named, _ms), do: :ok
   def unheld!(false, :ok, _named, _ms), do: :ok
 
@@ -142,21 +137,15 @@ defmodule Logex.Runner.Files do
 
   defp left_by(role, gone), do: "the #{file_of(role)} of #{Logex.Lexer.inspected(gone)}"
 
-  # RV-5 (b3-store-image-5): a store or forces file that is a symbolic link is the host's
-  # mistake at start, told before either file is read: every write of either is a new file
-  # renamed over it (`Logex.Retain.written/2`), which would put a file in the link's place
-  # and leave the file it names as it was, so the next start from the place the link
-  # pointed meets an old store. Looked at raw, off the VM's file server, as the files are
-  # read (decision 413: refused, where the review found the link replaced at the first
-  # write; one put there after the start is replaced so, as the documents say). A link at
-  # either's `.tmp` or at the store's copy is logex's own name, and replaced. Since RV-5's
-  # review the look is made as each file's read is, in a process of its own limited to
-  # the write limit of real time (`Writer.read/2`, decision 400), where it was made
-  # in the caller with no limit, so that a stalled disk refuses the start as a file that
-  # cannot be read before either is read, as the reads do, and neither file is looked at
-  # or read in the caller. (A relative path's expansion, once, at the start, reads the
-  # directory the start is made in through the VM's file server, in the caller, RV-4's
-  # c2-runner-persist-9; RV-5's review left it, PLAN.md.)
+  # A store or forces file that is a symbolic link is the host's mistake at start, told
+  # before either file is read (decision 413): every write of either is a new file
+  # renamed over it (`Logex.Retain.written/2`), which would put a file in the link's
+  # place and leave the file it names as it was, so the next start from the place the
+  # link pointed meets an old store. One put there after the start is replaced so, as
+  # the documents say, and a link at either's `.tmp` or at the store's copy is logex's
+  # own name, and replaced. The look is made as each file's read is, raw, in a process
+  # of its own limited to the write limit of real time (`Writer.read/2`), so that a
+  # stalled disk refuses the start as a file that cannot be read.
   def unlinked!(nil, nil, _option, _ms), do: :ok
 
   def unlinked!(given, at, option, ms),
@@ -191,18 +180,16 @@ defmodule Logex.Runner.Files do
   defp file_of(:dropped), do: "store's copy, `.dropped.<n>`,"
 
   # The store and the forces file are two files however each is named, `./plant.retain`
-  # and `plant.retain` one file, and neither is the `.tmp` the other is written through
-  # (decisions 127 and 275), which each write would replace with its own text.
-  # Decision 400 (RV-11): a path expanded against the working directory, which a relative
-  # one is read against through the VM's file server, so that its expansion is made in a
-  # process of its own within the write limit, as every file call of the start is (RV-5's
-  # review left it in the caller). An expansion the disk does not answer in time, or a
-  # working directory that cannot be read, is no read of the file, which decision 390
-  # carries on past for the forces file: it leaves the start with no file to read, hold
-  # as its own (decision 356), tell from the other (decision 325) or write, a file that
-  # cannot be located, and refuses the start, the host's mistake, for either file
-  # (decision 446). An absolute path is expanded by its words alone,
-  # reading no file, and in the caller.
+  # and `plant.retain` one file, and neither is the `.tmp` the other is written through,
+  # which each write would replace with its own text (decision 325). A relative path is
+  # expanded against the working directory, read through the VM's file server, so its
+  # expansion is made in a process of its own within the write limit, as every file call
+  # of the start is (decision 400). An expansion the disk does not answer in time, or a
+  # working directory that cannot be read, leaves the start with no file to read, hold
+  # as its own, tell from the other or write, and refuses the start, the host's mistake,
+  # for either file (decision 446), where a forces file that cannot be read does not
+  # (decision 390). An absolute path is expanded by its words alone, reading no file,
+  # and in the caller.
   def expanded!(nil, _option, _ms), do: nil
   def expanded!(path, option, ms), do: expanding!(Path.type(path), path, option, ms)
 
@@ -243,13 +230,12 @@ defmodule Logex.Runner.Files do
   defp meeting(forces, _path, _forces_tmp, forces), do: :forces_through
   defp meeting(_forces, _path, _forces_tmp, _path_tmp), do: :apart
 
-  # Decision 360 (RV-5): nor is the forces file the store's copy or the `.tmp` the copy is
-  # written through, which a start that copies would write over with the store's text,
-  # decision 325's rule for the copy; since decision 418 (RV-13) any of the store's
-  # numbered copies, `<store>.dropped.<n>`, a copy's name, the store's name read whole
+  # Nor is the forces file the store's copy or the `.tmp` the copy is written through,
+  # which a start that copies would write over with the store's text: any of the store's
+  # numbered copies, `<store>.dropped.<n>`, the store's name read whole
   # (`Logex.Runner.Paths.copy_of/2`), and `<store>.dropped`, which is no copy's name but
-  # is written through the copies' `.tmp`, `<store>.dropped.tmp`; and since decision 417 a
-  # cold start over a store a fresh start would refuse copies it too.
+  # is written through the copies' `.tmp`, `<store>.dropped.tmp` (decisions 360 and
+  # 418).
   defp copied_over(:apart, forces, path),
     do:
       copy_met(

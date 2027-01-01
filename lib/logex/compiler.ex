@@ -131,26 +131,24 @@ defmodule Logex.Compiler do
   defdelegate tokenize(source), to: Logex.Lexer
   defdelegate parse(tokens), to: Logex.Parser
 
-  # Each mnemonic's operand signature, in order, one `{access, type}` per operand. Access:
-  # `:read` and `:write` must be a tag, and `:value` may be a tag or an integer literal.
-  # M1-6 adds two: `{:instance, type}` is an instance of that function block type, which
-  # the instruction runs, the only slot where an instance is named whole; `:preset` is a
-  # literal number, 0 to 2147483647, of milliseconds for a timer and a count for a counter;
-  # since M3-1 an instance slot names a list where it runs instances of several types, and
-  # since M5-5 and M5-6 each a kind, every type of that `family`; a preset is judged in its
-  # instance's type and unit (judged/3), a `ton_ltime`'s 0 to 2^63-1 ns. M3-5
-  # adds `{:label, nil}`, a label of the routine's own, a namespace that holds no tag, which
-  # the IR keeps as `{:label, line, name}`.
-  # Type: an elementary type of `Logex.Declarations.table/0`, `:bool`, `:dint` or since M5-3
-  # any integer type, or `:any`, which IEC's MOVE takes (`IN : ANY` -> `OUT : ANY`,
-  # docs/naming.md), its source widening into its destination's type (decision 147), or
-  # since M5-4 one of IEC's generic types, `:any_int` or `:any_num`
-  # (`Logex.Declarations.is_class/1`), whose operands classed/3 holds together: the
-  # instruction computes in its destination's type, each source widening into it. A tag
-  # here may be a member of an instance, `t1.acc`, which has the type its schema gives it
-  # (M1-6).
+  # Each mnemonic's operand signature, in order, one `{access, type}` per operand.
   # Mnemonics are matched case-insensitively and are reserved: no tag may be named after
   # one, in any case.
+  #
+  # - Access: `:read` and `:write` must be a tag, and `:value` may be a tag or a
+  #   literal. A tag may be a member of an instance, `t1.acc`, which has the type its
+  #   schema gives it. `:instance` is an instance the instruction runs, the only slot
+  #   where an instance is named whole, its type a list of kinds, every type of each
+  #   `family`. `:preset` is a literal number, a time for a timer and a count for a
+  #   counter, judged in its instance's type and unit (judged/3). `{:label, nil}` is a
+  #   label of the routine's own, a namespace that holds no tag, which the IR keeps as
+  #   `{:label, line, name}`.
+  # - Type: an elementary type of `Logex.Declarations.table/0`; or `:any`, which IEC's
+  #   MOVE takes (`IN : ANY` -> `OUT : ANY`, docs/naming.md), its source widening into
+  #   its destination's type (decision 147); or one of IEC's generic types, `:any_int`
+  #   or `:any_num` among them (`Logex.Declarations.is_class/1`), whose operands
+  #   classed/3 holds together: the instruction computes in its destination's type, each
+  #   source widening into it.
   @instructions %{
     "xic" => {:xic, [{:read, :bool}]},
     "xio" => {:xio, [{:read, :bool}]},
@@ -165,8 +163,8 @@ defmodule Logex.Compiler do
     # falling, and passing that power on (decision 100).
     "osr" => {:osr, [{:write, :bool}, {:write, :bool}]},
     "osf" => {:osf, [{:write, :bool}, {:write, :bool}]},
-    # Since M5-8 a comparison's slots take IEC's ANY_ELEMENTARY less its BOOL (Ed 3 Table
-    # 33), the numbers and the bit strings, a bit string compared with a bit string as the
+    # A comparison's slots take IEC's ANY_ELEMENTARY less its BOOL (Ed 3 Table 33), the
+    # numbers and the bit strings, a bit string compared with a bit string as the
     # unsigned integer IEC reads it as (§6.6.2.5.10) and with an integer only through a
     # conversion (decision 147's note).
     "eq" => {:eq, [{:value, :any_elementary}, {:value, :any_elementary}]},
@@ -184,20 +182,19 @@ defmodule Logex.Compiler do
     "tp" => {:tp, [{:instance, ["tp"]}, {:preset, :dint}]},
     # M3-2: the retentive timer, rung power its IN, the preset its starting `.pre`.
     "rto" => {:rto, [{:instance, ["rto"]}, {:preset, :dint}]},
-    # M3-1: IEC's counters (decision 67). Rung power is the count input of the counter's
-    # side the mnemonic names, `cu` or `cd`, and the preset is its starting `pv`, a count.
-    # An instance slot may take several types, a list: a `ctud` is run by one of each
-    # (decision 85). Since M5-5 a slot names kinds, each type's `family`
-    # (Logex.FbType.family/1), so a `ctu` runs every up counter, `ctu_int` among them, its
-    # preset judged in its instance's type (decision 158).
+    # IEC's counters (decision 67). Rung power is the count input of the counter's side
+    # the mnemonic names, `cu` or `cd`, and the preset is its starting `pv`, a count,
+    # judged in its instance's type. A slot names kinds, each type's `family`
+    # (Logex.FbType.family/1), so a `ctu` runs every up counter, `ctu_int` among them,
+    # and a `ctud` is run by one of each (decisions 85 and 158).
     "ctu" => {:ctu, [{:instance, ["ctu", "ctud"]}, {:preset, :dint}]},
     "ctd" => {:ctd, [{:instance, ["ctd", "ctud"]}, {:preset, :dint}]},
-    # M3-3: IEC's arithmetic (decision 79), two sources, each a tag, a member or a literal,
-    # then the destination it writes: `add total flow total`, `sub a b d` being a - b. Rung
-    # power is IEC's EN and the power out its ENO (decision 98): false where the result
-    # leaves its type, which wraps, its low bits kept (decision 146, M5-2). Since M5-4
-    # every integer width, IEC's ANY_NUM, computed in the destination's type, each source
-    # widening into it by Ed 3 Figure 11 (decision 147).
+    # IEC's arithmetic (decision 79), two sources, each a tag, a member or a literal,
+    # then the destination it writes: `add total flow total`, `sub a b d` being a - b.
+    # Rung power is IEC's EN and the power out its ENO (decision 98): false where the
+    # result leaves its type, which wraps, its low bits kept (decision 146). IEC's
+    # ANY_NUM, computed in the destination's type, each source widening into it by Ed 3
+    # Figure 11 (decision 147).
     "add" => {:add, [{:value, :any_num}, {:value, :any_num}, {:write, :any_num}]},
     "sub" => {:sub, [{:value, :any_num}, {:value, :any_num}, {:write, :any_num}]},
     "mul" => {:mul, [{:value, :any_num}, {:value, :any_num}, {:write, :any_num}]},
@@ -219,22 +216,21 @@ defmodule Logex.Compiler do
     # and passes no power, so what it passes on is settled; a literal negative one is
     # refused (decision 167).
     "sqrt" => {:sqrt, [{:value, :any_num}, {:write, :any_real}]},
-    # M5-8: IEC's bitwise Boolean functions (Ed 3 Table 31; decision 155), on the bit strings
-    # and the integers alike, each computing in its destination's type as `add` does, its
-    # sources all of the destination's kind, widening into it by Figure 11 (decision 147):
-    # `and a b dst`, `or`, `xor` and `not src dst`. A bitwise instruction cannot fail, so its
-    # power out is its power in, settled (§4.12's routine choice). Since decision 206 a bool
-    # too, IEC's ANY_BIT holding BOOL: `and a b c` of three bools is IEC's AND of bools, and a
-    # bool widens into a bit string by Figure 11, never into an integer.
+    # IEC's bitwise Boolean functions (Ed 3 Table 31; decision 155), on the bit strings
+    # and the integers alike, each computing in its destination's type as `add` does,
+    # its sources all of the destination's kind, widening into it by Figure 11 (decision
+    # 147): `and a b dst`, `or`, `xor` and `not src dst`. A bitwise instruction cannot
+    # fail, so its power out is its power in, settled. A bool too, IEC's ANY_BIT holding
+    # BOOL (decision 206), which widens into a bit string, never into an integer.
     "and" => {:and, [{:value, :any_bitwise}, {:value, :any_bitwise}, {:write, :any_bitwise}]},
     "or" => {:or, [{:value, :any_bitwise}, {:value, :any_bitwise}, {:write, :any_bitwise}]},
     "xor" => {:xor, [{:value, :any_bitwise}, {:value, :any_bitwise}, {:write, :any_bitwise}]},
     "not" => {:not, [{:value, :any_bitwise}, {:write, :any_bitwise}]},
-    # M5-8: IEC's bit shift functions (Table 30): `shl src n dst`, `shr`, `rol` and `ror`, the
-    # source and destination as `and`'s, and `n`, the count, IEC's ANY_INT, an integer of any
-    # width held to no other operand, a negative literal refused. A count negative at run
-    # time passes no power (decision 165), so the power out is settled too. Since decision
-    # 206 the source and destination may be bools, one bit wide, as IEC's ANY_BIT IN is.
+    # IEC's bit shift functions (Table 30): `shl src n dst`, `shr`, `rol` and `ror`, the
+    # source and destination as `and`'s, bools among them, one bit wide, and `n`, the
+    # count, IEC's ANY_INT, an integer of any width held to no other operand, a negative
+    # literal refused. A count negative at run time passes no power (decision 165), so
+    # the power out is settled too.
     "shl" => {:shl, [{:value, :any_bitwise}, {:value, :any_int}, {:write, :any_bitwise}]},
     "shr" => {:shr, [{:value, :any_bitwise}, {:value, :any_int}, {:write, :any_bitwise}]},
     "rol" => {:rol, [{:value, :any_bitwise}, {:value, :any_int}, {:write, :any_bitwise}]},
@@ -295,8 +291,8 @@ defmodule Logex.Compiler do
 
   @instructions Map.merge(@instructions, @conversions)
 
-  # RV-2 (decision 351): the symbols of the instructions that do something a rung is for,
-  # each one that writes a tag, a member, a bit or a one-shot's storage bit, or runs an
+  # The symbols of the instructions that do something a rung is for (decision 351), each
+  # one that writes a tag, a member, a bit or a one-shot's storage bit, or runs an
   # instance, as its slots say (`Logex.Walk`'s writes read the same slots), with `cal`,
   # which runs its block's, and `jmp`, which jumps.
   @doing for(
@@ -405,12 +401,11 @@ defmodule Logex.Compiler do
     do: instructionized(Logex.Parser.well_formed!(routine), declared, library!(types))
 
   @doc false
-  # Decisions 371, 404, 430 and 432: until decision 432 the loader's internal entry, now
-  # `instructionize/3` with no tags declared from Elixir, which the loader no longer calls:
-  # its own compile is private (own_compiled/2). Each type a list hands it is checked as
-  # decision 54 has it, a type edited by hand refused in `types:`'s words, and anything
-  # else, a closure among it, of a host's or of logex's own module, however it was made,
-  # is refused as junk in those words too and never called (decision 430).
+  # `instructionize/3` with no tags declared from Elixir. The loader does not call it:
+  # its own compile is private (own_compiled/2, decision 432). Each type a list hands it
+  # is checked as decision 54 has it, a type edited by hand refused in `types:`'s words,
+  # and anything else, a closure among it, is refused as junk in those words too and
+  # never called (decision 430).
   def loaded(routine, types), do: instructionize(routine, [], types)
 
   defp instructionized({:routine, {:rungs, rungs}} = routine, declared, library) do
@@ -624,9 +619,9 @@ defmodule Logex.Compiler do
       Enum.map(warnings, &fileless/1) == rewarned(rungs, tags, {reals, source})
   end
 
-  # A body's warnings, its declarations' among them since decision 227, read again from its
-  # source, the text it was compiled from, which alone keeps an initial value's spelling; a
-  # body of no real tag, or none whose source is held, has none of those.
+  # A body's warnings, its declarations' among them, read again from its source, the
+  # text it was compiled from, which alone keeps an initial value's spelling (decision
+  # 227); a body of no real tag, or none whose source is held, has none of those.
   defp rewarned(rungs, tags, {reals, source}),
     do: warned(rungs, tags, reals, reparsed_source(reals, source))
 
@@ -649,11 +644,10 @@ defmodule Logex.Compiler do
   @coils ~w(ote otl otu osr osf)
   @coils_first @coils ++ (@words -- @coils)
 
-  # Decision 643: each type's word to the conversions from it, in the table's order, `[]`
-  # for a bool's.
-  # Decision 686 (RV-36): the words that name a type a conversion may end in, logex's
+  # Each type's word to the conversions from it, in the table's order, `[]` for a bool's
+  # (decision 643); and the words that name a type a conversion may end in, logex's
   # elementary types and the others IEC 61131-3 Ed 3 names in Table 10 and its BCD
-  # conversions, which logex lacks.
+  # conversions, which logex lacks (decision 686).
   @type_names Declarations.type_words() ++
                 ~w(time ltime date ldate time_of_day tod ltime_of_day ltod date_and_time dt
                    ldate_and_time ldt char wchar string wstring bcd_byte bcd_word bcd_dword
@@ -807,9 +801,9 @@ defmodule Logex.Compiler do
   defp unlowered_operand({:element_at, line, _array, _index, _dims, name}),
     do: {:name, line, name}
 
-  # M5-10's review: a real literal back to the leaf its spelling lexes to, its slot's
-  # rounding undone, so that lowering it again must give the very value its slot computes
-  # in and no other.
+  # A real literal back to the leaf its spelling lexes to, its slot's rounding undone,
+  # so that lowering it again must give the very value its slot computes in and no
+  # other.
   defp unlowered_operand({:real_lit, line, _value, spelling}),
     do: real_leaf(real_spelling(spelling), line)
 
@@ -925,17 +919,16 @@ defmodule Logex.Compiler do
   defp header_tag(line, name),
     do: diagnostic(line, "`#{name}` heads a function block's file and cannot name a tag in one")
 
-  # M2-4: a block's file refuses `var_external`, though IEC allows it (docs/naming.md,
-  # `var_external`), deliberately and reversibly: a block's body runs over its instance's
-  # own state, which holds no global, so a block takes a global through a var_input its
-  # `cal` fills. Refused before the block's type is built, whose members are its var_inputs,
-  # var_outputs and vars (Logex.FbType.of/1). A tag declared from Elixir, which no line can
-  # cite, is refused as a host mistake, as header_tags/2's is.
-  #
-  # M5-11 (decision 706): nor does it take an array var_input or var_output, which is one
-  # value its `cal` fills with one operand, so an array is a block's own `var`: a `cal`
-  # operand that is an array whole, and its copy, wait with whole-array copy (§4.12,
-  # "Deferred"). Read in the same pass over the block's tags, its filter a comparison.
+  # A block's file refuses `var_external`, though IEC allows it (docs/naming.md,
+  # `var_external`), deliberately and reversibly: a block's body runs over its
+  # instance's own state, which holds no global, so a block takes a global through a
+  # var_input its `cal` fills. Refused before the block's type is built, whose members
+  # are its var_inputs, var_outputs and vars (Logex.FbType.of/1). A tag declared from
+  # Elixir, which no line can cite, is refused as a host mistake, as header_tags/2's is.
+  # Nor does it take an array var_input or var_output, which is one value its `cal`
+  # fills with one operand, so an array is a block's own `var`, whole-array copy
+  # deferred (§4.12, decision 706). Read in the same pass over the block's tags, its
+  # filter a comparison.
   defp externals({:block, _name}, tags),
     do:
       for(
@@ -1036,9 +1029,8 @@ defmodule Logex.Compiler do
 
   defp listed!(false, types), do: raise(ArgumentError, unlisted(types))
 
-  # Decision 515 (c), RV-24: the refusal raised where it is meant, each clause its own
-  # raise, so that no call reaches a clause only to raise (Dialyzer's "will never
-  # return").
+  # The refusal raised where it is meant, each clause its own raise, so that no call
+  # reaches a clause only to raise (Dialyzer's "will never return"; decision 515 (c)).
   defp unlisted(types),
     do:
       "types must be a list of function block types from Logex.compile/2, got: " <>
@@ -1193,17 +1185,14 @@ defmodule Logex.Compiler do
   defp down(_held, nil), do: nil
   defp down(held, chain), do: [held | chain]
 
-  # M1-6: one `ons` uses a storage bit. A second `ons` on one bit is an error at its own
-  # line, citing the first: the false one clears the bit every scan, so the true one fires
-  # on every scan its rung is true, and no arrangement of two works. Any other writer of
-  # the bit is only a warning (Logex.Warnings), since it may be a deliberate re-arm. An
-  # `ons` on anything but a declared bool was reported already and is passed over. One walk
-  # in rung order, so it stays linear.
-  #
-  # M3-4: so for every one-shot, the pulse coils `osr` and `osf` beside `ons`
-  # (Logex.Walk.one_shots/0), whose storage bit is under every rule an `ons` bit has
-  # (decision 80): one one-shot of any of the three to a bit. A coil's pulse bit is its
-  # second operand, which must be another tag than its storage bit (decision 101).
+  # One one-shot, `ons`, `osr` or `osf` (Logex.Walk.one_shots/0), uses a storage bit
+  # (decision 80). A second on one bit is an error at its own line, citing the first:
+  # the false one clears the bit every scan, so the true one fires on every scan its
+  # rung is true, and no arrangement of two works. Any other writer of the bit is only a
+  # warning (Logex.Warnings), since it may be a deliberate re-arm. A one-shot on
+  # anything but a declared bool was reported already and is passed over. A coil's pulse
+  # bit is its second operand, which must be another tag than its storage bit (decision
+  # 101). One walk in rung order, so it stays linear.
   @one_shots Walk.one_shots()
 
   defp shared_bits(instructions, tags) do
@@ -1296,9 +1285,9 @@ defmodule Logex.Compiler do
        do:
          {first, member_bits(Map.get(tags, instance), {line, symbol}, {instance, member, bit}, d)}
 
-  # RV-2 (M1): so for a bit of a member of an element of an array of instances,
-  # `cl[1].pv.3` or `cl[i].pv.3`, in its scalar twin's words: the member is its element's
-  # instance's, which reads it, and the bit escaped every one-shot rule until then.
+  # So for a bit of a member of an element of an array of instances, `cl[1].pv.3` or
+  # `cl[i].pv.3`, in its scalar twin's words: the member is its element's instance's,
+  # which reads it.
   defp shared_bit(
          {symbol, line, [{:bit, _, {:member, _, element, [member]}, _, _, bit} | _]},
          {first, d},
@@ -1388,9 +1377,9 @@ defmodule Logex.Compiler do
        ),
        do: [diagnostic(line, subscripted_pulse(symbol, written, index)) | diagnostics]
 
-  # RV-2 (M2): so for a pulse bit in a member of an element a tag subscripts, `ta[i].r`,
-  # and in a bit of one, `ta[i].pv.3`: the member moves as the tag does, and a pulse left
-  # in the element it moved from stays there.
+  # So for a pulse bit in a member of an element a tag subscripts, `ta[i].r`, and in a
+  # bit of one, `ta[i].pv.3`: the member moves as the tag does, and a pulse left in the
+  # element it moved from stays there.
   defp own_pulse(
          [{:member, _, {:element_at, _, _, index, _, element}, members}],
          _tag,
@@ -1544,18 +1533,16 @@ defmodule Logex.Compiler do
   defp one_shot(symbol, symbol), do: "`#{symbol}`"
   defp one_shot(_first, _second), do: "`ons`, `osr` or `osf`"
 
-  # M1-6: one `ton` runs a timer, and the number on it is the timer's preset, its `.pre`
-  # when an instance starts or restarts, which logic may then change (decision 4). So the
-  # compiled tag carries it, as the initial value of its preset member, the one its type
-  # names (Logex.FbType.rules/1, M3-1). A second instruction of one mnemonic on one
-  # instance is an error at its own line, citing the first, as a second `ons` on a storage
-  # bit is: two would give it two presets, and a false one resets a timer under a true one
-  # every scan. One walk in rung order, so it stays linear.
-  #
-  # M3-1: a `ctud` is run by a `ctu` and a `ctd` (decision 85), so the rule is one
-  # instruction of each mnemonic an instance, and the two must give it one preset: the
-  # second to run it is an error at its own line where its preset differs from the first's,
-  # which starts the instance.
+  # The number on the instruction that runs a timer or a counter is its preset, its
+  # `.pre` or `pv` when an instance starts or restarts, which logic may then change
+  # (decision 4). So the compiled tag carries it, as the initial value of its preset
+  # member, the one its type names (Logex.FbType.rules/1). A second instruction of one
+  # mnemonic on one instance is an error at its own line, citing the first, as a second
+  # `ons` on a storage bit is: two would give it two presets, and a false one resets a
+  # timer under a true one every scan. A `ctud` is run by a `ctu` and a `ctd` (decision
+  # 85), and the two must give it one preset: the second to run it is an error at its
+  # own line where its preset differs from the first's, which starts the instance. One
+  # walk in rung order, so it stays linear.
   defp presets(instructions, tags) do
     {_run, first, diagnostics} =
       instructions
@@ -1663,9 +1650,9 @@ defmodule Logex.Compiler do
 
   defp agreed(_first, _runs, _type, acc), do: acc
 
-  # The up-down counter a counter's two sides make, by its own word since M5-5's review,
-  # a `ctud_int`'s own and a `ctu_int`'s `ctud_int`, as a counter of the other kind is told
-  # to declare; any other type, which its own diagnostic refuses, a plain `ctud`.
+  # The up-down counter a counter's two sides make, by its own word, a `ctud_int`'s own
+  # and a `ctu_int`'s `ctud_int`, as a counter of the other kind is told to declare; any
+  # other type, which its own diagnostic refuses, a plain `ctud`.
   defp ctud_of(%FbType{name: name} = type), do: ctud_word(FbType.family(type), name)
 
   defp ctud_word(kind, name) when kind in ["ctu", "ctd", "ctud"],
@@ -1711,14 +1698,14 @@ defmodule Logex.Compiler do
 
   defp started(tag, false, _pre), do: tag
 
-  # M1-6: nothing may follow a `ton` on its path, nor, since M3-1, any instruction that
-  # runs a built-in instance (decision 73). Whether the power after one is the rung's, as
-  # after `ote`, or the instance's done member, IEC's Q, is not settled, and refusing both
-  # is the reversible way to leave it open. An element bears such an instruction if it is
-  # one, or if it is a group one of whose legs holds one, and in every series, a rung or a
+  # Nothing may follow an instruction that runs a built-in instance on its path, a `ton`
+  # among them (decision 73). Whether the power after one is the rung's, as after `ote`,
+  # or the instance's done member, IEC's Q, is not settled, and refusing both is the
+  # reversible way to leave it open. An element bears such an instruction if it is one,
+  # or if it is a group one of whose legs holds one, and in every series, a rung or a
   # leg, each element after one that bears one is an error at its own line, once, citing
-  # the first. Legs beside a `ton` are not on its path, and are fine. One walk of
-  # a rung, whose diagnostics are gathered newest first and reversed once, so a group
+  # the first. Legs beside a `ton` are not on its path, and are fine. One walk of a
+  # rung, whose diagnostics are gathered newest first and reversed once, so a group
   # nested deep is not copied at every level.
   defp path(elements, known) do
     {diagnostics, _borne} = series(elements, nil, [], known)
@@ -1788,9 +1775,8 @@ defmodule Logex.Compiler do
   defp read_instance(symbol, [{:name, _, instance} | _], known),
     do: read(runnable(symbol, instance, known), symbol, instance)
 
-  # RV-2 (the review after Milestone 6, a2-compiler1-7): an element of an array of
-  # instances by its own type, so that a `ctud`'s element is told its `.qu`, where it was
-  # told the plain counter's `.q`.
+  # An element of an array of instances by its own type, so that a `ctud`'s element is
+  # told its `.qu`.
   defp read_instance(symbol, [{:element, _, _array, _index, element} | _], known),
     do: read(runnable(symbol, element, known), symbol, element)
 
@@ -1910,13 +1896,13 @@ defmodule Logex.Compiler do
 
   # A declaration after the first rung is reported where it stands, so the two lists are
   # merged by line. The sort is stable: within a line, the order each list gave is kept.
-  # Decision 520 (RV-20): the did-you-means are made here, in line order, the first hundred
-  # offered a suggestion (`Logex.Declarations.offered/1`).
+  # The did-you-means are made here, in line order, the first hundred offered a
+  # suggestion (`Logex.Declarations.offered/1`, decision 520).
   defp lowered(_kind, _rungs, _tags, diagnostics, _routine),
     do: {:error, Declarations.offered(Enum.sort_by(diagnostics, & &1.line))}
 
-  # The warnings of the lowered rungs and, since decision 227, of the declaration lines'
-  # real initial values, read from the parse tree, where each keeps its spelling, merged by
+  # The warnings of the lowered rungs and of the declaration lines' real initial values
+  # (decision 227), read from the parse tree, where each keeps its spelling, merged by
   # line as the warnings are.
   defp warned(rungs, tags, nil, _routine), do: Logex.Warnings.of(rungs, tags)
 
@@ -1942,10 +1928,10 @@ defmodule Logex.Compiler do
     Enum.join(lines)
   end
 
-  # RV-2 (H5's first root): a rung's line is its first element's that has one, an empty
-  # leg passed over, `( | xic a ) ote b` on the line of its `xic`, at any depth. A rung of
-  # empty groups alone, `( )`, holds no line, nil, and is refused (decision 351), so no
-  # block printed holds one.
+  # A rung's line is its first element's that has one, an empty leg passed over, `( |
+  # xic a ) ote b` on the line of its `xic`, at any depth. A rung of empty groups alone,
+  # `( )`, holds no line, nil, and is refused (decision 351), so no block printed holds
+  # one.
   defp rung_line({:rung, elements}), do: element_line(elements)
 
   defp element_line([{:branches, legs} | elements]), do: leg_line(legs, elements)
@@ -2031,16 +2017,17 @@ defmodule Logex.Compiler do
     {first, [diagnostic(line, message) | diagnostics]}
   end
 
-  # M3-5 (decisions 81, 104 and 105): a routine's labels and jumps, over its lowered rungs in
-  # order. Each `lbl` labels its rung, and one that is not its rung's first element is an
-  # error at its line; a label used twice, or two that differ only in case, is an error at
-  # the second. Then each rung holds one `jmp`, a second an error at its line, and that one
-  # names a label of this routine, exactly, on a later rung: a jump back, or to its own rung,
-  # could loop for ever. A label or jump whose operand was reported already, a literal or a
-  # name no label can be, is passed over, so one mistake gives one message. In a function
-  # block's body the word that heads its file names no label, in any case, as it names no
-  # tag there (docs/organisation.md §4.8), each `lbl` and `jmp` that names it an error at
-  # its line. Two walks of the rungs, with maps that are only looked up, so it stays linear.
+  # A routine's labels and jumps, over its lowered rungs in order (decisions 81, 104 and
+  # 105). Each `lbl` labels its rung, and one that is not its rung's first element is an
+  # error at its line; a label used twice, or two that differ only in case, is an error
+  # at the second. Then each rung holds one `jmp`, a second an error at its line, and
+  # that one names a label of this routine, exactly, on a later rung: a jump back, or to
+  # its own rung, could loop for ever. A label or jump whose operand was reported
+  # already, a literal or a name no label can be, is passed over, so one mistake gives
+  # one message. In a function block's body the word that heads its file names no label,
+  # in any case, as it names no tag there (docs/organisation.md §4.8), each `lbl` and
+  # `jmp` that names it an error at its line. Two walks of the rungs, with maps that are
+  # only looked up, so it stays linear.
   defp jumps(rungs, kind) do
     indexed = Enum.with_index(rungs)
     {labels, _folded, diagnostics} = Enum.reduce(indexed, {%{}, %{}, []}, &labelled(&1, &2, kind))
@@ -2189,23 +2176,22 @@ defmodule Logex.Compiler do
     {{:rung, ir}, ends(backward, ir, {lowered, diagnostics, rung})}
   end
 
-  # RV-2 (decision 351): a rung that writes nothing and jumps nowhere is refused at its
-  # line, told that a newline ends a rung: `xic start xio stop` and `ote motor` on two lines
-  # are a rung that does nothing and one that runs the motor whatever stop does (Logix's
-  # rule, a rung's last instruction an output). Its last instruction is looked at first,
-  # which does something (`@doing`) in a rung of Logix's shape, so most rungs cost one
-  # clause, however long (RV-2's review); any other rung's instructions are then looked at
-  # in order, a group's legs where they stand, until one does something. A rung refused
-  # as it is lowered, for an unknown instruction, a `cal` that runs nothing or an operand
+  # A rung that writes nothing and jumps nowhere is refused at its line, told that a
+  # newline ends a rung (decision 351): `xic start xio stop` and `ote motor` on two
+  # lines are a rung that does nothing and one that runs the motor whatever stop does
+  # (Logix's rule, a rung's last instruction an output). Its last instruction is looked
+  # at first, which does something (`@doing`) in a rung of Logix's shape, so most rungs
+  # cost one clause, however long; any other rung's instructions are then looked at in
+  # order, a group's legs where they stand, until one does something. A rung refused as
+  # it is lowered, for an unknown instruction, a `cal` that runs nothing or an operand
   # missing, any of which may be the write it lacks, is not told this too; one the jump
-  # checks refuse after it, a label not first or used twice, which no write mends, is told
-  # both (decision 373). Its line is its parse tree's, `rung_line/1`'s, the one rule a block's
-  # printed text reads too; a rung of empty groups alone, `( )`, holds none, and is cited
-  # by `lowering/3` (placed/2). A rung that is a label alone, `lbl done`, is the landing of
-  # a jump to the routine's end (decision 367), and which `jmp` names it is known only once
-  # every rung is lowered: it is kept as `{:lone_label, line, name}`, which landings/2
-  # drops where a `jmp` of the routine names the label and makes this rung's refusal where
-  # none does.
+  # checks refuse after it, a label not first or used twice, which no write mends, is
+  # told both (decision 373). Its line is `rung_line/1`'s; a rung of empty groups alone,
+  # `( )`, holds none, and is cited by `lowering/3` (placed/2). A rung that is a label
+  # alone, `lbl done`, is the landing of a jump to the routine's end (decision 367), and
+  # which `jmp` names it is known only once every rung is lowered: it is kept as
+  # `{:lone_label, line, name}`, which landings/2 drops where a `jmp` of the routine
+  # names the label and makes this rung's refusal where none does.
   defp ends([{symbol, _line, _operands} | _earlier], _ir, {lowered, _before, _rung})
        when is_map_key(@doing, symbol),
        do: lowered
@@ -2242,11 +2228,10 @@ defmodule Logex.Compiler do
         "`xic start xio stop ote motor`"
 
   # A rung of empty groups alone holds no line in the parse tree, so it is cited at the
-  # first line it can stand on, the one after the rung before it, a declaration among them
-  # (decision 368). A marker says that a routine holds one, so a routine of none is not
-  # walked again; then every rung of the parse tree whose `rung_line/1` is nil is cited,
-  # each where it stands, and the markers are dropped, so the citing never depends on how
-  # many markers there are (RV-2's review).
+  # first line it can stand on, the one after the rung before it, a declaration among
+  # them (decision 368). A marker says that a routine holds one, so a routine of none is
+  # not walked again; then every rung of the parse tree whose `rung_line/1` is nil is
+  # cited, each where it stands, and the markers are dropped.
   defp placed(lowering, routine),
     do: placed_in(Enum.member?(lowering, {:idle_rung, nil}), lowering, routine)
 
@@ -2373,12 +2358,12 @@ defmodule Logex.Compiler do
     lower(skip_operands(rest), ir, [diagnostic(line, message) | diagnostics], known)
   end
 
-  # M5-14 (decision 154): an element of an array of instances, `cal lanes[2]`, lowered as
-  # an element is, `{:element, line, "lanes", [2], "lanes[2]"}`, told by the name's last
-  # byte, which the clause's guard reads, so a `cal` of an instance lowers in what it did.
-  # RV-2 (H5's fifth root): the element is lowered only where the name is one, the instance
-  # of a user block runs/5 takes, so that a name that goes on past an element, `cal
-  # lines[1].gates[0]` or `cal e[0].[n]`, is told what it names, where its lowering raised.
+  # An element of an array of instances, `cal lanes[2]` (decision 154), lowered as an
+  # element is, `{:element, line, "lanes", [2], "lanes[2]"}`, told by the name's last
+  # byte, which the clause's guard reads, so a `cal` of an instance pays nothing for it.
+  # The element is lowered only where the name is one, the instance of a user block
+  # runs/5 takes, so that a name that goes on past an element, `cal lines[1].gates[0]`
+  # or `cal e[0].[n]`, is told what it names.
   defp cal([{:name, line, name} = instance], at, {rest, ir, diagnostics, known})
        when binary_part(name, byte_size(name) - 1, 1) == "]" do
     {scope, _folded} = known
@@ -2459,9 +2444,9 @@ defmodule Logex.Compiler do
        ),
        do: [diagnostic(line, subscripted_instance(word, name))]
 
-  # RV-2 (the review after Milestone 6, a2-compiler1-9): an element of an array of built-in
-  # instances a tag subscripts is shown the instruction that runs it by literal subscripts,
-  # `ton tt[0]`, where it was shown `ton tt[i]`, which the compiler refuses.
+  # An element of an array of built-in instances a tag subscripts is shown the
+  # instruction that runs it by literal subscripts, `ton tt[0]`, since the compiler
+  # refuses `ton tt[i]`.
   defp not_run(
          nil,
          {:tag_element, {:ok, %Tag{type: %FbType{name: type, body: nil} = fb} = tag}, _},
@@ -2837,15 +2822,16 @@ defmodule Logex.Compiler do
 
   defp slot_operands(_slots, _operands, _scope, _whole), do: []
 
-  # Decision 219 (M5-10's review): a real literal is a value of the real its slot computes
-  # in, as Logix stores an unsuffixed floating-point immediate as a REAL (1756-RM018A
-  # p.870), IEC's rule for an untyped literal's type unverified: a conversion's source its
-  # `from` type, `real_to_int 0.1 i` a `real`'s 0.1; `move`, the arithmetic and `sqrt`
-  # their destination's, `add a 0.1 r` a `real`'s; a comparison the other operand's, `eq r
+  # A real literal is a value of the real its slot computes in, as Logix stores an
+  # unsuffixed floating-point immediate as a REAL (1756-RM018A p.870), IEC's rule for an
+  # untyped literal's type unverified (decision 219): a conversion's source its `from`
+  # type, `real_to_int 0.1 i` a `real`'s 0.1; `move`, the arithmetic and `sqrt` their
+  # destination's, `add a 0.1 r` a `real`'s; a comparison the other operand's, `eq r
   # 0.1` a `real`'s; and anything else, two literals among them, as it lexed, a double.
-  # In a `real` it is the nearest single, rounded once, so that `move 0.1 r` then `eq r 0.1`
-  # is true; its spelling kept, `{:real_lit, line, 0.10000000149011612, "0.1"}`, so every
-  # message quotes it as written. A literal past its slot's range was refused, and is left.
+  # In a `real` it is the nearest single, rounded once, so that `move 0.1 r` then `eq r
+  # 0.1` is true; its spelling kept, `{:real_lit, line, 0.10000000149011612, "0.1"}`, so
+  # every message quotes it as written. A literal past its slot's range was refused, and
+  # is left.
   defp real_operand(slot, literal, {signature, operands}, scope),
     do: in_real(literal_real(slot, signature, operands, &parsed_real(&1, &2, scope)), literal)
 
@@ -3041,8 +3027,8 @@ defmodule Logex.Compiler do
   # rule for a literal, decisions 209 and 213 for a bit's number); its number is its value.
   defp bit_ir_of(nil, _n, path, {{line, _name}, _scope}), do: {:member, line, path}
   # A number outside the bits, `status.[-1]` or `status.16`, which is refused, lowers as
-  # nothing a scan runs, and since RV-2 (M13) one past them is judged before its mask is
-  # made, so that `w.10000000` is told its bits where 2^10000000 raised.
+  # nothing a scan runs, and one past them is judged before its mask is made, so that
+  # `w.10000000` is told its bits and 2^10000000 never made.
   defp bit_ir_of(width, {n, _type, _container, _found}, path, {{line, _name}, _scope})
        when n < 0 or n >= width,
        do: {:member, line, path}
@@ -3104,15 +3090,15 @@ defmodule Logex.Compiler do
       "`#{word}` qualifies a declaration, straight after its section word, as in " <>
         "`var #{word} count dint`"
 
-  # Decision 643 (RV-35): a word shaped as a conversion, `<from>_to_<to>` or
-  # `<from>_trunc_<to>` with `<from>` a type, read in any case, is told the conversions from
-  # that type, and no other instruction: none where the type has none, a bool's (decision
-  # 687). Decision 686 (RV-36): one whose `<to>` names no type, IEC's words among them
-  # (@type_names), is a conversion mistyped, and is told the nearest conversion from that
-  # type too, `int_to_dnt` told `int_to_dint`; one between two types that logex lacks,
-  # `int_to_bool` or `int_to_string`, keeps the list alone. The nearest is the whole
-  # word's, as any other did-you-mean finds it (Logex.Declarations.suggest/4;
-  # decision 696).
+  # A word shaped as a conversion, `<from>_to_<to>` or `<from>_trunc_<to>` with `<from>`
+  # a type, read in any case, is told the conversions from that type, and no other
+  # instruction: none where the type has none, a bool's (decisions 643 and 687). One
+  # whose `<to>` names no type, IEC's words among them (@type_names), is a conversion
+  # mistyped, and is told the nearest conversion from that type too, `int_to_dnt` told
+  # `int_to_dint`; one between two types that logex lacks, `int_to_bool` or
+  # `int_to_string`, keeps the list alone (decision 686). The nearest is the whole
+  # word's, as any other did-you-mean finds it (Logex.Declarations.suggest/4; decision
+  # 696).
   defp unknown_word(_reserved, word) do
     lowered = String.downcase(word)
     converting_from(String.split(lowered, ["_to_", "_trunc_"], parts: 2), word, lowered)
@@ -3162,20 +3148,20 @@ defmodule Logex.Compiler do
   defp lead(""), do: " — the"
   defp lead(_suggestion), do: " The"
 
-  # Decision 599 (RV-34): an unknown instruction is offered the nearest mnemonic, read in
-  # any case as a mnemonic is, by the bounded search a tag's name has (decision 520), so
-  # `otee` is told `ote` as `mov` is told `move`. Decision 644 (RV-35): where that search
-  # offers nothing, a word of three letters is offered the mnemonic one edit away, one
-  # letter changed, left out or added, the coils first and then the others in alphabetical
-  # order, so `otx` is told `ote` and `sqr` still `sqrt`; looked for, as the search is, only
-  # among decision 520's hundred. Decision 688 (RV-36): a word of three letters for which
-  # neither gives a mnemonic is offered the one with two letters next to each other
-  # swapped, in the same order, `oet` told `ote`, so that every suggestion given before it
-  # stands; a longer word is the search's alone, which a swap moves little. That the swap
-  # is of neighbours, comes after a letter's edit and is of three letters only is decision
-  # 698. Another system's word is offered as any
-  # other, but `out`, the energize coil in other vendors' ladder, which the swap would
-  # tell `otu`, the unlatch: it is told `ote` (decision 695).
+  # An unknown instruction is offered, among decision 520's hundred alone, the first of
+  # these that gives one:
+  #
+  # - the nearest mnemonic, read in any case, by the bounded search a tag's name has,
+  #   `otee` told `ote` and `mov` `move` (decision 599);
+  # - for a word of three letters, the mnemonic one edit away, one letter changed, left
+  #   out or added, the coils first and then the others in alphabetical order, `otx`
+  #   told `ote` (decision 644);
+  # - for a word of three letters, the one with two letters next to each other swapped,
+  #   in the same order, `oet` told `ote` (decisions 688 and 698).
+  #
+  # Another system's word is offered as any other, but `out`, the energize coil in other
+  # vendors' ladder, which the swap would tell `otu`, the unlatch: it is told `ote`
+  # (decision 695).
   defp nearest_word(word, lowered),
     do:
       Declarations.offer(
@@ -3316,13 +3302,12 @@ defmodule Logex.Compiler do
 
   defp check_preset(_signature, _operands, _at, _known, diagnostics), do: diagnostics
 
-  # M3-3 (decision 78): a zero divisor gives 0 and passes no power, so a literal one could
-  # never divide, and is refused where it stands, `-0` among them, which lexes as 0. A tag
-  # that is 0 for a while is the run's to report (Logex.Runtime). Since M5-10 so is a
-  # literal negative source of `sqrt`, whose destination must be a real (decisions 164 and
-  # 167): one call an instruction, as before reals.
-  # RV-2 (the review after Milestone 6, a3-compiler2-11): the zero it gives is its
-  # destination's, `0` in an integer and `0.0` in a real, whatever the literal's own kind.
+  # A zero divisor gives 0 and passes no power, so a literal one could never divide, and
+  # is refused where it stands (decision 78), `-0` among them, which lexes as 0. A tag
+  # that is 0 for a while is the run's to report (Logex.Runtime). So is a literal
+  # negative source of `sqrt`, whose destination must be a real (decisions 164 and 167).
+  # The zero it gives is its destination's, `0` in an integer and `0.0` in a real,
+  # whatever the literal's own kind.
   defp check_literals(symbol, [_dividend, {:int_lit, line, 0} = zero | rest], {at, scope}, d)
        when symbol in [:div, :mod],
        do: zero_divisor(line, {zero, written_zero(rest, zero, scope)}, at, d)
@@ -3444,8 +3429,8 @@ defmodule Logex.Compiler do
     do: move(runnable(symbol, instance, known), instance, name, known)
 
   # Into a type the instruction runs, a name not declared yet read as the instruction's
-  # own, and from a source `move` widens into its preset member's type, since M5-5 its
-  # instance's, a `ctu_int`'s `pv` an int; into nothing the instruction runs, no hint.
+  # own, and from a source `move` widens into its preset member's type, a `ctu_int`'s
+  # `pv` an int; into nothing the instruction runs, no hint.
   defp move(%FbType{} = type, instance, name, known),
     do: move_from(widens_into?(name, known, preset_type(type)), type, instance, name)
 
@@ -3525,13 +3510,11 @@ defmodule Logex.Compiler do
     counts
   end
 
-  # A literal in a slot of an elementary type must fit it, as a declared initial value must
-  # (M1-6: the comparisons, whose slots were dints; since M5-4 a conversion's source). An
-  # `:any` slot's literal is checked against the tag beside it, by unify/3, and a generic
-  # slot's against the type its instruction computes in, by classed/3. Since M3-3 a literal may be negative (decision
-  # 97), so each meets one too small too.
-  # Since M5-10 by the literal rules, `Logex.Declarations.holds?/2` (decision 147): a real
-  # literal is no integer slot's, and an integer literal a real slot's only exactly.
+  # A literal in a slot of an elementary type must fit it, as a declared initial value
+  # must, by the literal rules, `Logex.Declarations.holds?/2` (decision 147): a real
+  # literal is no integer slot's, and an integer literal a real slot's only exactly. An
+  # `:any` slot's literal is checked against the tag beside it, by unify/3, and a
+  # generic slot's against the type its instruction computes in, by classed/3.
   defp check_tag({{:value, type}, {:int_lit, line, value} = lit}, {_, word}, _scope, d)
        when is_elementary(type),
        do: literal(Declarations.holds?(type, value), {type, lit}, {line, word}, d)
@@ -3558,15 +3541,11 @@ defmodule Logex.Compiler do
        when is_elementary(type),
        do: literal(Declarations.holds?(type, value), {type, lit}, {line, word}, d)
 
-  # A preset is a dint, a number of milliseconds for a timer or a count for a counter, and
-  # never negative (docs/naming.md, `ton`): a negative literal lexes since M3-3, and is
-  # refused here (decision 97).
-  # Since M5-5 it is judged in its instance's type (judged/3), a timer's 0 to 2147483647,
-  # where Logex.Declarations.preset?/1 held it until then.
-  # Since decision 191 a counter's preset is any value of its `pv`'s type, as IEC's PV is,
-  # a signed counter's negatives among them, `ctu offset -10` on a `ctu_int`, an unsigned
-  # one's 0 to its top; a timer's is still 0 to 2147483647 ms.
-  # Since M5-6 a long timer's is 0 to 2^63-1 ns, the lint's top (decision 158).
+  # A preset is judged in its instance's type (judged/3, decision 158): a timer's a
+  # number of milliseconds, 0 to 2147483647, and never negative (docs/naming.md, `ton`;
+  # decision 97); a long timer's 0 to 2^63-1 ns, the lint's top; and a counter's any
+  # value of its `pv`'s type, as IEC's PV is, a signed counter's negatives among them,
+  # `ctu offset -10` on a `ctu_int` (decision 191).
   defp check_tag({{:preset, {type, of}}, {:int_lit, line, v} = lit}, at, _scope, diagnostics),
     do: preset_in(type, of, {line, v, lit}, at, diagnostics)
 
@@ -3830,9 +3809,8 @@ defmodule Logex.Compiler do
   defp owned({:ok, tag}, _head, [part | _deeper], _scope),
     do: beyond(Integer.parse(part), tag, part)
 
-  # RV-2 (H5's second root): a literal in brackets on a tag of no bits, an instance's
-  # `t.[3]` or a bool's `b.[3]`, is told it has none as `t.[n]` is, where it reached a
-  # message that names an elementary type alone.
+  # A literal in brackets on a tag of no bits, an instance's `t.[3]` or a bool's
+  # `b.[3]`, is told it has none as `t.[n]` is.
   defp literal_bit(nil, tag, _part), do: {:no_bits, tag.name, tag.type, tag}
   defp literal_bit(width, tag, part), do: bit_of({literal_number(part), ""}, width, tag, part)
 
@@ -4090,11 +4068,11 @@ defmodule Logex.Compiler do
       |> check_member_type(slot, name, member, {line, word})
       |> check_member_write(slot, tag, name, member, {line, word})
 
-  # Matched on the member's own name: on the whole name, every member of `t1` shares `t1.`,
-  # and IEC's `t1.et` would come out nearest to `t1.tt`. Decision 520 (c, RV-20): offered
-  # among the first hundred names the text cannot find, its type's members listed by each
-  # of those that offers none and after them once a type (`Logex.Declarations.offered/1`),
-  # and read only where a message needs them.
+  # Matched on the member's own name: on the whole name, every member of `t1` shares
+  # `t1.`, and IEC's `t1.et` would come out nearest to `t1.tt`. Offered among the first
+  # hundred names the text cannot find, its type's members listed by each of those that
+  # offers none and after them once a type (`Logex.Declarations.offered/1`, decision
+  # 520), and read only where a message needs them.
   defp resolve(nil, {:unknown_member, tag, part}, _slot, {:name, line, name}, _at, diagnostics) do
     names = fn -> Enum.map(FbType.public(tag.type), & &1.name) end
     member = "`#{name}` is not a member of `#{tag.name}`, #{Declarations.instance_of(tag.type)}"
@@ -4189,13 +4167,12 @@ defmodule Logex.Compiler do
          | diagnostics
        ]
 
-  # Decision 192: a slot that runs several kinds, a counter's, names every type word it
-  # runs wherever a message names the slot, in a fixed order: the plain words first, then
-  # each width in the type table's order, each width's kinds in the slot's order, `ctu`'s
-  # "a ctu, ctud, ctu_int, ctud_int, …"; an alias, which names a plain word's very type, is
-  # left out. Since M5-6 a timer's slot, of one kind, `["ton"]`, names its kind's two types
-  # so, the plain timer's word first and then the long timer's, of a lint: "a ton or
-  # ton_ltime".
+  # A slot that runs several kinds, a counter's, names every type word it runs wherever
+  # a message names the slot, in a fixed order: the plain words first, then each width
+  # in the type table's order, each width's kinds in the slot's order, `ctu`'s "a ctu,
+  # ctud, ctu_int, ctud_int, …"; an alias, which names a plain word's very type, is left
+  # out (decision 192). A timer's slot, of one kind, names its kind's two types so, "a
+  # ton or ton_ltime".
   defp run_words(kinds) do
     words =
       for {word, type} <- FbType.builtins(),
@@ -4219,9 +4196,9 @@ defmodule Logex.Compiler do
   defp listed_or(words),
     do: Enum.join(Enum.drop(words, -1), ", ") <> " or " <> List.last(words)
 
-  # A counter of the other kind is one declaration from one that counts both ways, of its
-  # own type since M5-5: a `ctd_int` from a `ctud_int`. Since M5-6 a timer's slot runs a
-  # list too, and a counter given to it is told no such thing.
+  # A counter of the other kind is one declaration from one that counts both ways, of
+  # its own type: a `ctd_int` from a `ctud_int`. A timer's slot runs a list too, and a
+  # counter given to it is told no such thing.
   defp both_ways(true, %FbType{name: name, body: nil} = type, tag),
     do: one_way(FbType.family(type), name, tag)
 
@@ -4523,15 +4500,15 @@ defmodule Logex.Compiler do
     [diagnostic(line, message) | diagnostics]
   end
 
-  # M5-3 (decision 148): a conversion's own slot is told the conversion that does the whole
-  # job, from the type found or into it, or `move` where the two are one type. Since M5-4
-  # every other slot that takes an integer takes a generic type, which classed/3 holds to
-  # the instruction's other operands, so a fixed slot given another type, a bool's given an
-  # integer, has no conversion to name.
-  # M5-8 (decision 155): a bit string where a class that holds none is wanted, `add`'s
-  # number, is told the conversion through its own width's unsigned integer, the integer
-  # IEC compares it as, `word_to_uint` before a read and `uint_to_word` after a write
-  # (decision 713); any other type outside the class, a bool, has none to name.
+  # A conversion's own slot is told the conversion that does the whole job, from the
+  # type found or into it, or `move` where the two are one type (decision 148). Every
+  # other slot that takes an integer takes a generic type, which classed/3 holds to the
+  # instruction's other operands, so a fixed slot given another type, a bool's given an
+  # integer, has no conversion to name. A bit string where a class that holds none is
+  # wanted, `add`'s number, is told the conversion through its own width's unsigned
+  # integer, the integer IEC compares it as, `word_to_uint` before a read and
+  # `uint_to_word` after a write (decisions 155 and 713); any other type outside the
+  # class, a bool, has none to name.
   defp converted(_word, access, found, class, _name)
        when is_class(class) and is_elementary(found),
        do: classless(Declarations.kind(found), access, found, class)
@@ -4556,13 +4533,14 @@ defmodule Logex.Compiler do
 
   defp classless(_kind, _access, _found, _class), do: ""
 
-  # M5-15: a truncation's slot is told the truncation that does the whole job, never the
-  # conversion that rounds: a source of the other real `lreal_trunc_int`, and a destination
-  # of another integer type `real_trunc_dint`; a source of an integer or a bit string is
-  # told its conversion, which truncates nothing it holds. Since decision 260 a destination
-  # of a real type is told that a truncation writes an integer, to declare it the integer
-  # type this one writes, or to keep the real with `move`, or where the truncation's real
-  # does not widen into it, the conversion that rounds into it, `lreal_to_real`.
+  # A truncation's slot is told the truncation that does the whole job, never the
+  # conversion that rounds: a source of the other real `lreal_trunc_int`, and a
+  # destination of another integer type `real_trunc_dint`; a source of an integer or a
+  # bit string is told its conversion, which truncates nothing it holds. A destination
+  # of a real type is told that a truncation writes an integer, to declare it the
+  # integer type this one writes, or to keep the real with `move`, or where the
+  # truncation's real does not widen into it, the conversion that rounds into it,
+  # `lreal_to_real` (decision 260).
   defp converting({symbol, [{:value, from}, {:write, to}]}, :write, found, name)
        when is_map_key(@truncating, symbol) and found in @reals,
        do:
@@ -4683,22 +4661,21 @@ defmodule Logex.Compiler do
   defp conversion_of(nil), do: ", and logex has no conversion between them"
   defp conversion_of(conversion), do: ", so convert it with `#{conversion}`"
 
-  # M5-4 (decisions 145, 146 and 147): the operands of an instruction whose slots take a
-  # generic type, ANY_NUM or ANY_INT, held together, so that a three-operand `add` is
-  # checked whole. Where it writes a destination of the class, it computes in that type,
-  # as IEC's typed `ADD_<type>`: each source tag must be of a type Ed 3 Figure 11 widens
-  # into it, told the conversion that bridges them where it is not, and a literal must fit
-  # it. A comparison writes nothing: two integers compare by value whatever their types, so
-  # a tag needs nothing of the other operand; a literal beside a tag must fit the tag's
-  # type (decision 183), and one beside a literal some integer type, the class's whole
-  # range, as must one whose destination is not of the class or is not resolved, reported
-  # already. `neg` into an unsigned destination is refused (decision
-  # 145): such a type holds no negative value, so its only results would be 0 and a wrap.
-  # Since M5-8 the operands of each class are held together apart from the others', in
-  # the order their classes first come, so a shift's count, ANY_INT, is no source of the
-  # type its bit string computes in.
-  # Every instruction but a shift holds one class, held with no grouping, so that it
-  # checks in what it did before M5-8.
+  # The operands of an instruction whose slots take a generic type, ANY_NUM or ANY_INT,
+  # held together, so that a three-operand `add` is checked whole (decisions 145, 146
+  # and 147). Where it writes a destination of the class, it computes in that type, as
+  # IEC's typed `ADD_<type>`: each source tag must be of a type Ed 3 Figure 11 widens
+  # into it, told the conversion that bridges them where it is not, and a literal must
+  # fit it. A comparison writes nothing: two integers compare by value whatever their
+  # types, so a tag needs nothing of the other operand; a literal beside a tag must fit
+  # the tag's type (decision 183), and one beside a literal some integer type, the
+  # class's whole range, as must one whose destination is not of the class or is not
+  # resolved, reported already. `neg` into an unsigned destination is refused (decision
+  # 145): such a type holds no negative value, so its only results would be 0 and a
+  # wrap. The operands of each class are held together apart from the others', in the
+  # order their classes first come, so a shift's count, ANY_INT, is no source of the
+  # type its bit string computes in. Every instruction but a shift holds one class, held
+  # with no grouping.
   defp classed([], _at, diagnostics), do: diagnostics
 
   # M5-10: `sqrt` writes a real, IEC's ANY_REAL, its slot told so by check_type/5, and
@@ -4964,9 +4941,9 @@ defmodule Logex.Compiler do
 
   defp computes(false, _source, _destination, _at, diagnostics), do: diagnostics
 
-  # Decision 597 (RV-34): `not` and the shifts compute in their source's type and widen the
-  # result into the destination (decision 214), so a source that does not widen into it is
-  # told so in those words, where it was told that they compute in the destination's.
+  # `not` and the shifts compute in their source's type and widen the result into the
+  # destination (decision 214), so a source that does not widen into it is told so in
+  # those words (decision 597).
   defp computes(true, source, destination, {line, word}, diagnostics)
        when word in @source_typed do
     message =
@@ -5078,10 +5055,10 @@ defmodule Logex.Compiler do
       | diagnostics
     ]
 
-  # A `neg` refused for its unsigned destination is told that, and since decision 181 the
-  # narrowest signed type its source widens into, or a literal source fits, to declare the
-  # destination; its sources are then held to the class only, since no conversion into
-  # that destination would make it compile.
+  # A `neg` refused for its unsigned destination is told that, and the narrowest signed
+  # type its source widens into, or a literal source fits, to declare the destination
+  # (decision 181); its sources are then held to the class only, since no conversion
+  # into that destination would make it compile.
   defp negated(:neg, %Tag{type: type} = destination, reads, at, diagnostics),
     do: unsigned(Declarations.kind(type), destination, reads, at, diagnostics)
 
@@ -5193,12 +5170,12 @@ defmodule Logex.Compiler do
     {[diagnostic(line, message)], {MapSet.put(seen, name), note?}}
   end
 
-  # A member of an undeclared name reports the name (M1-6), but unless an instruction runs
-  # it, is not told how to declare it, since the name is likely an instance's and not a
-  # bool's or a dint's: the note waits for the next undeclared name reported.
-  # Decision 520 (RV-20): the did-you-mean is offered at the compile's end, to the first
-  # hundred names it cannot find (`Logex.Declarations.offered/1`), the tag table's names
-  # listed only for those.
+  # A member of an undeclared name reports the name, but unless an instruction runs it,
+  # is not told how to declare it, since the name is likely an instance's and not a
+  # bool's or a dint's: the note waits for the next undeclared name reported. The
+  # did-you-mean is offered at the compile's end, to the first hundred names it cannot
+  # find (`Logex.Declarations.offered/1`, decision 520), the tag table's names listed
+  # only for those.
   defp first_use(false, line, {name, slot}, tags, {seen, note?}) do
     how = how(note?, slot, name)
 
@@ -5305,9 +5282,9 @@ defmodule Logex.Compiler do
   defp named(nil, name, source, given), do: held_warned(compiled(source, name, given))
   defp named(problem, _name, _source, _given), do: raise(ArgumentError, problem)
 
-  # Decision 598 (RV-34): a program compiled with `types:` carries, after its own, the
-  # warnings of every block type it holds, in its table's order, as the loader's program
-  # carries the warnings of the blocks it loads; a block's type, its body's own alone.
+  # A program compiled with `types:` carries, after its own, the warnings of every block
+  # type it holds, in its table's order, as the loader's program carries the warnings of
+  # the blocks it loads; a block's type, its body's own alone (decision 598).
   defp held_warned({:ok, %Program{warnings: own, blocks: blocks} = program}),
     do:
       {:ok,
@@ -5368,10 +5345,9 @@ defmodule Logex.Compiler do
   end
 
   # The gate in front of the loader: the extension says what a file is, so only a `.ld`
-  # file is read. A file named only `.ld` has no extension to Elixir, and is a `.ld` file
-  # whose name names nothing, which the loader says.
-  # RV-2 (the review after Milestone 6, a6-compile-scale-12): a path that ends in a `/`
-  # names a directory, whatever comes before it, where it was told `x.ld` is no `.ld` file.
+  # file is read. A file named only `.ld` has no extension to Elixir, and is a `.ld`
+  # file whose name names nothing, which the loader says. A path that ends in a `/`
+  # names a directory, whatever comes before it.
   defp by_extension(_extension, _basename, path, call)
        when binary_part(path, byte_size(path) - 1, 1) == "/",
        do:
@@ -5422,13 +5398,12 @@ defmodule Logex.Compiler do
   # `held` are the names of the files being loaded, as a set and as a list, innermost
   # first, so a cycle is found in one lookup and named only when there is one. The memo
   # is each file compiled so far, by path, so none is compiled twice, as `{result,
-  # reached, cyclic}`: `reached` the paths of the blocks it holds, at any depth, each once,
-  # a block after those it holds, and `cyclic` whether a cycle gave it. Beside it, the
-  # paths this load gave a cyclic result.
-  # RV-2 (the review after Milestone 6, a6-compile-scale-14): the memo is keyed by each
-  # path expanded, so a block reached as `./seal.ld` and as `sub/../seal.ld` is one file,
-  # compiled once and its warnings held once in each program; a file is still cited as its first
-  # path spells it. A directory reached through a link is another path (decision 711).
+  # reached, cyclic}`: `reached` the paths of the blocks it holds, at any depth, each
+  # once, a block after those it holds, and `cyclic` whether a cycle gave it. Beside it,
+  # the paths this load gave a cyclic result. The memo is keyed by each path expanded,
+  # so a block reached as `./seal.ld` and as `sub/../seal.ld` is one file, compiled once
+  # and its warnings held once in each program; a file is still cited as its first path
+  # spells it. A directory reached through a link is another path (decision 711).
   defp load(path, held, {memo, _cyclic} = state),
     do: loading(Map.fetch(memo, SourceFile.expanded(path)), path, held, state)
 
@@ -5446,10 +5421,10 @@ defmodule Logex.Compiler do
   defp cyclics(true, path, cyclics), do: [path | cyclics]
   defp cyclics(false, _path, cyclics), do: cyclics
 
-  # The program's own warnings, then those of every block it reaches, a block's after those
-  # of the blocks it holds: since decision 598 (RV-34) every program of the call that holds
-  # a block carries its warnings, where only the first did. Every block a program that
-  # compiles reaches compiled too. A block's type, or a mistake, hands back nothing.
+  # The program's own warnings, then those of every block it reaches, a block's after
+  # those of the blocks it holds: every program of the call that holds a block carries
+  # its warnings (decision 598). Every block a program that compiles reaches compiled
+  # too. A block's type, or a mistake, hands back nothing.
   defp handed_back({:ok, %Program{warnings: own} = program}, reached, memo) do
     blocks =
       for path <- reached,
@@ -5547,15 +5522,13 @@ defmodule Logex.Compiler do
   defp own_compiled(routine, types),
     do: instructionized(Logex.Parser.well_formed!(routine), [], loaded_list(types))
 
-  # The type words of the declaration lines that could name a function block, and are not
-  # the file's own name, which the compiler refuses as recursion: each once, at its first
-  # line, in line order. A word no block can be named, a dotted one among them, is no
-  # file's, and the compiler reports it where it is written.
-  # Since M5-14 an array of a block's instances names the block by its type word's base,
-  # `gate` of `gate[4]` (decision 154).
-  # RV-2 (the review after Milestone 6, a6-compile-scale-12): a program's file that names
-  # its own name as a type word is looked for too, and so told it is a program, where it
-  # was told its own name is an unknown type, with every type word logex has.
+  # The type words of the declaration lines that could name a function block, and are
+  # not the file's own name, which the compiler refuses as recursion: each once, at its
+  # first line, in line order. A word no block can be named, a dotted one among them, is
+  # no file's, and the compiler reports it where it is written. An array of a block's
+  # instances names the block by its type word's base, `gate` of `gate[4]` (decision
+  # 154). A program's file that names its own name as a type word is looked for too, and
+  # so told it is a program.
   defp needed({:routine, {:rungs, rungs}} = ast, own) do
     program? = source_kind({:ok, ast}) == :program
 
@@ -5616,10 +5589,8 @@ defmodule Logex.Compiler do
   defp headed(true), do: :block
   defp headed(false), do: :program
 
-  # A cycle's message names the chain of files loaded above it, so the result it gives,
-  # and every result above it, is cyclic. Since RV-34's review the chain, a list of names
-  # as decision 636 has them, is told by its first hundred and a count, so that a ring of
-  # 2,000 block files is told in a line of a few kilobytes, where it was 19,006 bytes.
+  # A cycle's message names the chain of files loaded above it, its first hundred and a
+  # count (decision 636), so the result it gives, and every result above it, is cyclic.
   defp cycle(true, {word, line, _file}, {types, problems, {reached, _cyclic}, state}, held) do
     {_set, [own | _] = list} = held
     chain = [own | Enum.drop_while(Enum.reverse(list), &(&1 != word))]
@@ -5644,9 +5615,8 @@ defmodule Logex.Compiler do
   defp dependent({:ok, %FbType{} = type}, _named, {types, problems, reach, state}),
     do: {[type | types], problems, reach, state}
 
-  # RV-2 (the review after Milestone 6, a6-compile-scale-2): a file peeked as a block and
-  # compiled as a program, saved again between the two reads, is told it is a program, as
-  # one peeked so is, where it raised.
+  # A file peeked as a block and compiled as a program, saved again between the two
+  # reads, is told it is a program, as one peeked so is.
   defp dependent({:ok, %Program{}}, named, {types, problems, reach, state}),
     do: typed_as(:program, named, {types, problems, reach, state}, nil)
 

@@ -1,73 +1,59 @@
 defmodule Logex.Runner.Paths do
   @moduledoc false
-  # Decision 356 (RV-4): the files each runner of this VM holds, so that a runner refuses
-  # at its start a file another runner of the VM holds, which the two would write over
-  # each other. Internal: the runner alone, its start and its end
-  # (`Logex.Runner.Start`, `Logex.Runner.Stop`), claims and gives up its files, each path
-  # expanded once at its start.
+  # The files each runner of this VM holds, so that a runner refuses at its start a file
+  # another runner of the VM holds, which the two would write over each other (decision
+  # 356). Internal: the runner alone, its start and its end (`Logex.Runner.Start`,
+  # `Logex.Runner.Stop`), claims and gives up its files, each path expanded once at its
+  # start. `docs/architecture/runner-files.md` has the table and the reasons.
   #
   # - A runner's files are its store and its forces file, each with the `.tmp` beside it
-  #   it is written through (`Logex.Retain.written/2`), and since decision 360 (RV-5) the
-  #   copies a start keeps of its store, written through their own `.tmp`,
-  #   `<store>.dropped.tmp`, each `{path, role}`, the role `:retain`, `:forces`, `{:tmp,
-  #   :retain}`, `{:tmp, :forces}` or `{:tmp, :dropped}`; claimed all or none in its own
-  #   process once its name is registered, before anything is written, and given up as it
-  #   terminates, after its last write.
-  # - Since decision 418 (RV-13) each copy is a name of its own, `<store>.dropped.<n>`,
-  #   n one past the highest that stands (`Logex.Runner.Writer.copy/3`), none replaced,
-  #   where decision 360 had one, `<store>.dropped`; a runner holds every copy's name of
-  #   its store, which no row of the table can claim, so that a claim is checked against
-  #   them once its rows are in: a file of the runner's that is a copy's name of a store
-  #   another live runner holds, `x.dropped.3` beside the store `x`, and a store of the
-  #   runner's one of whose copies' names another live runner holds as any file of its
-  #   own, are each refused, `{:held, path, holder, role}`, as a row another holds is, the
-  #   role `:dropped` for a copy's name, so that no runner of this VM writes at a name
-  #   another's copies are made under. Every row is put in before the check, so that of two
-  #   starts at once whose files cross so, one at least sees the other's and is refused
-  #   (crossed/3). An unnumbered `<store>.dropped` an earlier runner left is no copy's name
-  #   and no file a runner writes, kept as it stands (decision 450); a store or forces file
-  #   named so is written through `<store>.dropped.tmp`, the copies' `.tmp`, and refused
-  #   as that `.tmp`'s.
-  # - A file is held by a runner whose process is alive, and given up as it ends. Since
-  #   decision 475 (RV-18) a runner that ends, its terminate/2 run, whatever its reason, a
-  #   stop's, a shutdown's or a crash's, with a write of a file it began cut at its write
-  #   limit and not yet known to have ended, hands that file's claims to a process of
-  #   logex's own (held_on/3), which holds them until every call of the file system that
-  #   write made has been answered, and then gives them up, so that no runner of the VM
-  #   starts on the file meanwhile, a start then refused naming the file held, the runner
-  #   that ended and the holder. A cut write's process is killed at its limit, and a killed
-  #   process makes no call after the one it is in: its raw calls run on in the kernel on
-  #   its own `.tmp`, which every later write's exclusive open deletes first, and its rename
-  #   or delete, which go through the VM's file server, wait in that server's queue,
-  #   answered in the order asked, so that once the server has answered a call the holder
-  #   asks after the kill, every call of the cut write has been answered.
-  # - A runner killed, whose terminate/2 never runs, gives nothing up and hands nothing on:
-  #   its claims stand under its pid, and its writes, linked to it, are killed with it,
-  #   each doing no call after the one it is in, which, a rename or a delete waiting in
-  #   the file server's queue, may yet land (RV-18's review, finding 1, RV-16's probe T5).
-  #   So a claim whose pid is no longer alive, a killed runner's or a holder's that was
-  #   killed, is told to a start's check as left, `{:left, path, pid, role}` (held/1),
-  #   and the start takes the file only once the VM's file server has answered a look it
-  #   makes then, within its write limit, every call the dead process's writes left in the
-  #   queue answered before it, and is refused past that limit, the file named left
-  #   (`Logex.Runner`); its claim in init/1 then takes the dead pid's over. A server that
-  #   never answers holds the file for as long as it does not: a holder ends only once its
-  #   call is answered, and one the host kills leaves its claims to that same look, so
-  #   that no start meanwhile reads a file a late write changes under it (decision 495: no
-  #   limit, the record saying "however long the disk takes"; decision 499: the start
-  #   waits its write limit for the look, then is refused).
+  #   it is written through (`Logex.Retain.written/2`), and the `.tmp` its store's
+  #   copies are written through, `<store>.dropped.tmp`, each `{path, role}`, the role
+  #   `:retain`, `:forces`, `{:tmp, :retain}`, `{:tmp, :forces}` or `{:tmp, :dropped}`;
+  #   claimed all or none in its own process once its name is registered, before
+  #   anything is written, and given up as it terminates, after its last write.
+  # - A runner holds every copy's name of its store, `<store>.dropped.<n>` (decision
+  #   418), which no row of the table can claim, so that a claim is checked against them
+  #   once its rows are in: a file of the runner's that is a copy's name of a store
+  #   another live runner holds, and a store of the runner's one of whose copies' names
+  #   another live runner holds as any file of its own, are each refused, `{:held, path,
+  #   holder, role}`, the role `:dropped` for a copy's name. Every row is put in before
+  #   the check, so that of two starts at once whose files cross so, one at least sees
+  #   the other's and is refused (crossed/3). An unnumbered `<store>.dropped` is no
+  #   copy's name (decision 450); a store or forces file named so is written through
+  #   `<store>.dropped.tmp`, the copies' `.tmp`, and refused as that `.tmp`'s.
+  # - A runner that ends, its terminate/2 run, whatever its reason, with a write of a
+  #   file it began cut at its write limit and not yet known to have ended, hands that
+  #   file's claims to a process of logex's own (held_on/3, decision 475), which holds
+  #   them until every call of the file system that write made has been answered, and
+  #   then gives them up; a start meanwhile is refused naming the file held, the runner
+  #   that ended and the holder. Why one look is enough: a killed process makes no call
+  #   after the one it is in; its raw calls run on in the kernel on its own `.tmp`,
+  #   which every later write's exclusive open deletes first, and its rename or delete
+  #   wait in the VM's file server's queue, answered in the order asked, so that once
+  #   the server has answered a call the holder asks after the kill, every call of the
+  #   cut write has been answered.
+  # - A runner killed, whose terminate/2 never runs, gives nothing up and hands nothing
+  #   on: its claims stand under its pid, and its writes, linked to it, are killed with
+  #   it, a rename or a delete of theirs perhaps waiting in the file server's queue. So
+  #   a claim whose pid is no longer alive, a killed runner's or a killed holder's, is
+  #   told to a start's check as left, `{:left, path, pid, role}` (held/1), and the
+  #   start takes the file only once the VM's file server has answered a look it makes
+  #   then, and is refused past its write limit, the file named left (decision 499); its
+  #   claim in init/1 then takes the dead pid's over. A server that never answers holds
+  #   the file for as long as it does not (decision 495).
   # - The claims live in a public table of the VM's own, `{path, pid, role}`, made by a
   #   process of its own that the first claim starts, unlinked, which holds the table as
-  #   long as the VM runs and does nothing else. Since RV-4's review its group leader is
-  #   the VM's `init`, not that of the process that started it: an application stopped
-  #   kills every process whose group leader is its own, and the keeper, started by
-  #   whichever runner of an application first claimed a file, would otherwise go with it
-  #   and every other runner's claims with the table. Each claim is one `:ets.insert_new/2`,
-  #   and a dead holder's is taken over by one `:ets.select_replace/2` of exactly its
-  #   object, so that two runners that start at once on one file never both hold it.
+  #   long as the VM runs and does nothing else. Its group leader is the VM's `init`,
+  #   not that of the process that started it: an application stopped kills every
+  #   process whose group leader is its own, and every runner's claims would go with the
+  #   table. Each claim is one `:ets.insert_new/2`, and a dead holder's is taken over by
+  #   one `:ets.select_replace/2` of exactly its object, so that two runners that start
+  #   at once on one file never both hold it.
   # - Two VMs on one file are the host's to avoid: nothing here sees another VM, nor a
-  #   file reached by two paths through a linked directory, each path expanded lexically,
-  #   a store or forces file that is itself a link refused at the start (RV-5).
+  #   file reached by two paths through a linked directory, each path expanded
+  #   lexically, a store or forces file that is itself a link refused at the start
+  #   (decision 413).
 
   @table __MODULE__
 
@@ -91,11 +77,10 @@ defmodule Logex.Runner.Paths do
 
   # The first of the files a live runner holds, `{:held, path, holder, role}`, or `:ok`,
   # claiming nothing: the check a start makes in its caller before it reads either file,
-  # so that a file another runner holds is told as that, never as what is in it; the claim
-  # in the runner's own process is the one that decides. Since RV-18's review a file none
-  # holds whose claim stands under a pid no longer alive, a killed runner's or a killed
-  # holder's, is `{:left, path, pid, role}`, the first such, where nothing is held: a
-  # write of it that process began may still wait in the VM's file server's queue.
+  # so that a file another runner holds is told as that, never as what is in it; the
+  # claim in the runner's own process is the one that decides. Where nothing is held,
+  # the first file whose claim stands under a pid no longer alive is `{:left, path, pid,
+  # role}`.
   def held(files), do: crossed_held(first_held(files, table(), :ok), files)
 
   defp crossed_held({:held, _path, _holder, _role} = held, _files), do: held
@@ -109,13 +94,13 @@ defmodule Logex.Runner.Paths do
   # Decision 418: a store's copy named, `<store>.dropped.<n>`, n in decimal.
   def copy(store, n), do: store <> ".dropped." <> Integer.to_string(n)
 
-  # The number a path names as a copy of `store`, or nil: a path that is the store's name
-  # read whole, then `.dropped.` and a whole number in decimal digits and nothing more,
-  # `x.dropped.3` and `x.dropped.007` copies of `x`, the number by its value; `x.dropped`,
-  # `x.dropped.tmp` and `x.dropped.3.tmp` none. The store's name is a prefix compared
-  # whole, never a search for `.dropped.` in the path, so that a store whose own name ends
-  # in `.dropped` counts its copies, `x.dropped.dropped.1` the first of `x.dropped`'s,
-  # which a search's matches, never overlapping, read as none (the review of RV-13).
+  # The number a path names as a copy of `store`, or nil: a path that is the store's
+  # name read whole, then `.dropped.` and a whole number in decimal digits and nothing
+  # more, `x.dropped.3` and `x.dropped.007` copies of `x`, the number by its value;
+  # `x.dropped`, `x.dropped.tmp` and `x.dropped.3.tmp` none. The store's name is a
+  # prefix compared whole, never a search for `.dropped.` in the path, so that a store
+  # whose own name ends in `.dropped` counts its copies, `x.dropped.dropped.1` the first
+  # of `x.dropped`'s.
   def copy_of(path, store), do: numbered_after(path, store <> ".dropped.")
 
   defp numbered_after(path, prefix)
@@ -188,15 +173,13 @@ defmodule Logex.Runner.Paths do
 
   defp live(false, _row, rest, table, left), do: first_held(rest, table, left)
 
-  # Decision 475 (RV-18): the files of a runner that ends, `runner` the calling process,
-  # each still its own, handed to a holder of logex's own, made here and given the
-  # runner's pid as its label, `{Logex.Runner, :ended, runner}`, before any is handed,
-  # so that a refusal names both; the holder asks the VM's file server one call, a look at
-  # `path` through it, and once it is answered, every call the runner's cut writes left
-  # in the server's queue answered before it, gives the files up and ends, so that no
-  # claim of a dead pid's is left behind it for a start to wait on (RV-18's review). Its
-  # group leader is the VM's `init`, as the keeper's is, so that no application's stop
-  # takes the claim with it. `[]`, nothing to hold, makes none.
+  # The files of a runner that ends, `runner` the calling process, each still its own,
+  # handed to a holder of logex's own (decision 475), made here and given the runner's
+  # pid as its label, `{Logex.Runner, :ended, runner}`, before any is handed, so that a
+  # refusal names both; the holder asks the VM's file server one call, a look at `path`
+  # through it, and once it is answered gives the files up and ends. Its group leader is
+  # the VM's `init`, as the keeper's is, so that no application's stop takes the claim
+  # with it. `[]`, nothing to hold, makes none.
   def held_on([], _runner, _path), do: :ok
 
   def held_on(files, runner, path) do

@@ -1802,14 +1802,14 @@ defmodule Logex.Runner do
     :exit, {ended, {GenServer, :stop, _args}} -> {:ended, ended}
   end
 
-  # The stop's answer, which the runner sends as it terminates, after its zeros, its closes
-  # and its store's write, to every stop that named itself to it by then; a runner that
-  # went down by itself meanwhile sends none. One ended meanwhile by another's orderly stop
-  # is `:ok`, that stop's answer its own; one gone for any other reason, a crash, a kill or
-  # gone before this call reached it, is a runner that is not running. A runner that ends
-  # while this stop's request waits in its mailbox ends the request with its own reason,
-  # `{reason, {:sys, :terminate, args}}`, which is read for that reason (RV-4's review:
-  # only the bare reason was, which no stop meets).
+  # The stop's answer, which the runner sends as it terminates, after its zeros, its
+  # closes and its store's write, to every stop that named itself to it by then; a
+  # runner that went down by itself meanwhile sends none. One ended meanwhile by
+  # another's orderly stop is `:ok`, that stop's answer its own; one gone for any other
+  # reason, a crash, a kill or gone before this call reached it, is a runner that is not
+  # running. A runner that ends while this stop's request waits in its mailbox ends the
+  # request with its own reason, `{reason, {:sys, :terminate, args}}`, which is read for
+  # that reason.
   defp stopped(:ok, ref, _pid), do: answer_of(ref, :ok)
   defp stopped({:ended, ended}, ref, pid), do: answer_of(ref, orderly(ended, pid))
 
@@ -2339,34 +2339,26 @@ defmodule Logex.Runner do
   @impl GenServer
   def handle_cast(_other, state), do: {:noreply, state}
 
-  # A stop: each host's request still waiting answered as one to a runner that is not
-  # running, raised in its caller, and then every output written 0 once and every device
-  # closed, in device-name order (decision 116), a latched device's 0 tried once more where
-  # its adapter has not taken it (decision 286, in the device's close).
-  # Since M6-5 a stop/2's then writes the store, where one is named, of the resource as the
-  # stop found it, its outputs 0 and its devices closed first, so that no store write keeps
-  # an output on, and answers its caller, `:ok` or `{:error, {:retain, reason}}` (decisions
-  # 116 and 275); since decision 316 an orderly shutdown from the runner's parent, a
-  # supervisor's `:shutdown` or a `{:shutdown, term}`, which the runner sees here as it
-  # traps exits, writes it the same way, after the same zeros and closes, a failure
-  # reported to the subscribers, and so, since decision 327, does one from any process,
-  # and since decision 328 a `:normal` exit, its parent's or a `GenServer.stop/3`'s; a
-  # runner that terminates for any other reason writes none, as one that crashes or is
-  # killed (decision 292), its clock gone among them, the runner's own exit,
-  # `{:shutdown, {:clock, reason}}`, told by its reason.
-  # Since decision 472 (RV-18) an orderly one, the reasons that write the store, writes
-  # the runner's own set of forces to the forces file first where the file stands unread
-  # (`forces_unread`), after the write of it that is out, if any, has ended (decision
-  # 437), so that the next start brings back no force the HMI was not showing, as
-  # decision 445 has a restart: a stop/2 answers that write's failure, `{:error, {:forces,
-  # reason}}`, where the store's write answered `:ok`, and since decision 493 (RV-19) both
-  # in one error where both fail (stop_answer/2), and every orderly end publishes it to
-  # the subscribers, `{:forces, {:error, reason}}`, as the store's is, so that a shutdown,
-  # which no caller waits on, tells it (forces_told/1), where it told it to no one; a crash
-  # writes nothing. And since decision 475 (RV-18) the files are
-  # given up only where every write of them the runner began has ended: a file whose last
-  # write was cut at its limit is handed to a holder of logex's own until that write's
-  # call of the file system has ended (ended_files/2).
+  # A runner's end, each part in this order:
+  #
+  # - each host's request still waiting answered as one to a runner that is not running,
+  #   raised in its caller;
+  # - every output written 0 once and every device closed, in device-name order
+  #   (decision 116), a latched device's 0 tried once more where its adapter has not
+  #   taken it (decision 286), so that no store write keeps an output on;
+  # - at an orderly end, a stop/2's, a supervisor's `:shutdown`, a `{:shutdown, term}`
+  #   from any process or a `:normal` exit (decisions 316, 327 and 328), the runner's
+  #   own set of forces written to the forces file where the file stands unread
+  #   (`forces_unread`), after the write of it that is out, if any, has ended (decisions
+  #   437 and 472), so that the next start brings back no force the HMI was not showing;
+  #   and then the store, where one is named, of the resource as the end found it
+  #   (decision 275). Each failure is told to the subscribers, and a stop/2 answers its
+  #   caller with it (stop_answer/2, decision 493). A runner that terminates for any
+  #   other reason, a crash, a kill or its clock gone, `{:shutdown, {:clock, reason}}`,
+  #   writes neither (decision 292);
+  # - the files given up, but one whose last write was cut at its limit, which is handed
+  #   to a holder of logex's own until that write's call of the file system has ended
+  #   (ended_files/2, decision 475).
   @impl GenServer
   def terminate(reason, %{queue: queue, behind: behind} = state) do
     for {from, _request} <- :queue.to_list(queue) ++ :queue.to_list(behind) ++ state.restarting,

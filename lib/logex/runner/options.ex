@@ -43,12 +43,11 @@ defmodule Logex.Runner.Options do
   # Decision 398 (RV-11): a device's opening, its own limit's default (opens!/2).
   @open 5000
 
-  # Decision 400 (RV-11): every file write and read decision 353 limits is limited by
-  # `write_limit:`, apart from the heartbeat, "a few seconds" unless set: 5000 ms, some
-  # twenty times the slowest store write measured on a machine whose every core was busy
-  # (231 ms in 1,912, RV-4) and seven times the most a 10 ms sleep overshot there (668 ms,
-  # RV-4's review), so that a healthy disk on a loaded machine meets it, and a disk that
-  # has not answered in five seconds is a stalled one, told so.
+  # Every file write and read of the runner's is limited by `write_limit:`, apart from
+  # the heartbeat (decision 400): 5000 ms unless set, some twenty times the slowest
+  # store write measured on a machine whose every core was busy, so that a healthy disk
+  # on a loaded machine meets it, and a disk that has not answered in five seconds is a
+  # stalled one, told so.
   @write_limit 5000
 
   @shutdown 5000
@@ -57,10 +56,9 @@ defmodule Logex.Runner.Options do
   def shutdown_ms(opts) when is_list(opts), do: shutdown_ms(Keyword.keyword?(opts), opts)
   def shutdown_ms(_opts), do: @shutdown
 
-  # c1-runner-rounds-6 (RV-4): never more than the longest a supervisor waits, 2^32 - 1 ms,
-  # which a long idle watchdog and poll period over many devices passed. Decision 400
-  # (RV-11): the writer's write and the store's own each given the write limit, decision
-  # 353's limit on them, where each was given the idle watchdog and a poll period.
+  # Never more than the longest a supervisor waits, 2^32 - 1 ms, which a long idle
+  # watchdog and poll period over many devices passes. The writer's write and the
+  # store's own are each given the write limit (decision 400).
   defp shutdown_ms(true, opts) do
     each = within(Keyword.get(opts, :idle), 500) + within(Keyword.get(opts, :poll), 10)
     limit = within(Keyword.get(opts, :write_limit), @write_limit)
@@ -102,13 +100,10 @@ defmodule Logex.Runner.Options do
     idle = ms!(Keyword.get(opts, :idle, 500), :idle)
     limit = ms!(Keyword.get(opts, :write_limit, @write_limit), :write_limit)
     file = file!(Keyword.get(opts, :forces))
-    # c2-runner-persist-9: each path resolved once, here, against the directory the start
-    # is made in, every read and write after made through it, so that a File.cd moves
-    # neither file and two spellings of one path are one file to decision 356's check.
-    # Since decision 400 (RV-11) a relative path's expansion, which reads that directory
-    # through the VM's file server, is made in a process of its own within the write
-    # limit, as every read of the start is, and before decision 325's check, which reads
-    # the expanded paths.
+    # Each path resolved once, here, against the directory the start is made in, every
+    # read and write after made through it, so that a File.cd moves neither file and two
+    # spellings of one path are one file to decision 356's check; and before decision
+    # 325's check, which reads the expanded paths.
     forces_at = Files.expanded!(file, :forces, limit)
     {store, store_at} = retain!(Keyword.get(opts, :retain), {file, forces_at}, clock, limit)
     mode = start!(Keyword.fetch(opts, :start), store)
@@ -246,16 +241,13 @@ defmodule Logex.Runner.Options do
           Logex.Lexer.inspected(other)
       )
 
-  # Decision 398 (RV-11): a device's opening, its adapter's init/3 and the first read, at a
-  # start and where a restart opens it again, limited by a limit of its own, `open:`, the
-  # heartbeat by the idle watchdog and a poll period as ever: a whole number of ms for
-  # every device, or a map of device names to one, each device it names given its own and
-  # every other the default, 5000 ms, "a module's open its own timeout", as Logix gives one
-  # (decision 438: the option and its default as built, a few seconds as the write
-  # limit's, where Logix's transition to Run waits 20 s for one attempt to connect,
-  # decision 142). A
-  # device it names that `io:` binds no adapter to, by a name of no device or a key that
-  # is no string, is the host's mistake, as is a time out of an interval's range.
+  # A device's opening, its adapter's init/3 and the first read, at a start and where a
+  # restart opens it again, has a limit of its own, `open:`, apart from the heartbeat
+  # (decision 398): a whole number of ms for every device, or a map of device names to
+  # one, each device it names given its own and every other the default, 5000 ms, as
+  # Logix gives a module's open its own timeout (decision 438). A device it names that
+  # `io:` binds no adapter to, by a name of no device or a key that is no string, is the
+  # host's mistake, as is a time out of an interval's range.
   defp opens!(ms, devices) when ms in @interval,
     do: Map.new(devices, fn {name, _module, _opts, _points} -> {name, ms} end)
 
@@ -331,9 +323,8 @@ defmodule Logex.Runner.Options do
   defp registered?(nil), do: false
   defp registered?(name), do: is_pid(where(name))
 
-  # c4-api-fuzz-9 (RV-4's review): a `{:via, module, term}` name whose module is no
-  # registry, which GenServer calls in the caller to look the name up, is the host's
-  # mistake told in the runner's words, where it escaped as an UndefinedFunctionError;
+  # A `{:via, module, term}` name whose module is no registry, which GenServer calls in
+  # the caller to look the name up, is the host's mistake told in the runner's words;
   # every other name GenServer checks in its own.
   @registry [register_name: 2, unregister_name: 1, whereis_name: 1, send: 2]
 
