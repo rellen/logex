@@ -17956,7 +17956,7 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
 
      **Taken: may write** (the maintainer, 2027-01-01): the warning says so of each write
      through a tag subscript, of an element, `move x w[i]`, or of a bit of one, `ote
-     w[i].3`, a `cal`'s output among them. A write by literals, or of a word whole, keeps
+     w[i].3`, a `cal`'s output among them. A write by literals, of a whole word among them, keeps
      `writes`. Not taken: `writes`, as built.
 
 ---
