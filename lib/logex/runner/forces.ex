@@ -11,12 +11,11 @@ defmodule Logex.Runner.Forces do
 
   def forces_at_restart(%{file: nil}), do: {%{}, nil}
 
-  # Decision 445 (RV-16): while `forces_unread` stands, the file not the runner's set since
-  # a start or a restart could not read it, a restart keeps the forces the runner holds and
-  # takes none from the file, the file named still, so that no force comes back that the
-  # HMI was not showing; the next write of the file, a force's or an unforce's, writes the
-  # runner's set over it (taken/4) and names it no more. Where a fresh start could not read
-  # the file and started with none, the file's forces stay its own, never the runner's.
+  # While `forces_unread` stands, a restart keeps the forces the runner holds and takes
+  # none from the file, the file named still, so that no force comes back that the HMI
+  # was not showing (decision 445); the next write of the file writes the runner's set
+  # over it (taken/4) and names it no more. Where a fresh start could not read the file
+  # and started with none, the file's forces stay its own, never the runner's.
   def forces_at_restart(%{forces_unread: {_path, _reason} = unread} = state),
     do: {state.forces, unread}
 
@@ -28,12 +27,9 @@ defmodule Logex.Runner.Forces do
       )
 
   # The forces a restart takes and the file it could not read, nil where it read it or
-  # found none: a read made, the file's forces; a file that does not exist, none; and a
-  # read that failed, the forces the runner holds (decision 390). A read made takes the
-  # file's whatever the runner held, the file being what is forced at each start
-  # (decision 127); since decision 445 a restart reads it only where the last start or
-  # restart read it, `forces_unread` nil, so that after a fresh start that could not read
-  # it no restart takes the forces the file held then, which RV-11's review found.
+  # found none: a read made, the file's forces, whatever the runner held, the file being
+  # what is forced at each start (decision 127); a file that does not exist, none; and a
+  # read that failed, the forces the runner holds (decision 390).
   defp forces_text({:ok, _text} = read, state), do: {forces_read(read, state.file, state), nil}
   defp forces_text({:error, :enoent}, _state), do: {%{}, nil}
   defp forces_text({:error, reason}, state), do: {state.forces, {state.file, reason}}
@@ -44,24 +40,17 @@ defmodule Logex.Runner.Forces do
   defp changed({:drop, names}, set), do: {Map.drop(set, names), names}
   defp changed(:clear, set), do: {%{}, Map.keys(set)}
 
-  # The forces file, written whole: one force a line, `name value`, in name order, to a file
-  # beside it, flushed to the disk and renamed over it, so that a crash at any moment leaves
-  # the old set or the new (decision 127); a write that fails leaves the file as it was, and
-  # since decision 353 one not made within the runner's write limit of real time, since
-  # decision 400 `write_limit:`, fails, `:timeout`, the runner answering on. Decision 437
-  # (RV-16): the write begun in a process of its own (`Logex.Runner.Writer.begun/2`),
-  # and the rounds run on while it is
-  # out, so that the logic keeps the plant under control on a slow disk, every force read
-  # as it was until the write lands: the runner takes its answer as a message, or cuts it
-  # at the write limit of real time, counted from before its process is made as every
-  # write's is (decision 414), its end the millisecond at or after it, so that the write
-  # is given its whole limit, a timer of the VM's own, never the runner's clock, and the
-  # caller waits for it as it did while the runner waited (forces_landed/2). Every device
-  # is refreshed by the rounds and the waits as ever meanwhile, so that the write needs
-  # none of decision 400's renewals, and no time of the disk's is any request's.
-  # RV-18's review, finding 8: each change's points gathered in a list of lists, flattened
-  # once, so that joining n changes costs in proportion to n, where each change's points
-  # were appended to every point before them, a cost in n squared.
+  # The forces file, written whole: one force a line, `name value`, in name order, by
+  # the atomic write (`Logex.Retain.written/2`, decision 127); a write that fails leaves
+  # the file as it was. The write is begun in a process of its own
+  # (`Logex.Runner.Writer.begun/2`) and the rounds run on while it is out, every force
+  # read as it was until the write lands (decision 437): the runner takes its answer as
+  # a message, or cuts it at the write limit of real time, counted from before its
+  # process is made (decision 414), its end the millisecond at or after it, a timer of
+  # the VM's own, never the runner's clock, and the caller waits for it
+  # (forces_landed/2). No time of the disk's is any request's. Each change's points are
+  # gathered in a list of lists, flattened once, so that joining n changes costs in
+  # proportion to n.
   def writing(asked, %{forces_at: path, types: types} = state) do
     {forces, names} =
       Enum.reduce(asked, {state.forces, []}, fn {_from, change}, {set, names} ->
@@ -99,17 +88,14 @@ defmodule Logex.Runner.Forces do
         )
       )
 
-  # Decision 437 (RV-16): the write's answer taken, or the write cut at its limit, and the
-  # force taken or not as the answer says (taken/4), its caller answered, the triggers it
-  # changed each making its round first (kicked/1), so that a force is in effect from the
-  # first round after its write lands and in none before, the file holding it first
-  # (decision 117); and since decision 465 (RV-18) every request that waited behind it
-  # joined into the next write. A trip and an edit's step made while it was out leave it
-  # as it was: the set it wrote, built on the forces the runner held as it was begun,
-  # becomes the runner's set as it lands, or not, as its answer says, so that the file and
-  # the forces in effect agree; and since decision 468 (RV-18) a restart waits for it
-  # before it reads the file, where the write then landed over what the restart had read,
-  # since decision 500 (RV-19) off the runner's path, the restarts that waited made once
+  # The write's answer taken, or the write cut at its limit, and the force taken or not
+  # as the answer says (taken/4), its caller answered, the triggers it changed each
+  # making its round first (kicked/1), so that a force is in effect from the first round
+  # after its write lands and in none before, the file holding it first (decisions 117
+  # and 437); and every request that waited behind it joined into the next write
+  # (decision 465). A trip and an edit's step made while it was out leave it as it was:
+  # the set it wrote becomes the runner's as it lands, or not, as its answer says, so
+  # that the file and the forces in effect agree. The restarts that waited are made once
   # its answer is taken and before the requests behind it are joined (restarts_made/1).
   def forces_landed(result, state),
     do: forces_joined(restarts_made(forces_taken(result, state)))
@@ -122,32 +108,27 @@ defmodule Logex.Runner.Forces do
     state
   end
 
-  # Decision 468 (RV-18): a restart asked while a write of the forces file is out waits
-  # for that write, to its own limit, which began before the restart, before it reads the
-  # file, so that the HMI never shows a force the restart read that the write then takes
-  # away, nor misses one the write was landing: the write's answer taken as any, its
-  # callers answered, and the restart reads the file the write left. A write cut at its
-  # limit leaves what decisions 391 and 475 say: its set unknown, which since decision 502
-  # (RV-19) the restart's read of the file leaves so, and the file held by the runner
-  # until the cut write's call has ended. Since decision 500 (RV-19) the wait is off the
-  # runner's path: each restart that waited, in the order asked, is taken once the write's
-  # answer has been, as the runner took it from its mailbox when the wait was its own, and
-  # judged then (decision 508): the first, the runner tripped, made, its forces file or
-  # its clock refusing it as any, and one after it that finds the runner running refused
-  # as any restart of a running runner is (decision 133), one that finds it still tripped,
-  # the restart before it refused, made in turn; the requests that waited behind the
-  # write, one asked during the wait among them, are joined into the next write once
-  # every restart is answered, on the set they leave (decision 509: the restart reads the
-  # file the write it waited for left, the requests behind it written after). Each
-  # restart still waiting stays in `restarting` while the one before it is made, so that
-  # a trip that restart's first round meets refuses it, a restart asked before that trip,
-  # as decision 354 refuses one in the mailbox (refused_waiting/1), where judged after it
-  # it found the runner tripped again and cleared a trip it was asked before (RV-19's
-  # review, finding 1). A trip meanwhile leaves the write as it is, as ever; an edit's
-  # step meanwhile is served at once, the restart made on the resource it leaves, and a
-  # trip's notice changes nothing, the runner tripped already (decision 518); and a
-  # stop meanwhile answers each restart as one to a runner that is not running, as the
-  # requests behind the write are (decision 467).
+  # A restart asked while a write of the forces file is out waits for that write, to its
+  # own limit, which began before the restart, before it reads the file (decision 468),
+  # so that the HMI never shows a force the restart read that the write then takes away,
+  # nor misses one the write was landing. A write cut at its limit leaves its set
+  # unknown, which the restart's read of the file leaves so (decision 502), and the file
+  # held by the runner until the cut write's call has ended (decision 475).
+  #
+  # The wait is off the runner's path (decision 500): each restart that waited, in the
+  # order asked, is taken once the write's answer has been, and judged then (decision
+  # 508): the first, the runner tripped, made, its forces file or its clock refusing it
+  # as any; one after it that finds the runner running refused as any restart of a
+  # running runner is (decision 133), and one that finds it still tripped made in turn.
+  # The requests that waited behind the write are joined into the next write once every
+  # restart is answered, on the set they leave (decision 509). Each restart still
+  # waiting stays in `restarting` while the one before it is made, so that a trip that
+  # restart's first round meets refuses it, a restart asked before that trip
+  # (refused_waiting/1, decision 354). A trip meanwhile leaves the write as it is; an
+  # edit's step meanwhile is served at once, the restart made on the resource it leaves,
+  # and a trip's notice changes nothing, the runner tripped already (decision 518); and
+  # a stop meanwhile answers each restart as one to a runner that is not running
+  # (decision 467).
   defp restarts_made(%{restarting: []} = state), do: state
 
   defp restarts_made(%{restarting: [{from, mode} | waiting]} = state) do
@@ -169,15 +150,13 @@ defmodule Logex.Runner.Forces do
   defp joined([], state), do: state
   defp joined(asked, state), do: writing(asked, %{state | behind: :queue.new()})
 
-  # Decision 437 (RV-16): a runner that stops while a force's write is out waits for it to
-  # its own limit, which began before the stop, and answers its caller as the write ends,
-  # so that no write it answered as landed or failed is still out as it gives the file up
-  # (decision 356); one it cuts at the limit may still land once the disk answers, as any
-  # cut write may (decision 391), and since decision 475 (RV-18) the runner's claim on the
-  # file is held until that write's call of the file system has ended (ended_files/2),
-  # where the file was given up with the write still out and the next runner on it knew
-  # nothing of it. The forces' requests that waited behind it are answered as to a runner
-  # that is not running, as the requests waiting for the share's slot are (decision 467).
+  # A runner that stops while a force's write is out waits for it to its own limit,
+  # which began before the stop, and answers its caller as the write ends, so that no
+  # write it answered as landed or failed is still out as it gives the file up (decision
+  # 437); one it cuts at the limit may still land, and the runner's claim on the file is
+  # held until that write's call of the file system has ended (ended_files/2, decision
+  # 475). The requests that waited behind it are answered as to a runner that is not
+  # running (decision 467).
   def forces_ended(%{writing: nil} = state), do: state
 
   def forces_ended(%{writing: writing} = state) do
@@ -187,18 +166,14 @@ defmodule Logex.Runner.Forces do
     state
   end
 
-  # Decision 391 (RV-11): a force's write past its limit may yet land once the disk
-  # answers, the file the old set or the new: `status/1` names the set it held,
-  # `forces_unknown`, the force not taken, until a later write of the file lands or fails,
-  # since decision 502 (RV-19) a restart's read leaving it so; one that failed changed
-  # nothing, and is known.
-  # Decision 475 (RV-18): a write cut at its limit, its process killed, leaves the file's
-  # claim to be held at the runner's end until its calls have ended (`forces_cut`); a
-  # later write that ends by itself, landed or failed, has had every call of the file
-  # system made before its own answered, the cut one's among them, and clears it.
-  # Decision 600 (RV-34): every cut write's set is one the file may hold, so each is named,
-  # `forces_unknown` the list of them, newest first and each once, where a second cut
-  # write's set took the place of the first's, which the disk could still land.
+  # A force's write past its limit may yet land once the disk answers, the file the old
+  # set or the new: the force is not taken, and `status/1` names every set such a write
+  # held, `forces_unknown`, newest first and each once, until a later write of the file
+  # lands or fails (decisions 391, 502 and 600); one that failed changed nothing, and is
+  # known. A write cut at its limit, its process killed, leaves the file's claim to be
+  # held at the runner's end until its calls have ended, `forces_cut`; a later write
+  # that ends by itself, landed or failed, has had every call of the file system made
+  # before its own answered, the cut one's among them, and clears it (decision 475).
   def taken({:error, :timeout}, forces, _names, state),
     do:
       {{:error, {:forces, :timeout}},
@@ -251,16 +226,14 @@ defmodule Logex.Runner.Forces do
   # The forces file read at a start, `start_link/1`'s in the caller and `restart/2`'s
   # (decision 127): a file that does not exist is no force; a line that is no force, a
   # point forced twice, and a force the configuration cannot take are the host's
-  # mistakes, every one named, a line each, the runner not started or left tripped. Since
-  # RV-4's review the start's read is raw and limited as the restart's is (decision 353),
-  # so that a FIFO or a stalled disk in its place holds neither the caller for ever nor,
-  # through the VM's file server, every other process's file calls. Decision 390 (RV-11):
-  # a read that fails, one not made within the write limit (decision 400) or one the
-  # file system refuses, a directory or a file it may not read in the file's place,
-  # starts the runner with no force, the file it could not read reported in `status/1`,
-  # `forces_unread`, where the start was refused as the host's mistake; and so does a
-  # look at it for a link that the disk does not answer in time, its read then not made.
-  # A link it is stays the host's mistake (RV-5).
+  # mistakes, every one named, a line each, the runner not started or left tripped. The
+  # read is raw and limited, so that a FIFO or a stalled disk in its place holds neither
+  # the caller for ever nor, through the VM's file server, every other process's file
+  # calls. A read that fails, one not made within the write limit or one the file system
+  # refuses, starts the runner with no force, the file it could not read reported in
+  # `status/1`, `forces_unread` (decision 390); and so does a look at it for a link that
+  # the disk does not answer in time, its read then not made. A link it is stays the
+  # host's mistake (decision 413).
   def forces_looked(nil, nil, _ms), do: :ok
 
   def forces_looked(given, at, ms),
@@ -283,9 +256,7 @@ defmodule Logex.Runner.Forces do
   def timed_out({:error, :timeout}, ms), do: {:error, {:timeout, ms}}
   def timed_out(read, _ms), do: read
 
-  # Since RV-5 the refusal bounded and printable as the store's is (`Logex.Refusal`,
-  # b3-store-image-11): its first 50 problems and then their count, each text of the file
-  # it quotes at most 60 bytes and printable.
+  # The refusal is bounded and printable as the store's is (`Logex.Refusal`).
   defp forces_read({:ok, text}, path, points) do
     {forces, _lines, problems} =
       text
@@ -297,10 +268,8 @@ defmodule Logex.Runner.Forces do
     forces_taken(Enum.reverse(problems), path, forces)
   end
 
-  # Decision 410 (RV-13): the file's lines end with LF, CRLF or a lone CR alike, as B8 has
-  # the source's and a configuration file's readers read them and as the store's are
-  # (`Logex.Retain`), so that `hz 1.5` saved with CRLF line ends forces 1.5, where M5-11's
-  # review read the carriage return after its value as no force; the runner writes LF.
+  # The file's lines end with LF, as the runner writes them, CRLF or a lone CR alike, as
+  # the store's do (`Logex.Retain`, decision 410).
   defp forces_lines(text), do: String.split(text, ["\r\n", "\r", "\n"])
 
   # The text after the last line end, empty in a file the runner wrote, is no line.
@@ -308,10 +277,9 @@ defmodule Logex.Runner.Forces do
   defp unended("", lines), do: Enum.drop(lines, -1)
   defp unended(_last, lines), do: lines
 
-  # A line holding a byte no forces file holds, a tab, any other control byte or one past
-  # ASCII, is no force (RV-5), told before its name is read, so that a refusal quotes no
-  # such byte raw; a tab after a value was no force before (M5-11's review), quoted as it
-  # is. A carriage return ends a line since decision 410, so no line holds one.
+  # A line holding a byte no forces file holds, a tab, any other control byte or one
+  # past ASCII, is no force, told before its name is read, so that a refusal quotes no
+  # such byte raw.
   defp force_line({text, line}, acc, points),
     do: force_text(Logex.Refusal.unprintable(text), {text, line}, acc, points)
 
@@ -320,14 +288,13 @@ defmodule Logex.Runner.Forces do
 
   defp force_text(_byte, {text, line}, acc, _points), do: force_read(:error, text, line, acc, nil)
 
-  # M5-10 (decision 156): a value is one number, and since decision 218 any number the
-  # lexer reads as one literal, decision 149's forms among them, `37.50`, `3.75e1`, `16#ff`
-  # or `1_000`, for a real point and since decision 226 for every point.
-  # The value is the number's text and nothing else, so a comment or a tab the lexer would
-  # pass over, `1//c` or `1\t`, is no force, as before decision 218 (M5-11's review). Since
-  # decision 241 a located array of input points is forced whole on one line, its name and
-  # then one value an element in the elements' order, each separated by one space,
-  # `zone_t 20.0 21.5 …`, which the runner keeps, and writes back, element by element.
+  # A value is one number, any the lexer reads as one literal, `37.50`, `3.75e1`,
+  # `16#ff` or `1_000`, for every point (decisions 156, 218 and 226). The value is the
+  # number's text and nothing else, so a comment or a tab the lexer would pass over,
+  # `1//c` or `1\t`, is no force. A located array of input points is forced whole on one
+  # line, its name and then one value an element in the elements' order, each separated
+  # by one space, `zone_t 20.0 21.5 …`, which the runner keeps, and writes back, element
+  # by element (decision 241).
   defp parsed([name, value]), do: one_value(value(value), name)
   defp parsed([name, _, _ | _] = parts), do: values(Enum.map(tl(parts), &value/1), name, [])
   defp parsed(_parts), do: :error
@@ -392,16 +359,13 @@ defmodule Logex.Runner.Forces do
       )
 
   # A name that is no input point is told so alone, and forces nothing that a later line
-  # could be told it forces again: since RV-34's second host lane's review a second
-  # `nope 1` is told that `nope` is no input point and not that it is forced on line 1
-  # already, which forced nothing, where both were told since decision 600, and that
-  # alone before it (decision 659).
+  # could be told it forces again (decision 659).
   defp read_point({:error, message}, _point, line, {forces, lines, problems}),
     do: {forces, lines, [{line, message} | problems]}
 
-  # M5-14's review: each value as the line writes it, after its name, which a misfit
-  # quotes as decision 202 quotes a literal, `2#10` and `1.0e-400` as written, and since
-  # decision 255 beside the value read where that differs.
+  # Each value as the line writes it, after its name, which a misfit quotes as written,
+  # `2#10` and `1.0e-400`, beside the value read where that differs (decisions 202 and
+  # 255).
   defp written(text), do: tl(String.split(text, " "))
 
   # A point forced on an earlier line, the first of the line's points that is.
@@ -414,11 +378,9 @@ defmodule Logex.Runner.Forces do
   defp as_written(nil, _text), do: nil
   defp as_written({_name, first}, text), do: {hd(String.split(text, " ")), first}
 
-  # Decision 600 (RV-34): each problem of a line told, a point forced on an earlier line
-  # first and then what its value or its name has against it, `zone_t[4] 1.0e39` after
-  # `zone_t 1 2 3` told that `zone_t[4]` is forced on line 1 already and that 1.0e39 does
-  # not fit, where the line forced already was told alone; a line that names several
-  # points forced earlier names the first of them, as before (decision 658).
+  # Each problem of a line told, a point forced on an earlier line first and then what
+  # its value or its name has against it (decision 600); a line that names several
+  # points forced earlier names the first of them (decision 658).
   defp once({name, first}, _names, line, {forces, lines, problems}, problem),
     do:
       {forces, lines,
@@ -435,12 +397,12 @@ defmodule Logex.Runner.Forces do
         {forces, Enum.reduce(names, lines, &Map.put_new(&2, &1, line)), problems}
       )
 
-  # Decision 218: a real point's line holds any number that is a value of its type, held
-  # at its nearest, as `force/3` holds one, `fan_hz 37.50` as 37.5 and `big 3` as 3.0, the
-  # next force or unforce writing the file again in the runner's spelling; and since
-  # decision 226 so does an integer or bool point's, any integer the lexer reads as one
-  # literal, `eye_1 01` as 1 and `level 16#ff` as 255, held to its type, one outside it
-  # refused and a real told it does not fit, the next force writing it in plain decimal.
+  # A real point's line holds any number that is a value of its type, held at its
+  # nearest, as `force/3` holds one, `fan_hz 37.50` as 37.5 and `big 3` as 3.0, and an
+  # integer or bool point's any integer the lexer reads as one literal, `eye_1 01` as 1
+  # and `level 16#ff` as 255, held to its type, one outside it refused and a real told
+  # it does not fit; the next force or unforce writes the file again in the runner's
+  # spelling (decisions 218 and 226).
   defp force_problem({:ok, type}, name, value, [spelling]) when type in [:real, :lreal],
     do: real_force(Declarations.fits?(type, value), name, type, {value, spelling})
 
@@ -486,11 +448,10 @@ defmodule Logex.Runner.Forces do
 
   defp fitting_force(false, name, type, read), do: [misfit_read(name, type, read)]
 
-  # Decision 255: a forces file's misfit quoted as its line writes it and as it is read,
-  # "got: 16#ffffffff, which is 4294967295", once where the two are one text, `37.5` at an
-  # int point, as a line that holds no number is quoted as written, "is no force".
-  # Since RV-5's review the name, the spelling and the value read each told as the file's
-  # text is, at most 60 bytes (`Logex.Refusal.shown/1`), where a long one was told whole.
+  # A forces file's misfit quoted as its line writes it and as it is read, "got:
+  # 16#ffffffff, which is 4294967295", once where the two are one text (decision 255);
+  # the name, the spelling and the value read each at most 60 bytes
+  # (`Logex.Refusal.shown/1`).
   defp misfit_read(name, type, {value, spelling}),
     do:
       Forcing.misfit_written(

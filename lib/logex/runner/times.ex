@@ -21,17 +21,15 @@ defmodule Logex.Runner.Times do
     :exit, reason -> exit({:shutdown, {:clock, reason}})
   end
 
-  # c3-io-contract-9 (RV-4): a time that is no whole number of milliseconds is a clock that
-  # fails. Decision 394 (RV-11): it, and one out of the range a time is held in, a signed
-  # 64-bit integer as the renewal's `:atomics` and the timers take, trips the runner,
-  # naming the clock, `{:clock, {:now_ms, answer}}`, where it stopped it as a shutdown: the
-  # runner tells itself, a message it takes as it next handles one, and the work in hand
-  # goes on with the last time it refreshed its devices at, so that no read of the clock
-  # halfway through a request ends the runner; since decision 441 (RV-16) a reading inside
-  # a round is thrown with the state it found, the round stopping there and tripping at
-  # once (in_round/1), where it ran on with no time passed; the trip zeroes every output,
-  # and a restart brings the line back once the clock is mended (clock_answer/1, the range
-  # as built, decision 441).
+  # A time that is no whole number of milliseconds, or out of the range a time is held
+  # in, a signed 64-bit integer as the renewal's `:atomics` and the timers take, is a
+  # clock that fails, and trips the runner, `{:clock, {:now_ms, answer}}` (decision
+  # 394): the runner tells itself, a message it takes as it next handles one, and the
+  # work in hand goes on with the last time it refreshed its devices at, so that no read
+  # of the clock halfway through a request ends the runner; a reading inside a round is
+  # thrown with the state it found, the round stopping there and tripping at once
+  # (in_round/1, decision 441). The trip zeroes every output, and a restart brings the
+  # line back once the clock is mended (clock_answer/1).
   defp whole(ms, _state) when is_integer(ms) and ms in @time_range, do: ms
 
   defp whole(other, %{in_round: events} = state) when is_list(events),
@@ -145,13 +143,12 @@ defmodule Logex.Runner.Times do
           "has no " <> Enum.join(callbacks, ", ")
       )
 
-  # The host's wall clock, to the second, for a store's header, `{:ok, at}`; since RV-4
-  # (c2-runner-persist-6) an answer that is no whole number of milliseconds since the Unix
-  # epoch from year 0 to year 9999, `{:error, {:clock, {:wall_ms, answer}}}`, a write it
-  # was asked for failing so, reported as any failed write. A time before 1970 is a
-  # negative number, and taken; since RV-4's review a year before 0, which a `DateTime`
-  # holds to year -9999 and a header would spell `-0001-...`, is refused as the message
-  # says.
+  # The host's wall clock, to the second, for a store's header, `{:ok, at}`; an answer
+  # that is no whole number of milliseconds since the Unix epoch from year 0 to year
+  # 9999, `{:error, {:clock, {:wall_ms, answer}}}`, a write it was asked for failing so,
+  # reported as any failed write. A time before 1970 is a negative number, and taken; a
+  # year before 0, which a `DateTime` holds and a header would spell `-0001-...`, is
+  # refused.
   def wall({module, clock}), do: walled(clocked(fn -> module.wall_ms(clock) end))
 
   defp walled(ms) when is_integer(ms), do: in_range(DateTime.from_unix(ms, :millisecond), ms)

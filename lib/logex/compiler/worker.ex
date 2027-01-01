@@ -1,47 +1,37 @@
 defmodule Logex.Compiler.Worker do
   @moduledoc false
 
-  # Decision 520 (b, RV-20): `Logex.compile/2`, `Logex.compile_file/1` and
-  # `Logex.compile_files/1` each run `Logex.Compiler`'s own in a process of its own, its
-  # allowance of binaries off its heap sized to its text, and hand its result back to the
-  # caller, which sees the same result it would have seen had it compiled itself.
+  # Each of `Logex`'s three, `compile/2`, `compile_file/1` and `compile_files/1`, runs
+  # `Logex.Compiler`'s own in a process of its own, its allowance of binaries off its
+  # heap sized to its text, and hands its result back to the caller, which sees the same
+  # result it would have seen had it compiled itself (decisions 520 (b) and 524). Why,
+  # with the figures, is `docs/architecture/loader-and-compiler.md`.
   #
-  # Why: a program keeps its source text (decision 54), so a compile holds it over its
-  # work, and with its refusals' messages the binaries it held passed what a process may
-  # hold off its heap before its collections turn full ones, 46,422 words by default:
-  # each young collection that moved them to the old heap was followed by a full one,
-  # copying the whole heap, 7,096 of some 54,000 for a box counter's 280 KB program with
-  # 2,000 names gone (RV-8's review, 52 s). A process's `min_bin_vheap_size` is that
-  # allowance; a fresh process given one past what its text holds makes none of them.
-  # OTP 28 takes a spawn's `min_bin_vheap_size` only beside another of its heap's options,
-  # measured: alone it is dropped and the process keeps 46,422, so it is always given with
-  # the caller's `min_heap_size`. A file's text is not known before it is read, so the
+  # A process's `min_bin_vheap_size` is its allowance, past which its young collections
+  # turn full ones, each copying the whole heap; a program keeps its source text, so a
+  # compile holds it over its work. OTP 28 takes a spawn's `min_bin_vheap_size` only
+  # beside another of its heap's options, measured, so it is always given with the
+  # caller's `min_heap_size`. A file's text is not known before it is read, so the
   # loader's process raises its own allowance as it reads each file (`allowed/1`).
   #
   # The process takes the caller's priority and heap settings, its `min_heap_size`,
-  # `max_heap_size` and `fullsweep_after`, so a compile runs as it ran in the caller, a
-  # cost test's heap no collection visits among them, and a host's limit of its heap holds
-  # it still (a caller with a large minimum heap holding two while it runs); its group leader is the caller's, as a spawn's always is, and it reads and
-  # writes no process dictionary, the caller's or its own. It is linked to the caller and
-  # monitored, so a caller that exits, killed by a host's own time limit among them,
-  # takes it with it, its work never left running; and it unlinks itself before it
-  # answers, so a caller that traps exits is sent nothing of it. A compile killed from
-  # outside takes its caller with it, with its reason, trapping exits or not, as a
-  # compile killed in the caller would have. A mistake it raises, a host's
-  # `ArgumentError` among them, is raised again in the caller, its message as it was and
-  # its stack the compile's down to its call of `Logex.Compiler`'s, then the caller's
-  # from where it called, as the stack read when the caller compiled itself. And the caller is charged the reductions the compile's process spent, so
-  # that what the caller counts of its own work, `Process.info(self(), :reductions)` as
-  # every cost test of logex reads it, holds the whole compile wherever it ran: a time
-  # slice at a time, each giving the scheduler a turn, so on a busy machine the charge
-  # lengthens the caller's wait (RV-20's review, some 16% beside eight busy loops). The
-  # settings taken, a compile killed taking its caller with it and the charge are
-  # decision 524's, taken as built.
+  # `max_heap_size` and `fullsweep_after`, so that a host's limit of its heap holds the
+  # compile still; its group leader is the caller's, and it reads and writes no process
+  # dictionary, the caller's or its own. It is linked to the caller and monitored, so
+  # that a caller that exits, killed by a host's own time limit among them, takes it
+  # with it; and it unlinks itself before it answers, so that a caller that traps exits
+  # is sent nothing of it. A compile killed from outside takes its caller with it, with
+  # its reason, trapping exits or not, as a compile killed in the caller would have. A
+  # mistake it raises, a host's `ArgumentError` among them, is raised again in the
+  # caller, its message as it was and its stack the compile's down to its call of
+  # `Logex.Compiler`'s, then the caller's from where it called. And the caller is
+  # charged the reductions the compile's process spent, a time slice at a time, each
+  # giving the scheduler a turn, so that what the caller counts of its own work,
+  # `Process.info(self(), :reductions)`, holds the whole compile wherever it ran.
   #
   # The process runs this module's `serve/1`, spawned by module, function and arguments,
   # never a closure, and it calls `Logex.Compiler`'s three, which take a source text and
-  # paths (decision 432: no closure of `Logex.Compiler`'s, nor any export of it but
-  # `compile_file/1` and `compile_files/1`, reaches the loader's own compile).
+  # paths (decision 432).
 
   # The most a call to `:erlang.bump_reductions/1` charges, a time slice's reductions.
   @slice 4000

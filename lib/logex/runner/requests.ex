@@ -13,10 +13,9 @@ defmodule Logex.Runner.Requests do
   alias Logex.Runner.{Events, Forces, Forcing, Rounds, Schedule, Store, Times, Trip}
 
   # A request served at once is refreshed at the time owed/1 read, where it read one, so
-  # that the look for a due round costs no reading more (RV-11's review).
-  # Decision 442 (RV-16): a request that comes while a round is owed takes the slot left
-  # open, served at once, the slot closed behind it; and waits for the share's next slot
-  # otherwise.
+  # that the look for a due round costs no reading more. A request that comes while a
+  # round is owed takes the slot left open, served at once, the slot closed behind it;
+  # and waits for the share's next slot otherwise (decision 442).
   def requested(:owed, request, %{slot_open: true} = state),
     do: answered(request, Schedule.refresh(%{state | slot_open: false}, :idle))
 
@@ -28,16 +27,12 @@ defmodule Logex.Runner.Requests do
   def requested(:free, request, state), do: answered(request, Schedule.refresh(state, :idle))
 
   # Each request answered; one that took longer than the idle watchdog, served whole,
-  # trips the runner once it is answered, `{:watchdog, {:idle, ms, work}}` (decision 128,
-  # the work named since decision 352). A
-  # restart is the tripped runner's own, its first round timed by its steps' watchdogs.
-  # Decision 500 (RV-19): a tripped runner's restart asked while a write of the forces
-  # file is out waits for that write off the runner's path, kept in `restarting`, the
-  # runner answering `status/1` and every other request meanwhile, the line shown
-  # tripped and the force being written in `forcing`; it is made, and its caller
-  # answered, once the write has ended, landed, failed or cut (restarts_made/1), where
-  # the runner waited on the write inside the restart and answered nothing meanwhile
-  # (decision 468 as RV-18 built it).
+  # trips the runner once it is answered, `{:watchdog, {:idle, ms, work}}` (decisions
+  # 128 and 352). A restart is the tripped runner's own, its first round timed by its
+  # steps' watchdogs. A tripped runner's restart asked while a write of the forces file
+  # is out waits for that write off the runner's path, kept in `restarting`, the runner
+  # answering every other request meanwhile; it is made, and its caller answered, once
+  # the write has ended, landed, failed or cut (restarts_made/1, decision 500).
   def answered({from, {:restart, _mode, :tripped} = request}, %{writing: nil} = state) do
     {reply, state} = served(request, state)
     GenServer.reply(from, reply)
@@ -53,16 +48,14 @@ defmodule Logex.Runner.Requests do
     state
   end
 
-  # Decision 473 (RV-18): a force, an unforce or an unforce_all is served as it is asked,
-  # as every host's request is, whatever write of the forces file is out, so that a host's
-  # mistake in it is raised in its caller at once, where it waited behind the write and
-  # was raised only once the write ahead of it had ended (decision 437's queue, RV-16).
+  # A force, an unforce or an unforce_all is served as it is asked, as every host's
+  # request is, whatever write of the forces file is out, so that a host's mistake in it
+  # is raised in its caller at once (decision 473).
   def answered(asked, state), do: answered_now(asked, state)
 
-  # Decision 437 (RV-16): a force's request is served once its write is begun, the rounds
-  # running on while it is out, and answered when the write is (forces_landed/2): its
-  # time, the idle watchdog's, is its own work alone, the disk's never among it, where
-  # since decision 400 the runner waited on the disk inside it and left the wait out.
+  # A force's request is served once its write is begun, the rounds running on while it
+  # is out, and answered when the write is (forces_landed/2): its time, the idle
+  # watchdog's, is its own work alone, the disk's never among it (decision 437).
   defp answered_now({from, request}, state) do
     begun = Times.now(state)
     {reply, state} = served(request, state)
@@ -70,14 +63,12 @@ defmodule Logex.Runner.Requests do
     idled(took, work_of(request), replied(reply, from, state))
   end
 
-  # Decision 465 (RV-18): a well-formed forcing request, its change to the set, begun in a
-  # write of its own where no write of the forces file is out and none waits, and
-  # otherwise put behind the write that is out, in the order asked, every request behind
-  # it joined into the next write (forces_joined/1), so that ten asked on a disk that
-  # takes 3 s a write take two writes, where each was written in a write of its own and
-  # ten took ten (decision 437's queue, RV-16). The order of decision 437's queue holds
-  # within the joined write: each change applied in the order asked, the last asked the
-  # last applied.
+  # A well-formed forcing request, its change to the set, begun in a write of its own
+  # where no write of the forces file is out and none waits, and otherwise put behind
+  # the write that is out, in the order asked, every request behind it joined into the
+  # next write (forces_joined/1), so that ten asked on a disk that takes 3 s a write
+  # take two writes (decision 465): each change applied in the order asked, the last
+  # asked the last applied.
   defp replied({Logex.Runner, :forcing, change}, from, state),
     do: in_turn(state.writing == nil and :queue.is_empty(state.behind), {from, change}, state)
 
@@ -86,13 +77,12 @@ defmodule Logex.Runner.Requests do
     state
   end
 
-  # A force or unforce that changed what a trigger reads makes a round at once, before its
-  # call returns, a force of a trigger being a change of it (decisions 117 and 120), since
-  # decision 437 once its write has landed (forces_landed/2); each
-  # trigger it changed its own round, in device-name and then address order, as a
-  # device's changes are, each round reading the triggers before it at their new values
-  # and those after it as they were; each round timed by its steps' watchdogs, not the
-  # idle watchdog's.
+  # A force or unforce that changed what a trigger reads makes a round at once, before
+  # its call returns, once its write has landed (forces_landed/2), a force of a trigger
+  # being a change of it (decisions 117 and 120); each trigger it changed its own round,
+  # in device-name and then address order, as a device's changes are, each round reading
+  # the triggers before it at their new values and those after it as they were; each
+  # round timed by its steps' watchdogs, not the idle watchdog's.
   def kicked(%{kick: kick} = state), do: Enum.reduce(kick, %{state | kick: []}, &kick/2)
 
   defp kick(name, state),
@@ -102,13 +92,12 @@ defmodule Logex.Runner.Requests do
   defp in_turn(true, asked, state), do: Forces.writing([asked], state)
   defp in_turn(false, asked, state), do: %{state | behind: :queue.in(asked, state.behind)}
 
-  # Decision 352 (RV-6): a trip met during the runner's own work names that work, the
-  # request the host made, by the function it called, `:status`, `:get` or `:force` among
-  # them, an edit's step `{:edit, :test}`, or the period's hand-off of the resource to its
-  # writer, `:period` (period/2): `{:watchdog, {:idle, ms, work}}`, in the trip's event and
-  # `status/1`, where it was `{:watchdog, {:idle, ms}}` and named nothing; one met during a
-  # scan names its task already, `{:watchdog, {:task, ...}}` or `{:watchdog, {:round,
-  # ...}}` (decisions 110 and 111) (decision 482: the work's names).
+  # A trip met during the runner's own work names that work, the request the host made,
+  # by the function it called, `:status`, `:get` or `:force` among them, an edit's step
+  # `{:edit, :test}`, or the period's hand-off, `:period` (period/2): `{:watchdog,
+  # {:idle, ms, work}}`, in the trip's event and `status/1` (decisions 352 and 482); one
+  # met during a scan names its task, `{:watchdog, {:task, ...}}` or `{:watchdog,
+  # {:round, ...}}` (decisions 110 and 111).
   def idled(took, work, %{status: :running, idle: idle} = state) when took > idle,
     do: Trip.tripped(state, {:watchdog, {:idle, took, work}})
 
@@ -223,17 +212,12 @@ defmodule Logex.Runner.Requests do
     {{:ok, report}, stored(step, from, held, state)}
   end
 
-  # A restart reads the forces file again, as every start does (decision 127): a force it
-  # cannot take is raised in the caller, the runner left tripped; a point no longer forced
-  # reads its device's last value again. Since decision 353 the read is the runner's own
-  # file call, limited as its writes are, since decision 400 to the write limit. It is
-  # raw, so that the VM's file server, busy with every other process's calls, is not on
-  # its way. Decision 390 (RV-11): a read that fails, one not made within the write limit
-  # or one the file system refuses, a directory or a file it may not read in the file's
-  # place, keeps the forces the runner holds, and the restart goes on, the line coming
-  # back, the file it could not read reported in `status/1`, `forces_unread`, where the
-  # restart answered `{:error, {:forces, :timeout}}`, or raised that the file cannot be
-  # read, and left the runner tripped.
+  # A restart reads the forces file again, as every start does (decision 127), raw and
+  # limited to the write limit, as the runner's every file call: a force it cannot take
+  # is raised in the caller, the runner left tripped; a point no longer forced reads its
+  # device's last value again. A read that fails keeps the forces the runner holds, and
+  # the restart goes on, the file it could not read reported in `status/1`,
+  # `forces_unread` (decision 390).
   defp serve({:restart, mode, :tripped}, state),
     do: Trip.mended(Times.clock_answer(state), mode, state)
 
@@ -300,11 +284,9 @@ defmodule Logex.Runner.Requests do
     do: %{state | retain: %{retain | edit_by: %{original: retain.by, candidate: by}}}
 
   # After every step the program the resource runs, as the next write of the store names
-  # it, so that a store written after a test or an assemble names the candidate and one
-  # after an untest or a cancel the original, an assemble or a cancel ending the edit and
-  # its two; since RV-21's review the one of the two the step leaves running, where
-  # each step made the digest of the configuration it left running in the runner's
-  # process, a print and an MD5 of every line of it, the rounds waiting.
+  # it, the one of the edit's two the step leaves running, so that a store written after
+  # a test or an assemble names the candidate and one after an untest or a cancel the
+  # original, an assemble or a cancel ending the edit and its two.
   defp written_by(%{retain: nil} = state, _step), do: state
 
   defp written_by(%{retain: %{edit_by: by} = retain} = state, step),
@@ -319,12 +301,10 @@ defmodule Logex.Runner.Requests do
   defp held_by(step, by) when step in [:test, :untest], do: by
   defp held_by(step, _by) when step in [:assemble, :cancel], do: nil
 
-  # Decision 396 (RV-11's review): the share's count is of the continuous task's rounds,
-  # or with no untimed program of the periodic rounds whole, so a step that adds the
-  # first untimed program or takes away the last begins it again, the rounds it counted
-  # being of the other kind: a plant of timed rounds alone edited to add a continuous
-  # program is served its first slot C ms of the continuous task's rounds after the
-  # step, as before decision 396 (decision 442: as built), and closes a slot left open.
+  # The share's count is of the continuous task's rounds, or with no untimed program of
+  # the periodic rounds whole, so a step that adds the first untimed program or takes
+  # away the last begins it again, the rounds it counted being of the other kind, and
+  # closes a slot left open (decisions 396 and 442).
   defp recounted(%{untimed: same} = state, same), do: state
   defp recounted(state, _was), do: %{state | used: 0, slot_open: false}
 

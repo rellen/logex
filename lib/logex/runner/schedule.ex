@@ -98,12 +98,10 @@ defmodule Logex.Runner.Schedule do
   defp slots(p), do: {max(1, round((100 - p) / p)), max(1, round(p / (100 - p)))}
 
   # Decision 122's slots: after C ms of the continuous task's rounds, at the end of the
-  # round that completes them, the runner serves its own work for up to S ms, each request
-  # whole, before the next round, and goes back to rounds at once where none waits; so on
-  # the manual clock a slot comes in the advance that runs that round, never at a later one
-  # (decision 131). A configuration with no untimed program served its requests whenever
-  # it waited (decision 108); since decision 396 it is served so while no round is due,
-  # and in the slot after C ms of its periodic rounds (below).
+  # round that completes them, the runner serves its own work for up to S ms, each
+  # request whole, before the next round, and goes back to rounds at once where none
+  # waits; so on the manual clock a slot comes in the advance that runs that round,
+  # never at a later one (decision 131).
   def slot(%{untimed: true, used: used, slots: {c, s}, retain: nil} = state) when used >= c do
     state = refresh(state, :idle)
     %{popped(:queue.out(state.queue), Times.now(state) + s, opened(state)) | used: 0}
@@ -116,27 +114,25 @@ defmodule Logex.Runner.Schedule do
     %{popped(:queue.out(state.queue), now + s, Store.period(opened(state), now)) | used: 0}
   end
 
-  # Decision 396 (RV-11): with no untimed program the periodic rounds are the share's
-  # count, each whole, so that the slot comes at the end of the round that completes C ms
-  # of them, as the continuous task's does, and a plant whose rounds outrun their periods,
-  # each due again at once, leaves the host's requests their S ms, never none and never
-  # more (decision 442). A slot with no request waiting refreshes nothing and stays open
-  # (opened/1): the requests that come while no round is due are served at once, and the
-  # rest after the round that was due (freely/1), or at once where a slot is open.
+  # With no untimed program the periodic rounds are the share's count, each whole, so
+  # that the slot comes at the end of the round that completes C ms of them, and a plant
+  # whose rounds outrun their periods, each due again at once, leaves the host's
+  # requests their S ms, never none and never more (decisions 396 and 442). A slot with
+  # no request waiting refreshes nothing and stays open (opened/1): the requests that
+  # come while no round is due are served at once, and the rest after the round that was
+  # due (freely/1), or at once where a slot is open.
   def slot(%{untimed: false, used: used, slots: {c, s}, queue: queue} = state)
       when used >= c,
       do: %{periodic_slot(:queue.is_empty(queue), s, state) | used: 0}
 
   def slot(state), do: state
 
-  # Decision 442 (RV-16): a slot that finds nothing queued stays open until a request
-  # takes it, so that a poller whose next call is still on its way as the round ends, sent
-  # once its last was answered, is served at once as it comes, though a round be owed
-  # (requested/3), where the slot was gone and the poller served every other slot; a slot
-  # that finds requests queued serves them as ever, and closes. The count still begins
-  # again at the slot (decision 471), so the share still holds requests to one a slot: the
-  # next comes C ms of rounds on, whether or not a request took the open one, and with it
-  # a queue that is empty again opens it again.
+  # A slot that finds nothing queued stays open until a request takes it, so that a
+  # poller whose next call is still on its way as the round ends is served at once as it
+  # comes, though a round be owed (requested/3, decision 442); a slot that finds
+  # requests queued serves them, and closes. The count still begins again at the slot
+  # (decision 471), so the share still holds requests to one a slot: the next comes C ms
+  # of rounds on, whether or not a request took the open one.
   defp opened(state), do: %{state | slot_open: :queue.is_empty(state.queue)}
 
   defp periodic_slot(true, _s, state), do: %{state | slot_open: true}
@@ -167,19 +163,15 @@ defmodule Logex.Runner.Schedule do
   defp going_on(%{untimed: false, next_round: nil} = state, _until), do: freely(state)
   defp going_on(state, until), do: serving(state, until)
 
-  # A round is owed where the configuration has untimed programs and its time has come: a
-  # host's request then waits for the share's slot. Decision 396 (RV-11): and with none,
-  # where a periodic round's due time has come: the request then waits for that round,
-  # which runs at its wake, and is served after it while no round is due (freely/1), so
-  # that a host's requests are held to their share against a due periodic round as
-  # against the continuous task, the time no due round needs, where a tight loop of
-  # requests was served ahead of a due round with no bound and made a 10 ms task late
-  # (c1-runner-rounds-2); on the manual clock the round comes in the advance that delivers
-  # its wake, as an owed round's slot does (decision 131), the request that finds it due
-  # waiting for that advance rather than running it (decision 444). Since
-  # decision 396 it reads the clock at every request of a plant with a periodic task,
-  # where it read none with no untimed program, and a request served at once is
-  # refreshed at that reading (requested/3), so that it costs no reading more.
+  # A round is owed where the configuration has untimed programs and its time has come:
+  # a host's request then waits for the share's slot; and with none, where a periodic
+  # round's due time has come: the request then waits for that round, which runs at its
+  # wake, and is served after it while no round is due (freely/1), so that a host's
+  # requests, in however tight a loop, do not make a periodic task late (decision 396).
+  # On the manual clock the round comes in the advance that delivers its wake, the
+  # request that finds it due waiting for that advance rather than running it (decision
+  # 444). A request served at once is refreshed at the reading of the clock made here
+  # (requested/3), so that it costs no reading more.
   def owed(%{next_round: at} = state) when at != nil, do: owed_at(Times.now(state), at)
   def owed(_state), do: :free
 
@@ -261,10 +253,9 @@ defmodule Logex.Runner.Schedule do
     do: free(:queue.is_empty(queue) or Times.now(state) >= at, at, state)
 
   # With no untimed program no round is owed but for a due time, so every request that
-  # waited is served, in order, one an edit's step left waiting for a slot that no longer
-  # comes among them (decision 108), and since decision 396 (RV-11) while no periodic
-  # round is due, each whole, the rest waiting for the round that is due and served after
-  # it: the time no due round needs.
+  # waited is served, in order, one an edit's step left waiting for a slot that no
+  # longer comes among them, while no periodic round is due, each whole, the rest
+  # waiting for the round that is due and served after it (decisions 108 and 396).
   def freely(%{untimed: false, next_round: nil, queue: queue} = state),
     do: free(:queue.is_empty(queue), nil, state)
 

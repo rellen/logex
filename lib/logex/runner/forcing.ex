@@ -81,11 +81,10 @@ defmodule Logex.Runner.Forcing do
 
   def filed!(_state), do: :ok
 
-  # Decision 384 (the maintainer, 2026-11-01): an element of a located array of input points
-  # named by numbers otherwise than as its subscripts' values, `temps[03]`, is the point of
-  # their values, `temps[3]` (`Logex.Name.by_value/1`), forced, unforced, kept and shown in
-  # `status/1` under that name, where until RV-10 it was no input point; a name that is
-  # none either way is told as the host wrote it.
+  # An element of a located array of input points named by numbers otherwise than as its
+  # subscripts' values, `temps[03]`, is the point of their values, `temps[3]`
+  # (`Logex.Name.by_value/1`), forced, unforced, kept and shown in `status/1` under that
+  # name (decision 384); a name that is none either way is told as the host wrote it.
   def by_value(name, %{types: types}) when is_binary(name) and not is_map_key(types, name),
     do: known_point(Logex.Name.by_value(name), name, types)
 
@@ -117,9 +116,9 @@ defmodule Logex.Runner.Forcing do
   # elements' type and sizes and each element's name in the elements' order.
   defp whole_input({:ok, array}, _name, _state), do: {:array, array}
 
-  # Since the review of RV-10 a name that is no input point is looked up by its
-  # subscripts' values (decision 384), `lamps[02]` told it is the output point `lamps[2]`
-  # and `Temps[03]` offered `temps[3]`, each by the name as written.
+  # A name that is no input point is looked up by its subscripts' values, `lamps[02]`
+  # told it is the output point `lamps[2]` and `Temps[03]` offered `temps[3]`, each by
+  # the name as written (decision 384).
   defp whole_input(:error, {name, _shown} = named, state),
     do: {:error, not_input(Map.fetch(state.located, Logex.Name.by_value(name)), named, state)}
 
@@ -229,13 +228,11 @@ defmodule Logex.Runner.Forcing do
 
   # The change a request makes to the set of forces, written whole to the file before it
   # is taken (decision 127): a write that fails changes nothing, `{:error, {:forces,
-  # reason}}`. Each input point unforced reads its device's last value again; each trigger
-  # whose reading changed makes its own round (decision 120), in kicked/1. Since decision
-  # 437 (RV-16) the write is begun once the request is served and the request answered
-  # once it is (replied/3, forces_landed/2); since decision 465 (RV-18) the request names
-  # its change alone, `{:put, forces}`, `{:drop, names}` or `:clear`, applied to the set
-  # its write begins from (changed/2), so that the changes behind a write are joined into
-  # one write in the order asked, each on the set the one before it left.
+  # reason}}`. Each input point unforced reads its device's last value again; each
+  # trigger whose reading changed makes its own round, in kicked/1 (decision 120). The
+  # request names its change alone, `{:put, forces}`, `{:drop, names}` or `:clear`,
+  # applied to the set its write begins from (changed/2), so that the changes behind a
+  # write are joined into one write in the order asked (decision 465).
   def kept(state, change), do: {{Logex.Runner, :forcing, change}, state}
 
   # RV-33's review (F2): a word a refusal writes in backquotes itself, through the cut

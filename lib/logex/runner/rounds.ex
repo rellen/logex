@@ -53,24 +53,20 @@ defmodule Logex.Runner.Rounds do
     end
   end
 
-  # Decision 441 (RV-16): a round whose reading of the clock is found wrong (decision 394)
-  # stops there, nothing written after the reading, and trips naming the clock, so that,
-  # for a reading before its writes, the trip's 0 is the first the devices are given after
-  # it, as a Logix major fault stops the logic at once, where the round ran on as if no
-  # time had passed and wrote its outputs before the trip zeroed them; a reading at a
-  # write or at the round's end comes once some devices, or all, have the round's outputs
-  # (decision 470), and since decision 474 (RV-18) publishes them in its round's event. A
-  # round is so from its look for a device not heard, as it begins, to its plan of the
-  # next, every reading of the runner's clock in it, its start's, which gives the timers
-  # their `now`, each step's, each write's, its end's and the period's wall clock with no
-  # untimed program: the reading is thrown with the state as it found it (whole/2,
+  # A round whose reading of the clock is found wrong (decision 394) stops there,
+  # nothing written after the reading, and trips naming the clock, so that, for a
+  # reading before its writes, the trip's 0 is the first the devices are given after it
+  # (decision 441); a reading at a write or at the round's end comes once some devices,
+  # or all, have the round's outputs (decision 470), which its event gives
+  # (cut_round/2). Every reading in a round, from its look for a device not heard to its
+  # plan of the next, is thrown with the state as it found it (whole/2,
   # period_stamped/3), `in_round` holding the events of the steps run so far, newest
   # first, and the trip is made from that state here, the round published as far as it
-  # ran, as any round a trip stops is, its steps' runs kept in the resource (decision
-  # 469); a device's own reading gone wrong, its exit waiting as the round comes to its
-  # writes, stops it there too (unwritten/3). Outside a round `in_round` is nil and a
-  # reading gone wrong is decision 394's, the work in hand finished and the trip taken as
-  # the runner next takes a message.
+  # ran, its steps' runs kept in the resource (decision 469); a device's own reading
+  # gone wrong, its exit waiting as the round comes to its writes, stops it there too
+  # (unwritten/3). Outside a round `in_round` is nil and a reading gone wrong is
+  # decision 394's, the work in hand finished and the trip taken as the runner next
+  # takes a message.
   defp in_round(state) do
     Trip.heard_from(Trip.silent(%{state | in_round: []}), &a_round(%{&1 | in_round: []}))
   catch
@@ -79,14 +75,13 @@ defmodule Logex.Runner.Rounds do
       Trip.tripped(%{at | in_round: nil}, {:clock, cause})
   end
 
-  # Decision 474 (RV-18): a round cut once its writes have begun, by a reading of the clock
-  # found wrong at or after a device's write or at its end (decision 441) or by a device's
-  # write that fails, publishes its own event, `{:round, now, outputs}`, with the output
-  # points of every device its writes reached, each written or holding them already, in
-  # device-name order up to the cut, so that a log or an HMI that follows the rounds
-  # matches the plant, where it published none though the devices took its outputs; one cut
-  # before any device was reached publishes none. `in_round` holds the writes' reach at
-  # its head, `{:reached, outputs, devices}`, from the refresh before the writes on.
+  # A round cut once its writes have begun, by a reading of the clock found wrong or by
+  # a device's write that fails, publishes its own event, `{:round, now, outputs}`, with
+  # the output points of every device its writes reached, each written or holding them
+  # already, in device-name order up to the cut, so that a log or an HMI that follows
+  # the rounds matches the plant (decision 474); one cut before any device was reached
+  # publishes none. `in_round` holds the writes' reach at its head, `{:reached, outputs,
+  # devices}`, from the refresh before the writes on.
   defp cut_round([{:reached, _outputs, []} | events], _state), do: Enum.reverse(events)
 
   defp cut_round([{:reached, outputs, devices} | events], state),
@@ -153,13 +148,13 @@ defmodule Logex.Runner.Rounds do
   defp stepped({:internal, _message} = reason, _kind, _task, _begun, {state, _, events, _}),
     do: {:halt, {:trip, reason, state, events}}
 
-  # A step that ran, timed and checked: a timed task's run that outlasts its watchdog trips
-  # before the round's write, naming it (decision 110); the continuous task's programs are
-  # its round's, checked as the round ends (decision 111). Since M5-9 a step whose run met a
-  # major fault trips at its end, before the round's write and before any later step of
-  # the round, naming the first, `{:fault, task, instance, fault}` (decisions 153 and 160),
-  # the step's own run having scanned every instance it holds; a step that met one and
-  # outlasted its watchdog too is tripped for the fault, which came first (decision 211).
+  # A step that ran, timed and checked: a timed task's run that outlasts its watchdog
+  # trips before the round's write, naming it (decision 110); the continuous task's
+  # programs are its round's, checked as the round ends (decision 111). A step whose run
+  # met a major fault trips at its end, before the round's write and before any later
+  # step of the round, naming the first, `{:fault, task, instance, fault}` (decisions
+  # 153 and 160), and is tripped for the fault where it outlasted its watchdog too, the
+  # fault having come first (decision 211).
   defp stepped({:ok, {runtime, ran}}, kind, task, begun, {state, timed, events, times}) do
     events = Enum.reverse(ran, events)
     state = %{state | runtime: runtime, in_round: events}
@@ -176,15 +171,12 @@ defmodule Logex.Runner.Rounds do
     )
   end
 
-  # Decision 486 (RV-18): a step that runs past the idle watchdog gives the devices a turn
-  # from its end (decision 492: the step's end, where the next round's look would spare a
-  # device longer after a step followed by others), a poll period, as a late look does
-  # (turned/3), within decision 484's cap: the machine that kept the runner in its step
-  # so long may not have run its devices either, so the next round's look judges none
-  # within a poll period of the step's end but one unheard past the cap, and a device's
-  # word taken after the step counts as heard no earlier than its end (notice/2), where
-  # only a late look gave a turn and the next round's look tripped a healthy panel the
-  # host had starved beside the step.
+  # A step that runs past the idle watchdog gives the devices a turn from its end
+  # (decision 492), a poll period, as a late look does (turned/3), within decision 484's
+  # cap: the machine that kept the runner in its step so long may not have run its
+  # devices either, so the next round's look judges none within a poll period of the
+  # step's end but one unheard past the cap, and a device's word taken after the step
+  # counts as heard no earlier than its end (notice/2, decision 486).
   defp long_step(took, ended, %{idle: idle} = state) when took > idle, do: %{state | turn: ended}
   defp long_step(_took, _ended, state), do: state
 

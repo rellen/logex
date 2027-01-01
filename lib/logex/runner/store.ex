@@ -12,11 +12,11 @@ defmodule Logex.Runner.Store do
   alias Logex.Runtime
   alias Logex.Runner.{Events, Paths, Requests, Schedule, Times, Writer}
 
-  # M6-5 (decisions 275 and 276): the store written whole, where one is named, of
-  # `runtime`'s retained image at the host's wall clock's time, synchronously, as the
-  # forces file is; a write that fails is reported, `{:retain, {:error, reason}}` to the
-  # subscribers and `failed` in `status/1`'s `retain`, the store as it was, and given back
-  # as `{:error, {:retain, reason}}`.
+  # The store written whole, where one is named, of `runtime`'s retained image at the
+  # host's wall clock's time, synchronously (decisions 275 and 276); a write that fails
+  # is reported, `{:retain, {:error, reason}}` to the subscribers and `failed` in
+  # `status/1`'s `retain`, the store as it was, and given back as `{:error, {:retain,
+  # reason}}`.
   def kept_store(state, runtime), do: kept_store(state, runtime, :event)
 
   def kept_store(%{retain: nil} = state, _runtime, _when), do: {:ok, state}
@@ -31,22 +31,14 @@ defmodule Logex.Runner.Store do
 
   defp stamped(failed, _retain, _made, state), do: noted(failed, nil, state)
 
-  # Decision 414 (RV-13): the end's write, every orderly exit's, a stop's, a parent's
-  # shutdown and a `:normal` exit (decisions 316 and 328), takes the retained image out and
-  # makes the store's text in the write's own process, within the write limit
-  # (`Writer.written/3`), where the runner made them first, with no limit, in proportion to
-  # the retained values (b3-store-image-4): so that the end's write ends within its
-  # limit, its text's making counted, as the child spec's shutdown deadline counts it, and
-  # a store too big to make and write within it is cut off at it and reported as any write
-  # past its limit (decision 391), `{:retain, {:error, :timeout}}` and a stop's answer,
-  # where a supervisor killed the runner in its write and no one was told. Since decision
-  # 455 (RV-6) every write of the store does so, a trip's, a cold restart's and its
-  # write-back where a device refuses it (decision 317) by this clause, `start: :cold`'s
-  # and a fresh start's with no store file (first_write/1), and the period's (handed/2),
-  # so that the runner answers on once the write limit has passed, a store too big for it
-  # cut off at it and reported, `{:retain, {:error, :timeout}}`, the host raising
-  # `write_limit:`, where a trip's write of 131,072 retained timers kept the runner some
-  # 15 s making its text before the write the limit bounds.
+  # Every write of the store takes the retained image out and makes the store's text in
+  # the write's own process, within the write limit (decisions 414 and 455), since both
+  # grow with the retained values: the end's, every orderly exit's, within the time the
+  # child spec's shutdown deadline counts, a trip's, a cold restart's and its write-back
+  # where a device refuses it (decision 317) by this clause, a start's (first_write/1)
+  # and the period's (handed/2). A store too big to make and write within the limit is
+  # cut off at it and reported as any write past its limit, `{:retain, {:error,
+  # :timeout}}`, the host raising `write_limit:`.
   defp text_of({runtime, _ending}, at, by),
     do: fn -> Logex.Retain.encode(Runtime.retained(runtime), at, by) end
 
@@ -63,10 +55,10 @@ defmodule Logex.Runner.Store do
   defp noted(:ok, at, %{retain: retain} = state),
     do: {:ok, %{state | retain: %{retain | written_at: at, failed: nil, unknown: nil}}}
 
-  # Decision 360 (RV-5's review): a copy owed and made by a write over the store, before
-  # it, named in `status/1` from then on and owed no more, since decision 418 by the
-  # number it took, the store's own write then noted as any; and one that failed again a
-  # failed write, the store not written and the copy still owed.
+  # A copy owed and made by a write over the store, before it, named in `status/1` from
+  # then on, by the number it took, and owed no more, the store's own write then noted
+  # as any; and one that failed again a failed write, the store not written and the copy
+  # still owed (decisions 360 and 418).
   defp noted({:copied, n, result}, at, %{retain: retain} = state),
     do:
       noted(result, at, %{
@@ -74,13 +66,12 @@ defmodule Logex.Runner.Store do
         | retain: %{retain | owed: nil, copy: Paths.copy(retain.path, n)}
       })
 
-  # Decision 391 (RV-11's review): an event's write killed at its limit in the owed copy's
-  # write, the store's after it not begun, names the copy as unknown, since decision 418
-  # by the number it took, the store as it was and the copy still owed, where it named
-  # the store, which it could not have reached (`Writer.stored/4`); one killed in the
-  # store's write, the copy made, names the store, by the clause above (decision 447); and
-  # one killed before its copy took a number, which can land nowhere, a write that failed,
-  # `:timeout`, the copy still owed (decision 452).
+  # An event's write killed at its limit in the owed copy's write, the store's after it
+  # not begun, names the copy as unknown, by the number it took, the store as it was and
+  # the copy still owed (decision 391); one killed in the store's write, the copy made,
+  # names the store, by the clause above (decision 447); and one killed before its copy
+  # took a number, which can land nowhere, is a write that failed, `:timeout`, the copy
+  # still owed (decision 452).
   defp noted({:uncopied, {:unknown, n}}, _at, %{retain: retain} = state) do
     _ = Events.published(state, [{:retain, {:error, :timeout}}])
 
@@ -90,13 +81,13 @@ defmodule Logex.Runner.Store do
 
   defp noted({:uncopied, reason}, _at, state), do: failed(reason, state)
 
-  # Decision 391 (RV-11): a write past its limit, killed or left to finish, may still land
-  # once the disk answers, the store the old or the new, so it is neither failed nor
-  # written: `status/1`'s `retain` names the store as `unknown`, `failed` nil and
-  # `written_at` the last write known made, until a later write lands or fails. It is
-  # reported `{:retain, {:error, :timeout}}` once all the same, as decision 401 has it, and
-  # the write's caller told `{:error, {:retain, :timeout}}`, a cold restart left tripped
-  # and a fresh start not started as for any write that does not land (decision 291).
+  # A write past its limit, killed or left to finish, may still land once the disk
+  # answers, so it is neither failed nor written: `status/1`'s `retain` names the store
+  # as `unknown`, `failed` nil and `written_at` the last write known made, until a later
+  # write lands or fails (decision 391). It is reported `{:retain, {:error, :timeout}}`
+  # once all the same (decision 401), and the write's caller told `{:error, {:retain,
+  # :timeout}}`, a cold restart left tripped and a fresh start not started as for any
+  # write that does not land (decision 291).
   defp noted({:error, :timeout}, _at, %{retain: retain} = state) do
     _ = Events.published(state, [{:retain, {:error, :timeout}}])
     {{:error, {:retain, :timeout}}, %{state | retain: unknown(retain, retain.path)}}
@@ -198,9 +189,9 @@ defmodule Logex.Runner.Store do
   def shown_store(nil), do: nil
   def shown_store(retain), do: Map.drop(retain, [:period, :at, :owed, :by, :edit_by])
 
-  # Decision 391: the file a write past its limit may yet land in, the store or its copy,
-  # as the host spelled it, `failed` nil; since decision 440 (RV-16) a key of `retain`'s
-  # always, nil where no write is unknown, as decision 412 has `copy`.
+  # The file a write past its limit may yet land in, the store or its copy, as the host
+  # spelled it, `failed` nil; a key of `retain`'s always, nil where no write is unknown
+  # (decisions 391 and 440).
   def unknown(retain, path), do: %{retain | failed: nil, unknown: path}
 
   # The next due time after `at`, on the grid.
@@ -213,17 +204,16 @@ defmodule Logex.Runner.Store do
   def period_from(%{period: periodic} = retain, at),
     do: %{retain | period: %{periodic | next: next_due(periodic, at)}}
 
-  # The period's take-out is the runner's own work, between rounds, never inside one, and
-  # it moves no round's due time (decisions 108 and 122, restated for the period by
-  # decision 352, its place decision 712's): with untimed programs, first in the share's slot that comes at or after
-  # its due time, out of the slot's S ms, before the requests that waited; with none, at
-  # the wake of its due time, or just after the round that runs at it or is running then,
-  # its outputs written, so that a round owed at that time runs first. While tripped the
-  # runner takes none: the trip wrote the resource as it left it, and an edit's step made
-  # since writes what it changes itself (decision 705). (The trip cancels the
-  # runner's wake, so no wake and no round reaches period/2 while tripped, and its
-  # `status: :running` is a statement of that rule more than a guard: M6-6's review found
-  # its removal an equivalent mutant.)
+  # The period's hand-off is the runner's own work, between rounds, never inside one,
+  # and it moves no round's due time (decisions 108, 122, 352 and 712): with untimed
+  # programs, first in the share's slot that comes at or after its due time, out of the
+  # slot's S ms, before the requests that waited; with none, at the wake of its due
+  # time, or just after the round that runs at it or is running then, its outputs
+  # written, so that a round owed at that time runs first. While tripped the runner
+  # takes none: the trip wrote the resource as it left it, and an edit's step made since
+  # writes what it changes itself (decision 705). The trip cancels the runner's wake, so
+  # no wake and no round reaches period/2 while tripped, and its `status: :running` is a
+  # statement of that rule more than a guard.
   def after_round(%{untimed: false} = state, now), do: period(state, now)
   def after_round(state, _now), do: state
 
@@ -238,9 +228,8 @@ defmodule Logex.Runner.Store do
   def soonest(nil, refresh, _periodic, _untimed), do: refresh
   def soonest(round, refresh, _periodic, _untimed), do: min(round, refresh)
 
-  # Decision 352 (RV-6): the hand-off timed, from the time the period was found due to its
-  # end, the idle watchdog's as any of the runner's own work, one longer tripping it named
-  # `:period` (idled/3).
+  # The hand-off timed, from the time the period was found due to its end: one longer
+  # than the idle watchdog trips the runner, named `:period` (idled/3, decision 352).
   def period(%{retain: %{period: %{next: next} = periodic}, status: :running} = state, now)
       when now >= next do
     image = taken_out(periodic.taker, state.runtime)
@@ -251,34 +240,27 @@ defmodule Logex.Runner.Store do
 
   def period(state, _now), do: state
 
-  # Decision 455 (RV-6): the period's take-out of the retained image, and its text, are the
-  # writer's, made in its own process within the write limit from the hand-off (handed/2),
-  # so that the runner's own work at a period is the hand-off alone, where the take-out of
-  # 32,768 retained timers took 0.9 s and the text 1.2 s and tripped a healthy plant at its
-  # first period (b3-store-image-1). Decision 488 (RV-18): what the hand-off sends is the
-  # retained values the runner picks out of the resource (`Runtime.retained_values/1`),
-  # the image made of them in the writer, so that its cost, a copy into the writer, follows
-  # what is retained, not the plant's size, where it sent the whole resource, its programs'
-  # code and every instance's state, 36 ms for a program of 65,536 rungs retaining one
-  # bool and 91 ms for ten instances of it (RV-6's review). The values are plain data, so
-  # what the writer writes is the resource as the runner held it at the hand-off. The
-  # hidden seam's `retained/1`, where a test gives one, takes the image out in the runner
-  # as before, so that a test sees when the hand-off comes.
+  # The period's take-out of the retained image, and its text, are the writer's, made in
+  # its own process (handed/2, decision 455), so that the runner's own work at a period
+  # is the hand-off alone: the retained values it picks out of the resource
+  # (`Runtime.retained_values/1`), whose cost, a copy into the writer, follows what is
+  # retained, not the plant's size (decision 488). The hidden seam's `retained/1`, where
+  # a test gives one, takes the image out in the runner, so that a test sees when the
+  # hand-off comes.
   defp taken_out(Runtime, runtime), do: {:values, Runtime.retained_values(runtime)}
   defp taken_out(taker, runtime), do: {:image, taker.retained(runtime)}
 
-  # A period whose wall clock gives no time is a write that fails, reported as one.
-  # Decision 517 (c), RV-21: the program the resource runs handed beside it, so that the
-  # period's write names it as every write does.
+  # A period whose wall clock gives no time is a write that fails, reported as one. The
+  # program the resource runs is handed beside it, so that the period's write names it
+  # as every write does.
   defp period_stamped({:ok, at}, image, state),
     do: handed(state, {at, {image, state.retain.by}})
 
-  # Decision 394 (RV-11): a wall clock no store's header holds, once the runner runs, a
-  # write that fails reported as one, and a trip naming the clock, taken as the runner next
-  # handles a message, where the plant ran on with every period's write failing.
-  # Decision 441 (RV-16): with no untimed program the period's write comes at the end of
-  # the round due with it, its wall clock read in that round: one gone wrong stops the
-  # round there, the write failed and reported as before, and trips at once (in_round/1).
+  # A wall clock no store's header holds, once the runner runs, is a write that fails,
+  # reported as one, and a trip naming the clock, taken as the runner next handles a
+  # message (decision 394). With no untimed program the period's write comes at the end
+  # of the round due with it, its wall clock read in that round: one gone wrong stops
+  # the round there and trips at once (in_round/1, decision 441).
   defp period_stamped({:error, {:clock, cause}} = failed, _image, %{in_round: events} = state)
        when is_list(events) do
     {_failed, state} = noted(failed, nil, state)
@@ -291,17 +273,15 @@ defmodule Logex.Runner.Store do
     state
   end
 
-  # The image handed to the writer where it is idle, and otherwise kept until it answers,
-  # the newest taken out replacing the one that waited, latest wins. Since RV-4's review
-  # the write is limited as every other file write the runner makes is (decision 353):
-  # one not answered within the write limit of real time (decision 400) from when it
-  # was handed is reported once, `{:retain, {:error, :timeout}}`, and since decision 391
-  # named `unknown` in `status/1`, neither failed nor written, the plant running on, where
-  # nothing told a stalled disk before. The writer is left to its write, one at a time and
-  # the newest image waiting as ever (decision 275), since a write the disk finishes late
-  # is still the newest on it: its answer, when it comes, is taken as any, a write made
-  # or failed ending the unknown (decision 401). An event's write still waits on it within
-  # its own limit and kills it past that (drained_writer/1).
+  # The write handed to the writer where it is idle, and otherwise kept until it
+  # answers, the newest replacing the one that waited, latest wins (decision 275). One
+  # not answered within the write limit of real time from when it was handed is reported
+  # once, `{:retain, {:error, :timeout}}`, and named `unknown` in `status/1`, neither
+  # failed nor written, the plant running on (decisions 353 and 391). The writer is left
+  # to its write, since a write the disk finishes late is still the newest on it: its
+  # answer, when it comes, is taken as any, a write made or failed ending the unknown
+  # (decision 401). An event's write still waits on it within its own limit and kills it
+  # past that (drained_writer/1).
   defp handed(%{retain: %{period: %{busy: true} = periodic}} = state, write),
     do: put_period(state, %{periodic | pending: write})
 
@@ -345,9 +325,8 @@ defmodule Logex.Runner.Store do
 
   defp next_write(%{retain: %{period: %{pending: nil}}} = state), do: state
 
-  # The hand-off of the image that waited, the resource sent to the writer, is the
-  # runner's own work at the period as the first hand-off is (period/2), timed and named
-  # `:period` (decision 352, RV-6's review), where it went untimed.
+  # The hand-off of the write that waited is the runner's own work at the period as the
+  # first hand-off is (period/2), timed and named `:period`.
   defp next_write(%{retain: %{period: %{pending: write} = periodic}} = state) do
     at = Times.now(state)
     state = handed(put_period(state, %{periodic | pending: nil}), write)
@@ -356,13 +335,12 @@ defmodule Logex.Runner.Store do
 
   # Before a write at an event, a trip, a stop, a shutdown or a cold restart, the
   # writer's write in progress waited for and any pending one dropped, so that the
-  # event's write is the last on disk (decision 275). The wait is bounded as a device's
-  # close was, by the write limit in real time (decision 400); a writer that has not
-  # answered by then is killed, its write reported `:timeout` and the store named
-  # `unknown`, the old or the new (decisions 353, 391 and 400), and a new writer started at
-  # the next period. A writer gone down before it answered, whose exit the runner has not
-  # yet handled, is taken as gone at once, its write reported `{:down, reason}` as
-  # writer_down/2 reports it, never waited on to its deadline (M6-6's review).
+  # event's write is the last on disk (decision 275). The wait is bounded by the write
+  # limit in real time (decision 400); a writer that has not answered by then is killed,
+  # its write reported `:timeout` and the store named `unknown`, and a new writer
+  # started at the next period. A writer gone down before it answered, whose exit the
+  # runner has not yet handled, is taken as gone at once, its write reported `{:down,
+  # reason}` as writer_down/2 reports it, never waited on to its deadline.
   defp drained_writer(%{retain: %{period: %{busy: true, writer: pid}}} = state) do
     receive do
       {Writer, ^pid, at, result} ->
