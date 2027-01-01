@@ -1985,7 +1985,7 @@ $ mix run instructions-bitwise-warnings.exs
     var_output p bool
     xic eye ons w[1].3 ote p
     xic eye ote w[i].3
-      line 6: warning: `ote` writes `w[1].3`, the storage bit of the `ons` on
+      line 6: warning: `ote` may write `w[1].3`, the storage bit of the `ons` on
       line 5: the one-shot then fires on the wrong scans
 ```
 

@@ -11,9 +11,8 @@ defmodule Logex.Runner.Events do
   def demonitor(nil), do: :ok
   def demonitor({ref, _kinds}), do: Process.demonitor(ref, [:flush])
 
-  # Decision 440 (RV-16): `forces_unread` and `forces_unknown` always in the report, nil
-  # where nothing stands, since decision 600 (RV-34) `forces_unknown` [], as decision 412
-  # has the store's `copy`, where each was a key only while it stood.
+  # `forces_unread` and `forces_unknown` always in the report, nil and [] where nothing
+  # stands (decisions 440 and 600).
   def status_of(state),
     do: %{
       status: state.status,

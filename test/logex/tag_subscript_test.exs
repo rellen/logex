@@ -924,10 +924,10 @@ defmodule Logex.TagSubscriptTest do
                  "xic a ote e[i]\nmove 0 w[i]"
              ) == [
                {8,
-                "`ote` writes `e[2]`, the storage bit of the `ons` on line 6: the one-shot then " <>
+                "`ote` may write `e[2]`, the storage bit of the `ons` on line 6: the one-shot then " <>
                   "fires on the wrong scans"},
                {9,
-                "`move` writes `w[01].3`, the storage bit of the `ons` on line 7: the one-shot " <>
+                "`move` may write `w[01].3`, the storage bit of the `ons` on line 7: the one-shot " <>
                   "then fires on the wrong scans"}
              ]
     end
@@ -940,7 +940,7 @@ defmodule Logex.TagSubscriptTest do
                  "xic a ons w[1].3 ote p\nxic a ote w[i].3"
              ) == [
                {6,
-                "`ote` writes `w[1].3`, the storage bit of the `ons` on line 5: the one-shot " <>
+                "`ote` may write `w[1].3`, the storage bit of the `ons` on line 5: the one-shot " <>
                   "then fires on the wrong scans"}
              ]
 
@@ -1351,20 +1351,13 @@ defmodule Logex.TagSubscriptTest do
            "`ote` on line 18: " <> @later}
       ]
 
+    # Decisions 715 and 719: through a tag subscript or a bit a tag numbers, it may write it.
     defp stored(line, symbol, bit, one_shot, at),
       do: [
         {line,
-         "`#{symbol}` writes `#{bit}`, the storage bit of the `#{one_shot}` on line #{at}: " <>
+         "`#{symbol}` may write `#{bit}`, the storage bit of the `#{one_shot}` on line #{at}: " <>
            @wrong}
       ]
-
-    # Decision 715: a bit a tag numbers may be the storage bit, and is told so.
-    defp may_stored(line, symbol, bit, one_shot, at),
-      do:
-        for(
-          {line, message} <- stored(line, symbol, bit, one_shot, at),
-          do: {line, String.replace(message, "` writes `", "` may write `")}
-        )
 
     test "two bits whose literal numbers differ never meet, in one, two and three dimensions" do
       for {apart, twin, told} <- [
@@ -1448,7 +1441,7 @@ defmodule Logex.TagSubscriptTest do
              "xic a ons w[1].3 ote p\nxic a ote w[i].3", stored(19, "ote", "w[1].3", "ons", 18)},
             {"xic a ons w[1].3 ote p\nxic a ote w[i].04",
              "xic a ons w[1].3 ote p\nxic a ote w[i].[n]",
-             may_stored(19, "ote", "w[1].3", "ons", 18)},
+             stored(19, "ote", "w[1].3", "ons", 18)},
             {"xic a ons g[1,1].3 ote p\nxic a ote g[i,1].4",
              "xic a ons g[1,1].3 ote p\nxic a ote g[i,1].3",
              stored(19, "ote", "g[1,1].3", "ons", 18)},
@@ -1475,6 +1468,55 @@ defmodule Logex.TagSubscriptTest do
             {"xic a ons w[1].3 ote p\nmove 5 w[i]", stored(19, "move", "w[1].3", "ons", 18)}
           ] do
         assert {rungs, said(rungs)} == {rungs, told}
+      end
+    end
+
+    # Decision 719: each write through a tag subscript or a bit a tag numbers, a `cal`'s
+    # output among them, may write the storage bit; each by literals, or of the word of a
+    # scalar whole, writes it.
+    test "a write that only may reach a storage bit is told so, and one that does that it writes" do
+      {:ok, bool} =
+        Logex.compile("function_block kb\nvar_input x bool\nvar_output y bool\nxic x ote y",
+          name: "kb"
+        )
+
+      {:ok, word} =
+        Logex.compile(
+          "function_block kw\nvar_input x bool\nvar_output y word\nxic x move 1 y",
+          name: "kw"
+        )
+
+      for {bit, may, certain} <- [
+            {"e1[1]", ["ote e1[i]", "otl e1[i]", "otu e1[i]", "move 1 e1[i]", "cal b1 a e1[i]"],
+             ["ote e1[1]", "otl e1[1]", "otu e1[1]", "move 1 e1[1]", "cal b1 a e1[1]"]},
+            {"w[1].3",
+             [
+               "ote w[i].3",
+               "ote w[i].[n]",
+               "ote w[1].[n]",
+               "move 5 w[i]",
+               "cal b1 a w[i].3",
+               "cal b1 a w[i].[n]",
+               "cal b1 a w[1].[n]",
+               "cal b2 a w[i]"
+             ], ["ote w[1].3", "move 5 w[1]", "cal b1 a w[1].3", "cal b2 a w[1]"]},
+            {"v.3", ["ote v.[n]", "cal b1 a v.[n]"],
+             ["ote v.3", "move 5 v", "cal b1 a v.3", "cal b2 a v"]}
+          ],
+          {verb, writes} <- [{"may write", may}, {"writes", certain}],
+          write <- writes do
+        source =
+          "var v word\nvar b1 kb\nvar b2 kw\n" <>
+            @words <> "xic a ons #{bit} ote p\nxic a #{write}"
+
+        assert {:ok, program} = Logex.compile(source, name: "belt", types: [bool, word])
+
+        assert {write, for(w <- program.warnings, w.message =~ "storage bit", do: w.message)} ==
+                 {write,
+                  [
+                    "`#{hd(String.split(write))}` #{verb} `#{bit}`, the storage bit of the " <>
+                      "`ons` on line 21: " <> @wrong
+                  ]}
       end
     end
 
@@ -1807,7 +1849,7 @@ defmodule Logex.TagSubscriptTest do
                do: {line, message}
              ) == [
                {23,
-                "`ote` writes `w[1].3`, the storage bit of the `ons` on line 18: the one-shot " <>
+                "`ote` may write `w[1].3`, the storage bit of the `ons` on line 18: the one-shot " <>
                   "then fires on the wrong scans"}
              ]
 

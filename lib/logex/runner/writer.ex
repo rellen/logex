@@ -1,46 +1,39 @@
 defmodule Logex.Runner.Writer do
   @moduledoc false
 
-  # M6-6 (docs/organisation.md §4.13, decision 275): the runner's writer, a process of its
-  # own, linked to its runner, so that a period's store write, however slow, delays no
-  # round. The runner hands it the resource between rounds with the time of its header,
-  # and since decision 455 (RV-6) the writer takes the retained image out of it, where the
-  # runner took it out itself, since decision 488 (RV-18) out of the retained values the
-  # runner picked out of the resource and sent alone, encodes it as the store's text and
-  # writes it through `Logex.Retain.written/2`, `<path>.tmp` synced, closed and renamed
-  # over the store, and tells the runner how it went, `{Logex.Runner.Writer, pid, at,
-  # result}`. It holds one write at a time: the runner sends it the next only once it has
-  # answered, keeping the newest it took out meanwhile and dropping the older, latest
-  # wins.
+  # The processes that write the runner's files (docs/organisation.md §4.13,
+  # `docs/architecture/runner-files.md`), so that a disk, however slow, delays no round.
   #
-  # Decision 353 (RV-4): every other write the runner makes, a force's of the forces file
-  # and the store's at a trip, a stop, a shutdown, a cold restart and a fresh start, is
-  # `written/3`'s, a process of its own for the one write, waited on for the runner's
-  # write limit of real time, as the runner waits on the period's writer at an event, and
-  # so is the forces file's read at a restart, the runner's own (`within/2`): one that has
-  # not answered by then is killed and is `{:error, :timeout}`, so that a stalled disk
-  # leaves the runner answering, and one gone down without an answer is `{:error, {:down,
-  # reason}}`. Since decision 400 (RV-11) that limit is the runner's `write_limit:`, 5000
-  # ms unless set, apart from the heartbeat, where it was the idle watchdog and a poll
-  # period; and since decision 437 (RV-16) a force's write of the forces file is made
-  # off the runner's path, so that its rounds run on while it is out: begun/2 makes it, a
-  # process of its own linked and monitored as within/2's, and the runner takes its
-  # answer as a message, ended/2, or cuts it at its limit, cut/1, or waits for it as it
-  # stops, awaited/2. A write killed inside a call of the file system runs that
-  # call on to its end in the kernel and then does nothing more, so its file may yet be
-  # the old or the new, never a mix (`Logex.Retain.written/2`). Since RV-5's review a copy a
-  # fresh start owes is made before any write over the store (stored/4), and since decision
-  # 418 (RV-13) each copy is a name of its own, `<store>.dropped.<n>`, numbered as it is
-  # made, inside the write's own process and its limit (copy/3). Since decision 714 the
-  # owed copy may be of the store as it stands, `:standing`, read by the write itself.
+  # The period's writer (decision 275), this GenServer, linked to its runner: the runner
+  # hands it the retained values between rounds with the time of its header (decision
+  # 488), and the writer makes the retained image of them, encodes it as the store's
+  # text, writes it through `Logex.Retain.written/2` and tells the runner how it went,
+  # `{Logex.Runner.Writer, pid, at, result}`. It holds one write at a time: the runner
+  # sends it the next only once it has answered, keeping the newest it took out
+  # meanwhile and dropping the older, latest wins.
   #
-  # Since RV-4's review the one write's process is linked to the runner as the period's
-  # writer is, so that a runner killed, or crashed, while it waits on a write takes the
-  # write down with it: the write does at most the call of the file system it is in and
-  # nothing after, never a rename once the runner is gone and its files are free for the
-  # next runner of this VM (decision 356), whose write it would otherwise rename into the
-  # store. The runner traps exits, so the write's exit is a message to it, taken here with
-  # the write's answer, nothing left in its mailbox.
+  # Every other write the runner makes, the store's at a trip, a stop, a shutdown, a
+  # cold restart, an edit's step while tripped and a fresh start, is `written/3`'s or
+  # stored/4's, a process of its own for the one write, waited on for `write_limit:` of
+  # real time, and so is the forces file's read at a restart (within/2, decisions 353
+  # and 400): one that has not answered by then is killed and is `{:error, :timeout}`,
+  # and one gone down without an answer `{:error, {:down, reason}}`. A force's write of
+  # the forces file is made off the runner's path, its rounds running on while it is out
+  # (decision 437): begun/2 makes it, and the runner takes its answer as a message,
+  # ended/2, or cuts it at its limit, cut/1, or waits for it as it stops, awaited/2. A
+  # write killed inside a call of the file system runs that call on to its end in the
+  # kernel and then does nothing more, so its file may yet be the old or the new, never
+  # a mix. A copy owed is made before any write over the store (stored/4), each a name
+  # of its own, `<store>.dropped.<n>`, numbered inside the write's own process and its
+  # limit (copy/3); the owed copy may be of the store as it stands, `:standing`, read by
+  # the write itself (decision 714).
+  #
+  # The one write's process is linked to the runner as the period's writer is, so that a
+  # runner killed, or crashed, while it waits on a write takes the write down with it:
+  # the write does at most the call of the file system it is in and nothing after, so it
+  # begins no rename once the runner is gone and its files are free for the next runner
+  # of this VM (decision 356). The runner traps exits, so the write's exit is a message to
+  # it, taken here with the write's answer, nothing left in its mailbox.
 
   use GenServer
 
@@ -48,37 +41,30 @@ defmodule Logex.Runner.Writer do
 
   def start_link(path), do: GenServer.start_link(__MODULE__, {path, self()})
 
-  # One image to write, sent only once the last write has been answered, with the copy a
-  # fresh start owes, nil for none (stored/4). Since decision 455 (RV-6) the image's
-  # take-out and its text are made here, in the writer, within the limit the runner gives
-  # the write from the hand-off, and since decision 488 (RV-18) what the runner sends is
-  # the retained values it picked out of the resource, `{:values, values}`
-  # (`Logex.Runtime.retained_values/1`), the image made of them here, where it sent the
-  # whole resource; an image a test's seam took out in the runner, `{:image, image}`, its
-  # text alone.
+  # One image to write, sent only once the last write has been answered, with the copy
+  # owed, nil for none (stored/4). The image's take-out and its text are made here, in
+  # the writer, within the limit the runner gives the write from the hand-off (decision
+  # 455), of the retained values the runner picked out of the resource, `{:values,
+  # values}` (`Logex.Runtime.retained_values/1`), or of an image a test's seam took out
+  # in the runner, `{:image, image}`, its text alone.
   def write(pid, at, image, owed), do: GenServer.cast(pid, {:write, at, image, owed})
 
-  # One write, waited on for `ms` of real time. Decision 414 (RV-13): `text` the store's
-  # text, or a function that makes it, an event's or a start's write of the store, so that
-  # the retained image's take-out and its text, in proportion to the retained values, are
-  # made in the write's own process and within its limit, where the runner made them
-  # first, unlimited, so that a supervisor's shutdown deadline, which counts the write
-  # limit, waited for the write it was given and killed the runner in a store too big to
-  # make in it; a store too big to make and write within the limit is cut off at it, a
-  # write past its limit as any (decision 391).
+  # One write, waited on for `ms` of real time. `text` is the text, or a function that
+  # makes it, an event's or a start's write of the store, so that the retained image's
+  # take-out and its text, in proportion to the retained values, are made in the write's
+  # own process and within its limit (decision 414); a store too big to make and write
+  # within it is cut off at it, a write past its limit as any (decision 391).
   def written(path, text, ms), do: within(fn -> Logex.Retain.written(path, made(text)) end, ms)
 
   defp made(text) when is_binary(text), do: text
   defp made(text) when is_function(text, 0), do: text.()
 
-  # Decision 437 (RV-16): a force's write of the forces file, made while the runner goes
-  # on, the rounds running meanwhile: its process, linked to the runner and monitored, as
-  # within/2's, `{pid, ref}`, whose answer rides on its exit, the runner taking it as its
-  # monitor's message, ended/2, and cutting it at its limit, cut/1, or, as it stops,
-  # waiting for it to that limit, awaited/2. The write lets go of its link once its call of
-  # the file system has answered, the last it does, so that its exit never reaches the
-  # runner as a message of its own, while a runner killed during the call still takes it
-  # down; one cut keeps its link, its exit taken with its answer.
+  # A force's write of the forces file, made while the runner goes on (decision 437):
+  # its process, linked to the runner and monitored, as within/2's, `{pid, ref}`, whose
+  # answer rides on its exit. The write lets go of its link once its call of the file
+  # system has answered, the last it does, so that its exit never reaches the runner as
+  # a message of its own, while a runner killed during the call still takes it down; one
+  # cut keeps its link, its exit taken with its answer.
   def begun(path, text) do
     runner = self()
 
@@ -110,21 +96,17 @@ defmodule Logex.Runner.Writer do
     end
   end
 
-  # Decision 360 (RV-5's review): the store's write, an event's, waited on for `ms` of real
-  # time as one, and the period's, by the writer, each made where a fresh start's copy of
-  # the store it dropped from is owed, its own write having failed, only once that copy
-  # is made: the copy first, since decision 418 the next of the store's numbered copies
-  # (copy/3), and the store only where the copy was made, `{:copied, n, result}`, the
-  # copy's number and the store's result; a copy that fails writes no store, `{:uncopied,
-  # reason}`; and with no copy owed the store's write alone, an event's written/3's.
-  # Decision 391 (RV-11's review): an event's write killed at its limit is told by the
-  # file it was in as the limit passed, which the write tells its caller as it goes, its
-  # copy's number once chosen and then the copy made: in the copy's, `{:uncopied,
-  # {:unknown, n}}`, the copy `<store>.dropped.<n>` unknown and the store as it was,
-  # since the write does nothing after the call it is killed in, or `{:uncopied,
-  # :timeout}` where it was killed before it chose the number, so that no copy can land;
-  # in the store's, `{:copied, n, {:error, :timeout}}`, the copy made and the store unknown
-  # (decision 447).
+  # The store's write, an event's, waited on for `ms` of real time as one, and the
+  # period's, by the writer, each made where a copy is owed only once that copy is made
+  # (decision 360): the store only where the copy was made, `{:copied, n, result}`, the
+  # copy's number and the store's result; a copy that fails writes no store,
+  # `{:uncopied, reason}`; and with no copy owed the store's write alone, an event's
+  # written/3's. An event's write killed at its limit is told by the file it was in as
+  # the limit passed, which the write tells its caller as it goes, its copy's number
+  # once chosen and then the copy made: in the copy's, `{:uncopied, {:unknown, n}}`, the
+  # store as it was, or `{:uncopied, :timeout}` where it was killed before it chose the
+  # number, so that no copy can land; in the store's, `{:copied, n, {:error,
+  # :timeout}}`, the copy made and the store unknown (decisions 391 and 447).
   def stored(path, text, owed, ms) do
     told = {self(), make_ref()}
     in_flight(within(fn -> copied_first(path, text, owed, told) end, ms), told)
@@ -187,11 +169,10 @@ defmodule Logex.Runner.Writer do
 
   defp copy_then({:error, reason}, _path, _text, _told), do: {:uncopied, reason}
 
-  # Decision 418 (RV-13): a fresh start's copy of its store, waited on for `ms` of real
-  # time as one write: `{:ok, n}`, the copy `<store>.dropped.<n>` made; `{:unknown, n}`,
-  # killed at its limit once its number was chosen, so that it may yet land there
-  # (decision 391); or `{:error, reason}`, `:timeout` among them where it was killed
-  # before, so that no copy can land.
+  # A fresh start's copy of its store, waited on for `ms` of real time as one write:
+  # `{:ok, n}`, the copy `<store>.dropped.<n>` made; `{:unknown, n}`, killed at its
+  # limit once its number was chosen, so that it may yet land there (decision 391); or
+  # `{:error, reason}`, `:timeout` among them where it was killed before.
   def copied(store, text, ms) do
     told = {self(), make_ref()}
     numbered(within(fn -> copy(store, text, told) end, ms), told)
@@ -207,44 +188,34 @@ defmodule Logex.Runner.Writer do
 
   defp numbered(result, {_caller, tag}), do: flushed(tag, result)
 
-  # Decision 418 (RV-13): a copy of the store, under a name of its own, the next of its
-  # numbered copies, `<store>.dropped.<n>`, n one past the highest number that stands
-  # beside the store, 1 where none does, none replaced: every entry of the store's
-  # directory named the store's name, `.dropped.` and a whole number in decimal digits
-  # counts as standing, by its number's value, whatever it is, a copy, a file or a
-  # directory a host made there, so that the copy's name is free as the copy begins; an
-  # unnumbered `<store>.dropped` an earlier logex left counts for nothing and is left as it
-  # stands (decision 450). The store's name is read whole, so that a store whose own name
-  # ends in `.dropped` counts its own copies (`Logex.Runner.Paths.copy_of/2`). The
-  # directory is read raw, off the VM's file server, as the files are, inside the write's
-  # own process and its limit; the copy is written through the one `.tmp` of the store's
-  # copies, `<store>.dropped.tmp`, and renamed only where nothing stands at its name as it
-  # looks, raw, just before the rename (`Logex.Retain.written/2`), so that one a host
-  # made there since the directory was read and before that look is not replaced: the
-  # copy then fails, `:eexist`, and is owed as one that fails is, its next try numbered
-  # past it (decision 448, decision 416's rule); one made between the look and the rename,
-  # which goes through the VM's file server and on a stalled disk waits in its queue, is
-  # replaced (decision 449).
+  # A copy of the store, under a name of its own, `<store>.dropped.<n>`, n one past the
+  # highest number that stands beside the store, 1 where none does, none replaced
+  # (decision 418): every entry of the store's directory named the store's name,
+  # `.dropped.` and a whole number in decimal digits counts as standing, by its number's
+  # value, whatever it is, a copy, a file or a directory a host made there; an
+  # unnumbered `<store>.dropped` counts for nothing (decision 450). The store's name is
+  # read whole (`Logex.Runner.Paths.copy_of/2`). The directory is read raw, off the VM's
+  # file server, inside the write's own process and its limit; the copy is written
+  # through the one `.tmp` of the store's copies and renamed only where nothing stands
+  # at its name as it looks just before the rename (`Logex.Retain.written/2`): a copy
+  # that finds something fails, `:eexist`, and is owed, its next try numbered past it
+  # (decision 448); a file made between the look and the rename is replaced (decision
+  # 449).
   #
-  # Decision 456 (RV-6): before it copies, the copy compares the store's text with the
-  # highest-numbered copy that stands, read at the name logex gives it,
-  # `<store>.dropped.<n>`, and where they hold the same bytes it makes no new copy and is
-  # that one, `{:ok, n}` its number, which `status/1` names by that name; an entry spelled
-  # otherwise at the highest number, `.dropped.007`, counts for the number alone and is
-  # never compared, the copy made past it (RV-6's review, decision 487), and a host's own
-  # regular file at the name holding the same bytes is the copy, as the decision reads, so
-  # that a start that fails after its copy and is started again, a supervisor's restarts
-  # among them, leaves one copy where it left one a start, and so does an owed copy made
-  # by a later write over one that landed late (decision 391), the copy a start owes
-  # compared as the start's own is (decision 483). The comparison is a read, raw and
-  # inside the copy's own process and its limit, `write_limit:`: of the highest number's
-  # entry only where it is a regular file, so that a FIFO or a device a host put there is
-  # never read; and an entry that is none, or that cannot be read, a directory among them,
-  # is no match, the new copy made one past it, as before. Nothing is told before the copy
-  # is chosen to be made, so that a comparison cut off at its limit is a copy killed
-  # before it took a number, which can land nowhere, `:timeout` (decision 452). `told`,
-  # `{caller, tag}`, is told `{tag, n}` once the number is chosen, and nil, the period's
-  # writer, nothing. `{:ok, n}` or `{:error, reason}`.
+  # Before it copies, the copy compares the store's text with the highest-numbered copy
+  # that stands, read at the name logex gives it, and where they hold the same bytes it
+  # makes no new copy and is that one, `{:ok, n}` its number (decision 456), so that a
+  # start that fails after its copy and is started again, a supervisor's restarts among
+  # them, leaves one copy, and so does an owed copy made by a later write over one that
+  # landed late (decision 483). An entry spelled otherwise at the highest number,
+  # `.dropped.007`, counts for the number alone and is never compared (decision 487).
+  # The comparison reads, raw and within the limit, only a regular file, so that a FIFO
+  # or a device a host put there is never read; an entry that is none, or that cannot be
+  # read, is no match. Nothing is told before the copy is chosen to be made, so that a
+  # comparison cut off at its limit is a copy killed before it took a number, which can
+  # land nowhere, `:timeout` (decision 452). `told`, `{caller, tag}`, is told `{tag, n}`
+  # once the number is chosen, and nil, the period's writer, nothing. `{:ok, n}` or
+  # `{:error, reason}`.
   def copy(store, text, told),
     do: copy_numbered(highest_copy(store), store, text, told)
 
@@ -301,10 +272,10 @@ defmodule Logex.Runner.Writer do
 
   # One call of the file system, a write's or the forces file's read at a restart, in a
   # process of its own linked to the caller, a runner, which traps exits, waited on for
-  # `ms` of real time; its result rides on its process's exit, so that nothing is left in
-  # the caller's mailbox, whichever way it ends, its link's exit taken with its monitor's.
-  # Decision 414 (RV-13): the limit counted from before the process is made, so that the
-  # copy of what its call holds, a resource's image to take out among it, is within it.
+  # `ms` of real time; its result rides on its process's exit, so that nothing is left
+  # in the caller's mailbox, whichever way it ends, its link's exit taken with its
+  # monitor's. The limit is counted from before the process is made, so that the copy of
+  # what its call holds is within it (decision 414).
   def within(call, ms) do
     begun = System.monotonic_time(:millisecond)
     write = :erlang.spawn_opt(fn -> exit({__MODULE__, call.()}) end, [:link, :monitor])

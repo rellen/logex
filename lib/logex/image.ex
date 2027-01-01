@@ -1,24 +1,23 @@
 defmodule Logex.Image do
   @moduledoc false
-  # M6-4 (docs/organisation.md §4.13, decisions 273, 277 and 282): the retained image, the
-  # plain data a store will hold (M6-5), taken out of an instance or a resource and laid
-  # over a new one. Internal: `Logex.Runtime.retained/1,2`, `start/2` and `instance/2` are
+  # The retained image, the plain data a store holds, taken out of an instance or a
+  # resource and laid over a new one (docs/organisation.md §4.13, decisions 273, 277,
+  # 282 and 307). Internal: `Logex.Runtime.retained/1,2`, `start/2` and `instance/2` are
   # its doors, and `Logex.Runtime` alone builds the resource, as its opacity requires.
   #
   # A lone instance's image is `%{program: name, kinds: kinds, values: values}`, each
-  # keyed by a path inside the instance, as logic names it: `values` every retained leaf,
-  # `boxes.cv` to `{:dint, 41}`, its type an elementary type's atom or an array of one,
-  # `{:array, :int, [8]}`, with a host's list for its value; `kinds` every instance on the
-  # way to a leaf, `boxes` to `"ctu"`, a user block's by its name, `s1` to `"seal"`, an
-  # array of instances `{:array, "ton", [4]}`, its elements `lane_t[2].acc` by their
-  # subscripts' values. A timer's `last` is never in it: each retained timer starts at
-  # the start's `now` (decision 273). A resource's is `%{configuration: name, globals:
-  # globals, instances: instances, triggers: triggers}`, `globals` each retained global by
-  # name to `{type, value}`, `instances` each instance whose program retains anything by
-  # name to its image, and since decision 313 `triggers` each retained global that is a
-  # task's `single` by name to its last sample, and since RV-3's review a task whose own
-  # last sample is not its trigger's, by the task's name (decision 350). The shape is
-  # decision 307's, the maintainer's confirmation of M6-4's; `triggers` decision 313's.
+  # keyed by a path inside the instance, as logic names it: `values` every retained
+  # leaf, `boxes.cv` to `{:dint, 41}`, its type an elementary type's atom or an array of
+  # one, `{:array, :int, [8]}`, with a host's list for its value; `kinds` every instance
+  # on the way to a leaf, `boxes` to `"ctu"`, a user block's by its name, `s1` to
+  # `"seal"`, an array of instances `{:array, "ton", [4]}`, its elements `lane_t[2].acc`
+  # by their subscripts' values. A timer's `last` is never in it: each retained timer
+  # starts at the start's `now` (decision 273). A resource's is `%{configuration: name,
+  # globals: globals, instances: instances, triggers: triggers}`, `globals` each
+  # retained global by name to `{type, value}`, `instances` each instance whose program
+  # retains anything by name to its image, and `triggers` each retained global that is a
+  # task's `single` by name to its last sample (decision 313), and a task whose own last
+  # sample is not its trigger's, by the task's name (decision 350).
 
   import Logex.Declarations, only: [is_elementary: 1, is_fitting: 2]
 
@@ -117,14 +116,13 @@ defmodule Logex.Image do
 
   # A retained path of `Program.retained`, `boxes`, `s1.count` or `gates[*].k`, walked
   # through `env`, each instance on the way given its kind and each value under it given
-  # to `leaf`, which gives the value to put back and the accumulator: `{env, acc}`.
-  # A program handed in and checked, which the host then edited by hand, is trusted, as
-  # decision 194 has it, and a walk that reaches a retained path its tags do not give
-  # raises a pinned ArgumentError there, as a warm restart's does (M6-2's review). A path
-  # the tags give and the env lacks, a tag or a member a plain swap's program declares and
-  # its state never held, holds nothing to take out: the walk passes it by, so the image
-  # lacks it and `instance/2` starts it at its initial value, as a warm restart does (the
-  # review after Milestone 6, c4-api-fuzz-5), where until then it blamed a hand edit.
+  # to `leaf`, which gives the value to put back and the accumulator: `{env, acc}`. A
+  # program handed in and checked, which the host then edited by hand, is trusted
+  # (decision 194), and a walk that reaches a retained path its tags do not give raises
+  # a pinned ArgumentError there, as a warm restart's does. A path the tags give and the
+  # env lacks, a tag or a member a plain swap's program declares and its state never
+  # held, holds nothing to take out: the walk passes it by, so the image lacks it and
+  # `instance/2` starts it at its initial value, as a warm restart does.
   defp along(path, %Program{tags: tags, blocks: blocks}, env, acc, leaf) do
     [first | rest] = String.split(path, ".")
     {name, each} = each(first)
@@ -301,33 +299,28 @@ defmodule Logex.Image do
           "and `triggers`, as Logex.Runtime.retained/1 gives one, got: #{Logex.Lexer.inspected(other)}"
       )
 
-  # Decision 313: a retained `single`'s last sample, by its global's name, a bool's value,
-  # of a global the image holds; and since RV-3's review a task's own, by the name of a
-  # task, which no global can have. Since decision 389 (the maintainer, 2026-11-01) a
-  # sample the start lays back on no task of the configuration is the start's to drop and
-  # report, as a changed configuration's (`dropped_triggers/3`), and since the review of
-  # RV-10 a name the image holds no global of is a task's sample whatever the
-  # configuration now declares by it, a global of that name among them, since the image
-  # keeps a global's sample only with its retained global: only a sample that is no bool's
-  # value, or a name that is none, is the image's own mistake, where until the review a
-  # name the configuration declares as a global was refused (decision 425).
+  # A retained `single`'s last sample, by its global's name, a bool's value, of a global
+  # the image holds (decision 313); and a task's own, by the name of a task, which no
+  # global can have (decision 350). A name the image holds no global of is a task's
+  # sample whatever the configuration now declares by it, a global of that name among
+  # them, since the image keeps a global's sample only with its retained global
+  # (decision 425): only a sample that is no bool's value, or a name that is none, is
+  # the image's own mistake, and one the start lays back on no task of the configuration
+  # is the start's to drop and report (`dropped_triggers/3`).
   defp trigger_lines(name, sample),
     do: name_lines(name, "triggers") ++ sample_lines(sample, name)
 
-  # Decision 389 (the maintainer, 2026-11-01), RV-3's question 16: a sample the image holds
-  # that the start lays back on no task of the configuration is dropped and reported as a
-  # dropped value is (decision 277), `{name, :undeclared}`, a dropped global's reason
-  # (decision 425), and the resource starts, where until RV-10 the start was refused; so the
-  # runner's fresh start reports it in `status/1`, and decision 360's copy of the store to
-  # `<store>.dropped`, RV-5's, made from that start's dropped list, needs nothing of its own
-  # for it. Since the review of RV-10 that is every such sample (`laid_samples/3`): a
-  # task's own, a round cut short's (decision 350), where the configuration declares no
-  # such task with a single, the task taken out, its trigger or a global named as it was,
-  # or where the image holds its single's no sample apart from it, which a task's own
-  # always has beside it, so that it is of another trigger, the task's single changed; and
-  # a global's, where the start keeps that global and no task of the configuration takes
-  # its sample, every task on it taken out. A global's sample whose global the start drops
-  # goes with the global, reported once by its name.
+  # A sample the image holds that the start lays back on no task of the configuration is
+  # dropped and reported as a dropped value is (decision 277), `{name, :undeclared}`, a
+  # dropped global's reason, and the resource starts (decisions 389 and 425). That is
+  # every such sample (`laid_samples/3`): a task's own, a round cut short's (decision
+  # 350), where the configuration declares no such task with a single, the task taken
+  # out, its trigger or a global named as it was, or where the image holds its single's
+  # no sample apart from it, which a task's own always has beside it, so that it is of
+  # another trigger, the task's single changed; and a global's, where the start keeps
+  # that global and no task of the configuration takes its sample, every task on it
+  # taken out. A global's sample whose global the start drops goes with the global,
+  # reported once by its name.
   def dropped_triggers(%{triggers: triggers}, _config, _kept) when map_size(triggers) == 0,
     do: []
 
@@ -650,9 +643,9 @@ defmodule Logex.Image do
   defp segment(nil, name, {rest, done, path}),
     do: segment_named(Declarations.name?(name), {name, nil}, {rest, done, path})
 
-  # Since the review of M6-4 each subscript is checked before it is read, digits alone;
-  # since decision 312 one written with leading zeros, `tl[01]`, names the element of its
-  # value, `tl[1]`, as a literal subscript in a rung does (decision 202).
+  # Each subscript is checked before it is read, digits alone; one written with leading
+  # zeros, `tl[01]`, names the element of its value, `tl[1]`, as a literal subscript in
+  # a rung does (decisions 202 and 312).
   defp segment({name, subscripts}, whole, {rest, done, path}),
     do:
       subscripted(
@@ -756,9 +749,9 @@ defmodule Logex.Image do
     {canonical_of(segments, path), segments, entry}
   end
 
-  # Since the review of M6-4, drops in path order segment by segment, an element by its
-  # subscripts' values, `g[2].k` before `g[10].k`, where the path's text put it after;
-  # since decision 310 `g[*].k`, every element's, before any one element's.
+  # Drops in path order segment by segment, an element by its subscripts' values,
+  # `g[2].k` before `g[10].k`, and `g[*].k`, every element's, before any one element's
+  # (decision 310).
   def ordered(dropped), do: Enum.sort_by(dropped, fn {path, _reason} -> order_key(path) end)
 
   defp order_key(path), do: path |> :binary.split(".", [:global]) |> Enum.map(&order_segment/1)
@@ -903,12 +896,12 @@ defmodule Logex.Image do
   defp fitted({:ok, value}, path, {false, _fresh}, {kept, dropped}),
     do: {Map.put(kept, path, value), dropped}
 
-  # Decision 308 (the maintainer, 2026-10-30): a timer's or counter's preset follows the
-  # program, not the image, as an edit's switch moves it: the fresh instance's, the
-  # number on the instruction that runs it, is kept, and a stored one that differs is
-  # reported, `{"lube.pre", {:preset, 360000000, 180000000}}`; its `.acc` or `.cv`, its
-  # done bits and its edge memory are kept as any member is. Since decision 378 only where
-  # an instruction gives it (`given?/2`).
+  # A timer's or counter's preset follows the program, not the image, as an edit's
+  # switch moves it (decision 308): the fresh instance's, the number on the instruction
+  # that runs it, is kept, and a stored one that differs is reported, `{"lube.pre",
+  # {:preset, 360000000, 180000000}}`; its `.acc` or `.cv`, its done bits and its edge
+  # memory are kept as any member is. Only where an instruction gives it (`given?/2`,
+  # decision 378).
   defp fitted({:ok, fresh}, _path, {true, fresh}, acc), do: acc
 
   defp fitted({:ok, stored}, path, {true, fresh}, {kept, dropped}),
@@ -964,9 +957,9 @@ defmodule Logex.Image do
 
   # A stored value taken as a state's is (decisions 171 to 188), an integer or a bool of
   # its type's range, a real of its type's values, an array a host's list of its shape:
-  # `{:ok, value}` or `:misfit`. Since decision 311 (the maintainer, 2026-10-30) an integer
-  # stored for a real is taken by a host input's rule, at its nearest real, one past the
-  # real's range a misfit; a float for an integer, or a value of no number, still one.
+  # `{:ok, value}` or `:misfit`. An integer stored for a real is taken by a host input's
+  # rule, at its nearest real, one past the real's range a misfit (decision 311); a
+  # float for an integer, or a value of no number, is one.
   def taken({:array, type, dims}, list) when type in @reals,
     do: listed(Array.listed?(list, dims, &match?({:ok, _}, taken(type, &1))), list, {type, dims})
 

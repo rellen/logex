@@ -11,9 +11,9 @@ defmodule Logex.Runner.Trip do
   alias Logex.Runtime
   alias Logex.Runner.{Device, Devices, Events, Forces, Requests, Rounds, Schedule, Store, Times}
 
-  # c1-runner-rounds-9 (RV-4): a device's notice, of the shape Logex.Runner.Device sends
-  # one; a message of any other shape, from whatever process, is passed over as any
-  # message the runner does not know.
+  # A device's notice, of the shape Logex.Runner.Device sends one; a message of any
+  # other shape, from whatever process, is passed over as any message the runner does
+  # not know.
   defguard notice?(pid, restarts, at, kind, name)
            when is_pid(pid) and is_integer(restarts) and is_integer(at) and
                   kind in [:back, :zeroed, :latched, :fault] and is_binary(name)
@@ -53,29 +53,23 @@ defmodule Logex.Runner.Trip do
     })
   end
 
-  # Decision 461 (RV-6): a runner that wakes late, its own wake past its time by more than
-  # the idle watchdog, was not run by the machine for that long, and its devices, which
-  # the same machine runs, may not have been run either: their polls overdue and come due
-  # with its wake, which it would run first. So it gives them their turn, `turn` the time
-  # it woke, and judges none of them silent until a poll period has passed since (silent/1),
-  # each device having then had its next poll; and a device's word that it is back, taken
-  # after the wake, counts as heard no earlier than the wake (notice/2), its reply in the
-  # runner's mailbox its turn taken, though it read its clock before the machine stopped
-  # it. Only a device still silent after its turn trips the line, and a device hung in its
-  # adapter still trips, at once once the runner wakes on time, and within the turn once
-  # it has been unheard past decision 484's cap, four times the idle watchdog and a poll
-  # period (decision 491, the poll period once), however late every wake is (judged/4).
-  # As IEC 61131-3 leaves a controller's I/O faults to the implementer, so Logix faults a
-  # module's connection only after it has missed four of its requested packet intervals,
-  # never on one late reading of a controller that was itself held up.
+  # A runner that wakes late, its own wake past its time by more than the idle watchdog,
+  # was not run by the machine for that long, and its devices, which the same machine
+  # runs, may not have been run either (decision 461). So it gives them their turn,
+  # `turn` the time it woke, and judges none of them silent until a poll period has
+  # passed since (silent/1), each device having then had its next poll; and a device's
+  # word that it is back, taken after the wake, counts as heard no earlier than the wake
+  # (notice/2). Only a device still silent after its turn trips the line, and a device
+  # hung in its adapter still trips, at once once the runner wakes on time, and within
+  # the turn once it has been unheard past decision 484's cap, however late every wake
+  # is (judged/4). Logix, likewise, faults a module's connection only after it has
+  # missed four of its requested packet intervals.
   #
-  # Since RV-6's review the lateness is seen by the look itself, against the runner's own
-  # wake still to come, whatever message brought the runner to the look: a wake, or a
-  # device's change, a force or an edit's round that came before its overdue wake, where
-  # only a wake's own lateness was seen, and a runner the machine stopped judged its
-  # devices at once when it took a change first (decision 485). `latest_wake` is the most
-  # the runner found itself past its wake's time at a look, a refresh's or a round's,
-  # since RV-6 every wake's, so that the runner's own lateness shows.
+  # The lateness is seen by the look itself, against the runner's own wake still to
+  # come, whatever message brought the runner to the look: a wake, or a device's change,
+  # a force or an edit's round that came before its overdue wake (decision 485).
+  # `latest_wake` is the most the runner found itself past its wake's time at a look, a
+  # refresh's or a round's, so that the runner's own lateness shows.
   defp overdue(now, %{wake: {_timer, _token, at}} = state),
     do: turned(now - at, now, %{state | latest_wake: max(state.latest_wake, now - at)})
 
@@ -89,19 +83,17 @@ defmodule Logex.Runner.Trip do
   defp turned(_late, _now, state), do: state
 
   # Every notice waiting is taken with the first, and each acted on in the order of the
-  # time on the runner's clock its device raised it, ties in device-name order: the trip
-  # names the first, so that two devices that latch in one millisecond, whose notices
-  # come in whichever order their processes ran, trip the runner for one reason, the same
-  # on every run on the manual clock. Every notice taken is acted on before the trip, which
-  # answers the host's requests that waited, every restart in its queue or its mailbox
-  # refused since decision 354, each having been asked while the runner ran: so that a
-  # "back" taken with the trip's
-  # notice leaves its device heard as late as it says for a restart asked after.
+  # time on the runner's clock its device raised it, ties in device-name order, so that
+  # two devices that latch in one millisecond trip the runner for one reason, the same
+  # on every run on the manual clock. Every notice taken is acted on before the trip,
+  # which answers the host's requests that waited, every restart among them refused
+  # (decision 354), so that a "back" taken with the trip's notice leaves its device
+  # heard as late as it says for a restart asked after.
   #
-  # Each notice carries the count of restarts its device had heard as it raised it, the
-  # count its last release, or its opening, gave it: one raised before the last restart's
-  # release, which may wait in the mailbox behind that restart, never trips the restarted
-  # runner. A "back" is a fact whenever it was raised, so it counts whatever its count.
+  # Each notice carries the count of restarts its device had heard as it raised it: one
+  # raised before the last restart's release, which may wait in the mailbox behind that
+  # restart, never trips the restarted runner. A "back" is a fact whenever it was
+  # raised, so it counts whatever its count.
   def noticed(taken, state) do
     receive do
       {Device, pid, restarts, at, {kind, name, _}} = notice
@@ -147,39 +139,33 @@ defmodule Logex.Runner.Trip do
   defp tripped_by({state, nil}), do: state
   defp tripped_by({state, reason}), do: tripped(state, reason)
 
-  # A device hung inside its own adapter (decision 114): one that has told the runner it is
-  # back from its adapter, after a read or a report or by answering a round's write in
-  # time, or since RV-19's review by answering a restart's read, heard at its release
-  # (released/2), within the idle watchdog and a poll period, the time the runner gives any call
-  # of its own to a device, is heard; the first in device-name order that has not, checked
-  # as a round begins and at each wait's refresh, both while running, when no device is
-  # down, is killed, its outputs left to what it does on losing its master, and trips the
-  # runner `{:io, device, :timeout}`, the trip's zero finding it down.
-  # The look reads the clock once, and first sees whether the runner is late (overdue/2),
-  # giving the state it leaves with the device it found, if any.
+  # A device hung inside its own adapter (decision 114): one is heard that has told the
+  # runner it is back from its adapter, after a read or a report, by answering a round's
+  # write in time or by answering a restart's read (released/2), within the idle
+  # watchdog and a poll period, the time the runner gives any call of its own to a
+  # device; the first in device-name order that has not, checked as a round begins and
+  # at each wait's refresh, both while running, when no device is down, is killed, its
+  # outputs left to what it does on losing its master, and trips the runner `{:io,
+  # device, :timeout}`, the trip's zero finding it down. The look reads the clock once,
+  # and first sees whether the runner is late (overdue/2), giving the state it leaves
+  # with the device it found, if any.
   def silent(%{poll: poll, looked: looked} = state) do
     now = Times.now(state)
     %{turn: turn} = state = overdue(now, state)
     {late(judged(now, turn, poll, state), now, now - looked, state), %{state | looked: now}}
   end
 
-  # Decision 490 (RV-19): a look that comes more than decision 484's cap after the
-  # runner's last look, or the end of its last round (`looked`), the runner itself late,
-  # and finds every device unheard past the cap, none heard since within it, trips the
-  # line as the runner's own lateness, `{:watchdog, {:late, ms}}`, `ms` the time since that
-  # look (decision 503: the gap the rule weighs against the cap, not the wake's lateness
-  # `latest_wake` shows, which a wake planned a poll period on leaves up to a poll period
-  # less), every output 0 and no device killed, so that the operator goes to the computer,
-  # not to a healthy card, where it named the first device in name order, killed, as
-  # decision 484 had it: what was not heard, the machine ran no more than the runner. A
-  # device unheard past its limit at any other look is named, `{:io, device, :timeout}`,
-  # as decisions 484 and 489 have it, a late look's among them where another device was
-  # heard within the cap, its polls run while the runner's were not, so that a card hung
-  # beside healthy ones is named however late the look (RV-19's review, finding 2, its
-  # probe P490g: one late wake read 211 ms after the last look, the card hung, the others
-  # heard 201 ms before, named the lateness); and a look that finds no device unheard past
-  # its limit trips nothing, however late, the same lateness tripping nothing where every
-  # card is heard (its probe P490a).
+  # A look that comes more than decision 484's cap after the runner's last look, or the
+  # end of its last round (`looked`), the runner itself late, and finds every device
+  # unheard past the cap, trips the line as the runner's own lateness, `{:watchdog,
+  # {:late, ms}}`, `ms` the time since that look (decision 503: the gap the rule weighs
+  # against the cap, not the wake's lateness `latest_wake` shows), every output 0 and no
+  # device killed, so that the operator goes to the computer, not to a healthy card:
+  # what was not heard, the machine ran no more than the runner (decision 490). A device
+  # unheard past its limit at any other look is named, `{:io, device, :timeout}`, a late
+  # look's among them where another device was heard within the cap, so that a card hung
+  # beside healthy ones is named however late the look (decisions 484 and 489); and a
+  # look that finds no device unheard past its limit trips nothing, however late.
   defp late(nil, _now, _gap, _state), do: nil
 
   defp late(device, now, gap, %{idle: idle, poll: poll} = state) when gap > 4 * idle + poll,
@@ -197,18 +183,14 @@ defmodule Logex.Runner.Trip do
     end)
   end
 
-  # Decision 461 (RV-6): no device is judged within a poll period of a late look, its turn
-  # (turned/3), against the idle watchdog and a poll period. Decision 484 (RV-18): within a
-  # turn a device is judged against a cap, four times the idle watchdog and a poll period
-  # unheard (decision 491: 4 × idle + poll, not 4 × (idle + poll)), counted from when it
-  # was last heard, so that a turn spares only a device starved for less, and a hung card
-  # trips at the first look past the cap however late every look of the runner is, where
-  # while every look was late none was judged; so does a device a single look past the cap
-  # finds unheard where only the runner was late, the first in name order, which since
-  # decision 490 (RV-19) names the runner's lateness where that look comes more than the
-  # cap after the runner's last and every device is unheard past the cap (late/4). A trip
-  # by the cap at any other look is a silent device's, `{:io, device, :timeout}`, the
-  # device killed (decision 489).
+  # No device is judged within a poll period of a late look, its turn (turned/3),
+  # against the idle watchdog and a poll period (decision 461). Within a turn a device
+  # is judged against a cap, 4 × idle + poll (decisions 484 and 491), counted from when
+  # it was last heard, so that a turn spares only a device starved for less, and a hung
+  # card trips at the first look past the cap however late every look of the runner is.
+  # A trip by the cap is a silent device's, `{:io, device, :timeout}`, the device killed
+  # (decision 489), but where the runner itself was late and every device is unheard
+  # past the cap (late/4).
   defp judged(now, turn, poll, %{idle: idle} = state)
        when is_integer(turn) and now - turn < poll,
        do: unheard(now, 4 * idle + poll, state)
@@ -268,17 +250,14 @@ defmodule Logex.Runner.Trip do
     drained(:queue.out(state.queue), state)
   end
 
-  # Decision 354, since RV-4's review: a restart is judged as it arrives, and every one in
-  # the mailbox as the runner trips arrived while it ran, before the trip, so each is
-  # refused there and then in decision 133's words, whatever the runner would have taken
-  # before it, a device's change whose round trips or a notice a round's start takes; one
-  # that arrives once the trip has begun is the trip's own to serve. A restart taken from
-  # the mailbox before the trip, waiting in the queue for the share's slot, keeps the
-  # status it was taken under and is refused as the queue is drained. Since RV-19's review
-  # (finding 1) so is every restart that waited for a write of the forces file (decision
-  # 500) and is still waiting, in `restarting`, as the one before it is made and that
-  # one's first round trips: each was asked before the trip, and is refused first, in
-  # the order asked, and then the mailbox's.
+  # A restart is judged as it arrives, and every one in the mailbox as the runner trips
+  # arrived while it ran, before the trip, so each is refused there and then in decision
+  # 133's words (decision 354); one that arrives once the trip has begun is the trip's
+  # own to serve. A restart taken from the mailbox before the trip, waiting in the queue
+  # for the share's slot, keeps the status it was taken under and is refused as the
+  # queue is drained. So is every restart that waited for a write of the forces file and
+  # is still waiting, in `restarting`, as the one before it is made and that one's first
+  # round trips: each is refused first, in the order asked, and then the mailbox's.
   defp refused_waiting(%{restarting: [{from, mode} | waiting]} = state) do
     {refusal, _state} = Requests.served({:restart, mode, :running}, state)
     GenServer.reply(from, refusal)
@@ -326,13 +305,12 @@ defmodule Logex.Runner.Trip do
   defp read_again([device | rest], state),
     do: read_device(down?(device, state), device, rest, state)
 
-  # Decision 398: a device opened again at a restart limited by its own `open:`, as at a
-  # start, every device released then hearing no deadline until the restart's first
-  # round; and since decision 439 (RV-16) one up read again limited by its own `open:`
-  # too, where it was given the idle watchdog and a poll period, so that a gateway that
-  # stayed up and answers its reread in 700 ms lets the restart through as it would its
-  # opening. The heartbeat stays the idle watchdog and a poll period: the release, which
-  # comes first, is limited so, and no device hears a deadline until the first round.
+  # A device opened again at a restart, or one up read again, is limited by its own
+  # `open:`, as at a start, every device released then hearing no deadline until the
+  # restart's first round, so that a gateway that stayed up and answers its reread in
+  # 700 ms lets the restart through as it would its opening (decisions 398 and 439). The
+  # release, which comes first, is limited by the heartbeat's idle watchdog and a poll
+  # period.
   defp read_device(true, {name, _old, points}, rest, state) do
     {:ok, pid} =
       Devices.device(name, Map.fetch!(state.bindings, name), points, state, state.restarts)
@@ -397,11 +375,11 @@ defmodule Logex.Runner.Trip do
 
   # A device that cannot be opened leaves the runner tripped, every device that answers
   # latched again, its 0 written once more, as a restart that trips again does: one
-  # released and one opened again before it alike. Since decision 317 a cold restart so
-  # refused then writes the store back, after those zeros, with the values the runner
-  # still holds, the resource as the trip left it, so that the refusal changes nothing on
-  # disk or in memory; a write-back that fails is reported as any failed write, and the
-  # runner stays tripped either way, the restart answered with the device's reason.
+  # released and one opened again before it alike. A cold restart so refused then writes
+  # the store back, after those zeros, with the values the runner still holds, so that
+  # the refusal changes nothing on disk or in memory (decision 317); a write-back that
+  # fails is reported as any failed write, and the runner stays tripped either way, the
+  # restart answered with the device's reason.
   defp reopened({error, state}, mode), do: {error, written_back(mode, Devices.zeroed(state))}
 
   defp written_back(:cold, state) do
@@ -411,13 +389,9 @@ defmodule Logex.Runner.Trip do
 
   defp written_back(:warm, state), do: state
 
-  # RV-19's review (finding 5; decision 512): every device the restart read, reread or
-  # opened again, answered that read before the release, so each is heard at the
-  # restart's time, as a device opened again was already (reopen_checked/6), and the
-  # restart's first round's look finds none unheard by the time the runner stood
-  # tripped, where a device reread kept the time it was last heard before the trip, and
-  # one the host held from its polls meanwhile was named 0 ms after the restart though
-  # it had just answered.
+  # Every device the restart read, reread or opened again, answered that read before the
+  # release, so each is heard at the restart's time (decision 512), and the restart's
+  # first round's look finds none unheard by the time the runner stood tripped.
   defp released(mode, state) do
     runtime = Runtime.restart(state.runtime, mode)
     at = Times.now(state)

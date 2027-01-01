@@ -2825,21 +2825,19 @@ defmodule Logex.InstanceArrayTest do
           Enum.map_join(1..200, "\n", &"var t#{&1} #{kind}") <> "\nvar t #{kind}[200]\n"
       end
 
-    # A program with no array of instances scans as it did before M5-14 (`aa41f4d`): an
-    # element's clauses are told by their heads, so a scalar instance's run, read and write
-    # pay nothing for elements, and an instruction on a member of an element a tag
-    # subscripts is caught where none other is. Since decision 357 each scalar rung is held
-    # against the same rung on a literal element, measured in the same run over one table
-    # holding both, where the exact figures it took at `aa41f4d` were pinned (112.01 to
-    # 343.01 a rung): a scalar costs what an element does but what each measured apart,
-    # a reduction for a scalar member's or timer's `Map.get/3` where an element's is
-    # `elem/2` of its array, and one to four less where an element's run puts it back in its
-    # array. A scalar told from an element by a call costs a reduction a read or write more,
-    # and a reduction more for a call both rungs of a pair make moves both. The catch is held
-    # as `tag_bit_test.exs` holds it: on a de-energised rung no operand is read, so a contact
-    # on a scalar's member costs one reduction less than one on an element a tag subscripts.
-    # Each bound leaves half a reduction a rung for the hundredths by which a rung's count
-    # moves as the bigger program's maps grow.
+    # A program with no array of instances pays nothing for elements: an element's
+    # clauses are told by their heads, and an instruction on a member of an element a
+    # tag subscripts is caught where none other is. Each scalar rung is held against the
+    # same rung on a literal element, measured in the same run over one table holding
+    # both (decision 357): a scalar costs what an element does but what each measured
+    # apart, a reduction for a scalar member's or timer's `Map.get/3` where an element's
+    # is `elem/2` of its array, and one to four less where an element's run puts it back
+    # in its array. A scalar told from an element by a call costs a reduction a read or
+    # write more, and a reduction more for a call both rungs of a pair make moves both.
+    # The catch is held as `tag_bit_test.exs` holds it: on a de-energised rung no
+    # operand is read, so a contact on a scalar's member costs one reduction less than
+    # one on an element a tag subscripts. Each bound leaves half a reduction a rung for
+    # the hundredths by which a rung's count moves as the bigger program's maps grow.
     test "a program of none scans as it did before M5-14" do
       for {kind, scalar, element, apart} <- [
             {"ton", &"xic a ton t#{&1} 100", &"xic a ton t[#{&1 - 1}] 100", 1},

@@ -4084,19 +4084,14 @@ defmodule Logex.FunctionBlockTest do
           level
         )
 
-    # Decision 53: one table holds the chain once, so `f`, copied flat, and a program given
-    # the `w` types, grow with the distinct types, w + 16, and their own declarations, not
-    # as w times the chain; a compile given `f` checks each type once, and so does a
-    # compile given the `w` types, each type their tables share checked once
-    # (Logex.FbType.check/2). At w = 4 and 16, 4x the width, 20 and 32 types below `f`,
-    # `f` took 1.77x the words, the program 1.72x, a compile given `f` 1.78x the
-    # reductions and one given the `w` types 2.41x, in each of 25 runs of the suite; since
-    # decision 54, which compiles each type's text again, the two compiles took 1.76x and
-    # 2.11x, and `f` and the program 1.77x and 1.72x, in each of 96 runs of the suite, 32
-    # alone, 32 two at once and 32 four at once. Held once per body, each of the `w` held
-    # its own copy of the chain: `f` took
-    # 3.97x the words, the program 3.98x, and the compile given the `w` types, each checked
-    # whole, 3.97x the reductions. Each bound is a fifth above.
+    # Decision 53: one table holds the chain once, so `f`, copied flat, and a program
+    # given the `w` types, grow with the distinct types, w + 16, and their own
+    # declarations, not as w times the chain; a compile given `f` checks each type once,
+    # and so does a compile given the `w` types, each type their tables share checked
+    # once (Logex.FbType.check/2). At w = 4 and 16, 4x the width, 20 and 32 types below
+    # `f`, `f` takes 1.77x the words, the program 1.72x, a compile given `f` 1.76x the
+    # reductions and one given the `w` types 2.11x. Held once per body, each took 3.97x
+    # or more. Each bound was set a fifth above the first measure.
     test "types at a level that share the types below them: copied flat, and compiled, " <>
            "they grow with the distinct types" do
       chain = shared_chain()
@@ -4329,19 +4324,14 @@ defmodule Logex.FunctionBlockTest do
 
   describe "growth in a block's body" do
     # Accept reads each block type's body once, however many instances run it. What it
-    # costs for each rung of the body, the reductions at 200 rungs less those at 50, over
-    # 150, is then the type's alone, the same at 100 instances as at 400: what accept does
-    # for each instance, which no rung changes, drops out of the difference. The test
-    # compares that cost per rung at the two numbers of instances, where it once compared
-    # the cost at the two sizes, which weighed the type's cost against the instances': that
-    # ratio rose from 1.12x to 1.36x as the type's walks grew, 67 reductions a rung to 436,
-    # with no instance costing more, and its bound was set twice. At 100 instances a rung
-    # costs 444 to 450; at 400, 4x, it took 0.99x to 1.31x that over 48 runs of the suite
-    # at M3-3's review, 16 alone and 32 four at once, the highest four at once. With the
-    # body read again for each instance it takes 3.87x, and with only its instructions
-    # walked again for each 3.5x; with the type's body read eight times, once a type,
-    # which the old ratio failed at 1.77x, 1.02x to 1.13x. The bound is a fifth above the
-    # highest.
+    # costs for each rung of the body, the reductions at 200 rungs less those at 50,
+    # over 150, is then the type's alone, the same at 100 instances as at 400: what
+    # accept does for each instance, which no rung changes, drops out of the difference,
+    # where a ratio of the costs at the two sizes would weigh the type's cost against
+    # the instances'. At 400 instances, 4x, a rung took 0.99x to 1.31x what it does at
+    # 100 over 48 runs of the suite. With the body read again for each instance it takes
+    # 3.87x, and with only its instructions walked again for each 3.5x. The bound is a
+    # fifth above the highest.
     test "accept reads a block's body once, however many instances run it" do
       accept = fn instances, r ->
         big =
@@ -4751,19 +4741,16 @@ defmodule Logex.FunctionBlockTest do
           end
         )
 
-    # docs/organisation.md §4.10, "Held types", and decision 53: the outermost type holds
-    # each block type below it once, in one table, each instance's tag naming it, so a type
-    # copied flat grows with its width and its depth, not as the width to the power of the
-    # depth (and "growth in the paths to a type" has two holders a level). At width 1 and 2 and depth 6 and 12, twice the depth took
-    # 1.92x and 1.94x the words, at width 1 and 2, and twice the width 1.40x and 1.42x, at
-    # depth 6 and 12; held in each instance's tag, twice the depth took 64.7x at width 2,
-    # and twice the width 19.3x and 654x. A compile given the type checks each type once
-    # (Logex.FbType.user?/1), and took 1.81x and 1.86x the reductions for twice the depth,
-    # 1.36x and 1.40x for twice the width, as it did with the type held in each tag, whose
-    # copies shared it; since decision 54, which compiles each type's text again, 1.82x and
-    # 1.89x, and 1.35x and 1.40x, the highest of 25 runs of the suite, every run alike, and
-    # 1.83x and 1.88x, and 1.36x and 1.39x, in each of 96 more, 32 alone, 32 two at once
-    # and 32 four at once. Each bound is a fifth above the highest.
+    # docs/organisation.md §4.10, "Held types", and decision 53: the outermost type
+    # holds each block type below it once, in one table, each instance's tag naming it,
+    # so a type copied flat grows with its width and its depth, not as the width to the
+    # power of the depth (and "growth in the paths to a type" has two holders a level).
+    # At width 1 and 2 and depth 6 and 12, twice the depth takes 1.92x and 1.94x the
+    # words, and twice the width 1.40x and 1.42x; held in each instance's tag, twice the
+    # depth took 64.7x at width 2, and twice the width 19.3x and 654x. A compile given
+    # the type checks each type once (Logex.FbType.user?/1), and takes at most 1.83x and
+    # 1.89x the reductions for twice the depth, 1.36x and 1.40x for twice the width,
+    # over some 120 runs of the suite. Each bound is a fifth above the highest.
     test "a type copied flat, and a compile given it, stay linear in the width and the depth" do
       measured =
         for w <- [1, 2], d <- [6, 12], into: %{} do

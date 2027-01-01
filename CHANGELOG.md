@@ -30,7 +30,7 @@ Under it, what a host who upgrades must know first, each item naming its decisio
 
 ## Unreleased
 
-Decisions: 1–717.
+Decisions: 1–719.
 
 The first release, carrying every decision §7 records, taken from 2026-09-28 to 2026-11-15
 (waiting under decision 541, no release planned: its number, and whether its tag is
@@ -195,7 +195,8 @@ API".
 - **A one-shot's storage bit written through a bit a tag numbers is warned as may be**
   (decision 715), `ote w.[n]` beside `ons w.3`: ``"`ote` may write `w.3`, the storage bit
   of the `ons` ..."``, where it said that the `ote` writes it, which it does only where `n`
-  is 3. Look for: code that reads that warning whole.
+  is 3. So is one written through a tag subscript (decision 719), `ote w[i]` beside
+  `ons w[0]`, a `cal`'s output among them. Look for: code that reads that warning whole.
 - **A write beside a coil is warned as a second coil is** (decisions 626, 645 and 673),
   "the last one in the scan decides it", where it compiled unwarned: a `cal`'s output and
   an `ote` on one tag, `cal s1 a b belt` beside `xic a ote belt`, two `cal`s' outputs on
@@ -703,6 +704,8 @@ API".
   (706), the period's grid and its take-out's place (707, 712), `status/1`'s store (708),
   `retain_period:`'s limits (709), the simulated device's writes (710), a folder reached
   through a link (711) and nine readings (713).
+- **Six readings of an edit's step while tripped and of a program edited by hand**
+  (decision 718): each keeps what decisions 705 and 714 and RV-42 built.
 - **The answers to RV-34's questions** (decisions 642–676): each takes what RV-34 built,
   so that nothing a program or a host's call did is changed by their record, but for seven
   that RV-35 built: a did-you-mean for a conversion logex lacks (643) and for a mnemonic

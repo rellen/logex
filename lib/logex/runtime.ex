@@ -954,17 +954,15 @@ defmodule Logex.Runtime do
   @jump :jump
   @skipped :skipped
 
-  # RV-6 (decision 352): the key under which a routine holds the elements it has written of
-  # its large arrays, by array and then by index, a list of subscripts' values, until it is
-  # done (opened/3, closed/1), an atom too; and the size at most of an array whose element
-  # a write puts straight into its tuples, every larger one opened. A put into a tuple
-  # copies it, so a routine that wrote each of n elements of an array copied the array n
-  # times, quadratic in wall time though linear in reductions, which count a tuple's copy
-  # as about one: `ton[16000]` scanned element by element in 1.8 s against 54 ms for as
-  # many scalar timers (a2-compiler1-6, b4-edit-5). Opened, each write is a map's, and the
+  # The key under which a routine holds the elements it has written of its large arrays,
+  # by array and then by index, a list of subscripts' values, until it is done
+  # (opened/3, closed/1), an atom, which no tag is; and the size at most of an array
+  # whose element a write puts straight into its tuples, every larger one opened
+  # (decision 352). A put into a tuple copies it, so writing each of n elements straight
+  # would copy the array n times, quadratic in wall time though linear in reductions,
+  # which count a tuple's copy as about one. Opened, each write is a map's, and the
   # routine's end builds each array it wrote again once, in one pass over each tuple a
-  # write reaches (Logex.Array.put_all/2). An array of 256 elements or fewer is put into as
-  # before, so a program of small arrays scans as it did.
+  # write reaches (Logex.Array.put_all/2).
   @open :open
   @small 256
 
@@ -978,13 +976,13 @@ defmodule Logex.Runtime do
   # and the guard of state!/2's refusal, which names each, since a guard reads no list.
   @own_keys [@faults, @jump, @ran, @open]
 
-  # RV-6 (decision 352): an array a write may put into straight, one of @small elements or
-  # fewer at every depth: a tuple of scalars or of instances' maps, of tuples of them, or
-  # of tuples of those, at most three dimensions (Logex.Array). A guard that raises is
-  # false, so a value of no array's shape takes the opened path, which reads it as a write
-  # into it always did. An element a tag subscripts carries its array's sizes, read by
-  # is_small_dims/1, and a literal element of one dimension its array's own, `:erlang.size/1`
-  # of its tuple, each a guard the clause's head reads at no cost.
+  # An array a write may put into straight, one of @small elements or fewer at every
+  # depth: a tuple of scalars or of instances' maps, of tuples of them, or of tuples of
+  # those, at most three dimensions (Logex.Array). A guard that raises is false, so a
+  # value of no array's shape takes the opened path. An element a tag subscripts carries
+  # its array's sizes, read by is_small_dims/1, and a literal element of one dimension
+  # its array's own, `:erlang.size/1` of its tuple, each a guard the clause's head reads
+  # at no cost.
   defguardp is_small(array)
             when is_tuple(array) and tuple_size(array) <= @small and
                    (not is_tuple(elem(array, 0)) or
@@ -1299,18 +1297,15 @@ defmodule Logex.Runtime do
 
   defp cold(program, env), do: Map.merge(Program.initial_env(program), inputs(program, env))
 
-  # M6-2: each retained path's value taken from the state into the cold env, its timers'
+  # Each retained path's value taken from the state into the cold env, its timers'
   # `last` set to `now`. A path is its tag's name, then a member's at each instance, a
   # `[*]` reaching each element of an array of instances (Logex.Program.retained/2). A
-  # program `instance/1` checked and the host then edited by hand is trusted, as decision
-  # 194 has it, and a warm restart that reaches retained paths its tags do not give raises
-  # a pinned ArgumentError there (M6-2's review).
-  #
-  # The review after Milestone 6 (c4-api-fuzz-1): a state a plain swap hands to a program
-  # that declares a retained path the state lacks, a tag, a timer that has not run, a
-  # member a block's new version adds, at any depth, an element's among them, keeps
-  # nothing there: the path starts at its initial value, the cold env's, as `instance/2`
-  # starts a path its image lacks, where until then it was taken as nil or raised.
+  # program `instance/1` checked and the host then edited by hand is trusted (decision
+  # 194), and a warm restart that reaches retained paths its tags do not give raises a
+  # pinned ArgumentError there. A retained path the state lacks, which a plain swap's
+  # program may declare, a tag, a timer that has not run, a member a block's new version
+  # adds, at any depth, an element's among them, keeps nothing: the path starts at its
+  # initial value, the cold env's, as `instance/2` starts a path its image lacks.
   defp warm([path | paths], started, env, {tags, now} = at) when is_binary(path) do
     [name | members] = String.split(path, ".")
     {name, each} = each(name)
@@ -1426,13 +1421,11 @@ defmodule Logex.Runtime do
       |> Enum.zip_with(Tuple.to_list(started), &zipped(depth - 1, &1, &2, fun))
       |> List.to_tuple()
 
-  # Decision 273: a retained timer's `last` is the instance's `now`, at any depth. A member
-  # the state lacks, one a block's new version adds that a plain swap's state never held,
-  # starts at its cold value, `started`'s, as the review after Milestone 6 found
-  # (c4-api-fuzz-1), where `Map.update!/3` raised.
-  # Decision 690 (RV-36): one that lacks a member, which only a plain swap or a host's own
-  # state gives, keeps nothing and starts at its cold value, where the rest of the state
-  # kept it and every entry point then refused it.
+  # A retained timer's `last` is the instance's `now`, at any depth (decision 273). A
+  # member the state lacks, one a block's new version adds that a plain swap's state
+  # never held, starts at its cold value, `started`'s. A timer or a counter that lacks a
+  # member, which only a plain swap or a host's own state gives, keeps nothing and
+  # starts at its cold value (decision 690).
   defp rebased(%FbType{body: nil, members: members} = type, value, started, now),
     do: rebased_whole(holds_all?(type, members, value), type, value, started, now)
 
@@ -1651,9 +1644,8 @@ defmodule Logex.Runtime do
      )}
   end
 
-  # Each image instance's type by its name in the wiring, a map, where until the review
-  # after Milestone 6 (b2-resource-5) a search of the configuration's instances made a
-  # start quadratic in them.
+  # Each image instance's type by its name in the wiring, a map, so that a start is
+  # linear in the instances.
   defp restored({name, image}, {config, types}, {instances, dropped}),
     do: restored_as(Map.get(types, name), {name, image}, config, {instances, dropped})
 
@@ -1673,16 +1665,15 @@ defmodule Logex.Runtime do
      Enum.reverse(more, dropped)}
   end
 
-  # Decision 313's rule at a start from an image (the maintainer, 2026-10-30, restating
-  # decision 305): a `single` the image put back starts its trigger's last sample at the
-  # sample the image holds for it, so that a rise logic made after that sample fires once
-  # in the first cycle and one already seen does not; one the image holds no sample for,
-  # which only a host's own image lacks, at the value put back, so nothing fires
-  # (decision 319, confirmed by the maintainer, 2026-10-30). Since RV-3's review a task the
-  # image holds a sample of by its own name, which a round cut short before its step
-  # leaves (decision 350), starts at that one, and since the review of RV-10 only where the
-  # image holds its single's sample apart from it, as a task's own of that trigger always
-  # has beside it (`Logex.Image.laid_sample/3`, decision 425).
+  # Decision 313's rule at a start from an image: a `single` the image put back starts
+  # its trigger's last sample at the sample the image holds for it, so that a rise logic
+  # made after that sample fires once in the first cycle and one already seen does not;
+  # one the image holds no sample for, which only a host's own image lacks, at the value
+  # put back, so nothing fires (decision 319). A task the image holds a sample of by its
+  # own name, which a round cut short before its step leaves (decision 350), starts at
+  # that one, and only where the image holds its single's sample apart from it, as a
+  # task's own of that trigger always has beside it (`Logex.Image.laid_sample/3`,
+  # decision 425).
   defp put_back(
          %{last: _} = state,
          %Configuration.Task{single: single, name: name},
@@ -1721,17 +1712,15 @@ defmodule Logex.Runtime do
   @spec retained(t) :: image
   def retained(runtime), do: retained_image(retained_values(runtime))
 
-  # Decision 488 (RV-18): what the runner's period hands its writer, the resource's retained
-  # values picked out of it and nothing else, so that the hand-off, a copy into the
-  # writer's process, costs what is retained, not the plant's size: each retained global's
+  # What the runner's period hands its writer, the resource's retained values picked out
+  # of it and nothing else, so that the hand-off, a copy into the writer's process,
+  # costs what is retained, not the plant's size (decision 488): each retained global's
   # type and value, each instance whose program retains anything with the tags its
   # retained paths start from, the program types those instances run as the walk of a
   # retained path reads them, their code left out (`Logex.Image.schema/1`), and the
-  # triggers' samples; with one step for each global and instance declared. Where the
-  # runner sent the whole resource, every program's code and every instance's state, 36 ms
-  # of its own work a period for a program of 65,536 rungs that retains one bool, 91 ms
-  # for ten instances of it (RV-6's review). retained_image/1 makes the image retained/1
-  # gives from it, in the writer, within the write limit (decision 455).
+  # triggers' samples; with one step for each global and instance declared.
+  # retained_image/1 makes the image retained/1 gives from it, in the writer, within the
+  # write limit (decision 455).
   @doc false
   @spec retained_values(t) :: %{
           configuration: String.t(),
@@ -1777,13 +1766,12 @@ defmodule Logex.Runtime do
     }
   end
 
-  # Decision 313: each retained global that is a task's `single`, by name, to that task's
-  # last sample of it, the first such task's in declaration order. Since decision 350 a
-  # round a trip cut short leaves the sample of a task whose step it did not run as it was,
-  # so tasks that share a trigger may hold two; since RV-3's review each task whose last
-  # sample is not its trigger's entry is in the image by its own name too, which no global
-  # can have, so a start from it runs the task the cut left and no other, where until then
-  # it took the first task's for all and lost the rise or counted it twice.
+  # Each retained global that is a task's `single`, by name, to that task's last sample
+  # of it, the first such task's in declaration order (decision 313). A round a trip cut
+  # short leaves the sample of a task whose step it did not run as it was, so tasks that
+  # share a trigger may hold two (decision 350): each task whose last sample is not its
+  # trigger's entry is in the image by its own name too, which no global can have, so a
+  # start from it runs the task the cut left and no other.
   defp triggers(%Configuration{tasks: tasks, globals: globals}, states) do
     retained = for %Configuration.Global{retain: :retain, name: name} <- globals, do: name
     samples = Enum.flat_map(tasks, &trigger(&1, retained, states))
@@ -1829,15 +1817,15 @@ defmodule Logex.Runtime do
   end
 
   @doc false
-  # M4-3, decision 118: the cycle in steps, internal as edited/2 is, so that the wall-clock
-  # runner can read its clock between them and time each task's run; cycle/3 is exactly
-  # their composition. cycle_steps/3 is a cycle's first three steps, the clock moved on, the
-  # input image merged and every trigger sampled, and gives each run the cycle makes, in
-  # the order it makes them: each due timed task, `{:timed, task, run}`, and then, where
-  # any exists, the untimed instances, `{:untimed, task, run}`, under the continuous task's
-  # name or `:none` (decision 111). Each step is a pure function of the resource, read by
-  # no clock: cycle_step/2 runs one, giving its events in order, and cycle_outputs/1 is the
-  # output points after the last.
+  # The cycle in steps, internal as edited/2 is, so that the wall-clock runner can read
+  # its clock between them and time each task's run (decision 118); cycle/3 is exactly
+  # their composition. cycle_steps/3 is a cycle's first three steps, the clock moved on,
+  # the input image merged and every trigger sampled, and gives each run the cycle
+  # makes, in the order it makes them: each due timed task, `{:timed, task, run}`, and
+  # then, where any exists, the untimed instances, `{:untimed, task, run}`, under the
+  # continuous task's name or `:none` (decision 111). Each step is a pure function of
+  # the resource, read by no clock: cycle_step/2 runs one, giving its events in order,
+  # and cycle_outputs/1 is the output points after the last.
   @spec cycle_steps(t, non_neg_integer, values) :: {t, [step]}
   def cycle_steps(runtime, elapsed_ms, inputs) do
     %__MODULE__{now: now} = runtime = runtime!(runtime)
@@ -2070,12 +2058,10 @@ defmodule Logex.Runtime do
 
   defp input_kept(false, global, _runtime), do: started(global)
 
-  # `Logex.Configuration.initial/1`'s rule for a global `Logex.Configuration.check/1` has
-  # passed, so with none of its host checks, the resource's own: its starts and restarts
-  # read it, so that a restart costs what it did before the review after Milestone 6 gave
-  # initial/1 its checks (`located_array_test.exs` pins that cost), and since RV-3's review
-  # here, private, where it was `Logex.Configuration.started/1`, a public function no host
-  # needs.
+  # `Logex.Configuration.initial/1`'s rule for a global `Logex.Configuration.check/1`
+  # has passed, so with none of its host checks, the resource's own: its starts and
+  # restarts read it, so that a restart does not pay for those checks
+  # (`located_array_test.exs` pins that cost).
   defp started(%Configuration.Global{type: type, initial: nil}) when is_elementary(type),
     do: Declarations.zero(type)
 
@@ -2319,10 +2305,10 @@ defmodule Logex.Runtime do
         do: {name, value}
       )
 
-  # M5-11: an array var_input is kept whole where its value is one, as a state holds it.
-  # A state handed in is checked first (decision 171), so every value here fits; the test
-  # is the rule's total form, for `restart/2`'s states, which `call/4` checked as it took
-  # them, and kept (the review after Milestone 6, b2-resource-7).
+  # An array var_input is kept whole where its value is one, as a state holds it. A
+  # state handed in is checked first (decision 171), so every value here fits; the test
+  # is the rule's total form, for `restart/2`'s states, which `call/4` checked as it
+  # took them.
   defp kept_input?({:array, type, dims}, value),
     do: Logex.Array.held?(value, dims, &element_fits?(type, &1))
 
@@ -2334,21 +2320,22 @@ defmodule Logex.Runtime do
     do: raise(ArgumentError, "restart takes :cold or :warm, got: #{Logex.Lexer.inspected(mode)}")
 
   # The evaluator's scan is the host's `now` and `first` with the instance's block list,
-  # which holds for this one scan (OE-1), made a tree once here so that each `ons` looks its
-  # bit up: a walk of the list made the scan after a switch quadratic in the one-shots it
-  # blocks. A bit inside a function block instance is named by its path, `s1.edge`, and the
-  # tree holds it under its instance, so a `cal` hands its body only that instance's own
-  # (M2-5); and the program's tag table, where a `cal` finds its instance's type, named,
-  # with the program's one table of block types, where it finds the type (decision 53). A scan is what clears `switched`: the state then holds what this
+  # which holds for this one scan, made a tree once here so that each `ons` looks its
+  # bit up, where a walk of the list would make the scan after a switch quadratic in the
+  # one-shots it blocks. A bit inside a function block instance is named by its path,
+  # `s1.edge`, and the tree holds it under its instance, so a `cal` hands its body only
+  # that instance's own; and the program's tag table, where a `cal` finds its instance's
+  # type, named, with the program's one table of block types, where it finds the type
+  # (decision 53). A scan is what clears `switched`: the state then holds what this
   # program gave the host.
   #
-  # M2-5: a bit is blocked until its `ons` runs. A bit of the program's own rungs runs on
-  # this scan; one inside an instance runs only where a `cal` runs the instance's body, so
-  # the bits of an instance whose `cal` was false, or that no `cal` runs, stay in the list
-  # for the next scan, or the block would be used up unseen and the `ons` compare a changed
-  # rung against the bit the old one wrote: the false pulse decision 21 prevents. M3-5
-  # (decision 106): so too for a rung a jump skipped, in the program or in a body that ran,
-  # whose one-shots, counters and pulse timers did not run either.
+  # A bit is blocked until its `ons` runs. A bit of the program's own rungs runs on this
+  # scan; one inside an instance runs only where a `cal` runs the instance's body, so
+  # the bits of an instance whose `cal` was false, or that no `cal` runs, stay in the
+  # list for the next scan, or the block would be used up unseen and the `ons` compare a
+  # changed rung against the bit the old one wrote: the false pulse decision 21
+  # prevents. So too for a rung a jump skipped, in the program or in a body that ran,
+  # whose one-shots, counters and pulse timers did not run either (decision 106).
   defp run(
          %Instance{env: env, ons_blocked: blocked} = state,
          %Program{rungs: rungs, tags: tags, blocks: blocks, units: units, reals: reals} =
@@ -2452,12 +2439,12 @@ defmodule Logex.Runtime do
   defp as_list(list) when is_list(list), do: list
   defp as_list(_not_a_list), do: []
 
-  # The bits of the tree whose `ons` did not run, by their paths, sorted: those inside an
-  # instance whose body did not run, and since M3-5 those on a rung a jump skipped. Each
-  # `cal` that runs an instance's body records it in the env of the routine that runs it,
-  # under `@ran`, an atom, so no tag or member name can be it, and takes its body's record
-  # out of the instance's map (`called/5`); a skipped rung marks each edge memory it holds
-  # there too (held/3); this takes the program's out, so no state keeps one.
+  # The bits of the tree whose `ons` did not run, by their paths, sorted: those inside
+  # an instance whose body did not run, and those on a rung a jump skipped. Each `cal`
+  # that runs an instance's body records it in the env of the routine that runs it,
+  # under `@ran`, an atom, so no tag or member name can be it, and takes its body's
+  # record out of the instance's map (`called/5`); a skipped rung marks each edge memory
+  # it holds there too (held/3); this takes the program's out, so no state keeps one.
   defp unrun(tree, env) do
     {ran, env} = recorded(env)
     {Enum.sort(kept(tree, ran, "", [])), env}
@@ -2490,10 +2477,9 @@ defmodule Logex.Runtime do
   defp paths(inner, path, acc),
     do: Enum.reduce(inner, acc, fn {name, at}, acc -> paths(at, path <> "." <> name, acc) end)
 
-  # A var_output a hand-built env leaves out reads 0, as a contact reads it (M1-4). Since
-  # M5-11 an array var_output is given as a host is given an array, a list, a list of lists
-  # for more dimensions, where the program holds one (`arrays`), and every output as it
-  # was before arrays where it holds none.
+  # A var_output a hand-built env leaves out reads 0, as a contact reads it. An array
+  # var_output is given as a host is given an array, a list, a list of lists for more
+  # dimensions, where the program holds one (`arrays`).
   defp outputs(%Program{tags: tags, arrays: nil}, env),
     do:
       for(
@@ -2535,13 +2521,12 @@ defmodule Logex.Runtime do
   defp plant([instance | path], tree),
     do: Map.put(tree, instance, plant(path, as_map(Map.get(tree, instance))))
 
-  # The arguments, checked in order: program, state, the state's owner, scan, inputs.
-  # Decision 182: a program whose arithmetic computes in a destination that has no integer
-  # type, which only one edited by hand after it compiled holds, is refused a line each,
-  # and since decision 197 one whose units its tags do not give
-  # (`Logex.Program.edited_by_hand/1`), since decision 190 once, where the program is first
-  # handed in, `instance/1` here: the other entry points take the program's shape alone,
-  # so that a scan costs what it did before decision 182.
+  # The arguments, checked in order: program, state, the state's owner, scan, inputs. A
+  # program edited by hand after it compiled, whose arithmetic computes in a destination
+  # that has no integer type or whose units its tags do not give
+  # (`Logex.Program.edited_by_hand/1`, decisions 182 and 197), is refused once, where
+  # the program is first handed in, `instance/1` here (decision 190): the other entry
+  # points take the program's shape alone, so that a scan does not pay for the check.
   defp checked!(program) do
     program!(program)
     computable!(Program.edited_by_hand(program))
@@ -2564,15 +2549,13 @@ defmodule Logex.Runtime do
   defp computable!([]), do: :ok
   defp computable!(lines), do: raise(ArgumentError, Declarations.told(lines))
 
-  # The state a host hands in: its shape, then its values (decision 171). Decision 654
-  # (RV-35), and decision 690 (RV-36): a state that lacks a timer or a counter, or a member
-  # of one, is refused where it is run or written, `:needed`; `restart/3`, which starts
-  # every tag again, and `retained/2`, which only reads, take it, `:restarted` (decision
-  # 689), and since decision 716 an array of instances it lacks too.
-  # The review after Milestone 6 (a5-data-model-7): a map that names the struct but lacks
-  # one of its keys, as `Map.delete/2` makes one, or holds one more, is no state, refused
-  # as anything else that is no state is, before any field is read, where until then a
-  # field's absence escaped as a KeyError or a FunctionClauseError from inside.
+  # The state a host hands in: its shape, then its values (decision 171). A state that
+  # lacks a timer or a counter, or a member of one, is refused where it is run or
+  # written, `:needed` (decisions 654 and 690); `restart/3`, which starts every tag
+  # again, and `retained/2`, which only reads, take it, `:restarted` (decision 689), and
+  # an array of instances it lacks too (decision 716). A map that names the struct but
+  # lacks one of its keys, as `Map.delete/2` makes one, or holds one more, is no state,
+  # refused as anything else that is no state is, before any field is read.
   defp state!(%Instance{} = state, _program, _timers) when not is_whole_instance(state),
     do:
       raise(
@@ -2594,10 +2577,10 @@ defmodule Logex.Runtime do
         "state.env must be a map of tag names to values, got: #{Logex.Lexer.inspected(env)}"
       )
 
-  # M3-5's review: a record of a scan's own, under a key no tag can be, would change the
-  # run: a `:jump` skips rungs, a `:faults` entry is a fault no divisor met, and a `:ran`
-  # mark keeps a memory blocked. No scan leaves one, so a host's env holding one is a
-  # mistake, checked with the env's shape, before the clock and the owner.
+  # A record of a scan's own, under a key no tag can be, would change the run: a `:jump`
+  # skips rungs, a `:faults` entry is a fault no divisor met, and a `:ran` mark keeps a
+  # memory blocked. No scan leaves one, so a host's env holding one is a mistake,
+  # checked with the env's shape, before the clock and the owner.
   defp state!(%Instance{env: env}, _program, _timers)
        when is_map_key(env, @faults) or is_map_key(env, @jump) or is_map_key(env, @ran) or
               is_map_key(env, @open),
@@ -2686,18 +2669,18 @@ defmodule Logex.Runtime do
   defp named(nil), do: "an unnamed program"
   defp named(name), do: Logex.Lexer.quoted_text(name)
 
-  # Decision 171: no value outside its tag's type reaches a scan. An integer a state holds
-  # for a tag, or for a member of an instance it holds, at any depth, must fit the tag's or
-  # the member's type, as an input must (Logex.Declarations.fits?/2): 5000000000 in a dint
-  # is the host's mistake, refused where the state is handed in, after its owner, every
-  # value outside a line of one message in path order. Walked once, each tag of the
-  # program's table looked up in the state, a member of an instance by its type's members,
-  # a user block's type found in the program's one table of block types (decision 53), so
-  # the check is linear in the state, a guard a value that fits; the lines are sorted only
-  # when there are any. A value that is no integer, 37.5, nil or "x", is outside its type
-  # too, since decision 173 retired M1-4's reading of one for a state handed in; so is
-  # an instance's tag that holds no map, 5 or nil (decision 184), and a timer's `last` that
-  # is no integer (decision 186), or later than the instance's `now` (decision 188).
+  # No value outside its tag's type reaches a scan (decision 171). An integer a state
+  # holds for a tag, or for a member of an instance it holds, at any depth, must fit the
+  # tag's or the member's type, as an input must (Logex.Declarations.fits?/2):
+  # 5000000000 in a dint is the host's mistake, refused where the state is handed in,
+  # after its owner, every value outside a line of one message in path order. Walked
+  # once, each tag of the program's table looked up in the state, a member of an
+  # instance by its type's members, a user block's type found in the program's one table
+  # of block types (decision 53), so the check is linear in the state, a guard a value
+  # that fits; the lines are sorted only when there are any. Outside its type too is a
+  # value that is no integer, 37.5, nil or "x" (decision 173), an instance's tag that
+  # holds no map, 5 or nil (decision 184), and a timer's `last` that is no integer
+  # (decision 186), or later than the instance's `now` (decision 188).
   defp values!(%Instance{env: env, now: now} = state, %Program{} = program, timers) do
     %Program{tags: tags, blocks: blocks} = program
     fitted(misfits(env, tags, {as_map(blocks), now, timers}, [], []), state)
@@ -2729,20 +2712,18 @@ defmodule Logex.Runtime do
 
   defp present({:ok, value}, type, path, blocks, acc), do: of_type(type, value, path, blocks, acc)
 
-  # A user block's instance the state lacks, which a plain swap leaves, reads each member as
-  # one the state lacks: its scalars read 0 as a tag's do, and an array it holds, at any
-  # depth, is refused by its path, `mm.gs`, as a tag's is, where until RV-3's review a
-  # scan of its body raised a KeyError on the array.
+  # A user block's instance the state lacks, which a plain swap leaves, reads each
+  # member as one the state lacks: its scalars read 0 as a tag's do, and an array it
+  # holds, at any depth, is refused by its path, `mm.gs`, as a tag's is.
   defp present(:error, %FbType{body: %Program{}} = type, path, blocks, acc),
     do: of_type(type, %{}, path, blocks, acc)
 
   defp present(:error, {:block, _name} = type, path, blocks, acc),
     do: of_type(type, %{}, path, blocks, acc)
 
-  # Decision 654 (RV-35): a timer the state lacks is refused, where its preset read as 0
-  # and a `ton` was done at once, and since decision 690 (RV-36) a counter too, which was
-  # done at once the same way; at any depth, a block's instance the state lacks read
-  # through as above.
+  # A timer or a counter the state lacks is refused, since its preset would read as 0
+  # and it would be done at once (decisions 654 and 690); at any depth, a block's
+  # instance the state lacks read through as above.
   defp present(:error, %FbType{body: nil} = type, path, {_blocks, _now, :needed}, acc),
     do: lacking(FbType.rules(type), type, path, acc)
 
@@ -2869,11 +2850,11 @@ defmodule Logex.Runtime do
 
   defp built_in_held([], _map, _at, _blocks, [], acc), do: acc
 
-  # Decision 690 (RV-36): a timer's or a counter's map that lacks a member, a counter's
-  # held under a timer after a plain swap among them, where the timer was done at once.
-  # One that holds every member of its type is taken, whatever else it holds, a `ton`'s
-  # map under a `tof`, whose members are its own, among them, but an `rto`'s map under
-  # another timer, told by its `r` (decision 699).
+  # A timer's or a counter's map that lacks a member, a counter's held under a timer
+  # after a plain swap among them, which would be done at once (decision 690). One that
+  # holds every member of its type is taken, whatever else it holds, a `ton`'s map under
+  # a `tof`, whose members are its own, among them, but an `rto`'s map under another
+  # timer, told by its `r` (decision 699).
   defp built_in_held([], _map, {type, path}, {_blocks, _now, :needed}, lacked, acc),
     do: short(FbType.rules(type), type, {path, Enum.reverse(lacked)}, acc)
 
@@ -3017,9 +2998,9 @@ defmodule Logex.Runtime do
         path
       )
 
-  # RV-6 (decision 352): a path as a message names it, an element of an array on it kept as
-  # its array's name and its index until a message needs its name, so that the check of a
-  # state that fits, at every scan of a cycle (decision 174), builds no element's name.
+  # A path as a message names it, an element of an array on it kept as its array's name
+  # and its index until a message needs its name, so that the check of a state that
+  # fits, at every scan of a cycle, builds no element's name (decision 352).
   defp pathed(path), do: Enum.map_join(Enum.reverse(path), ".", &part/1)
 
   defp part({array, index}), do: Logex.Array.name(array, index)
@@ -3531,10 +3512,9 @@ defmodule Logex.Runtime do
   defp shown(_kind, value), do: Logex.Lexer.shown_number(value)
 
   # A key is quoted as a name when the lexer reads it as one name, so `t1.dn` reads as
-  # written, and since M5-13's review so does an element, `tb[9]`, as a misfit names it,
-  # and anything else is shown as the host gave it, `"tb[1, 1]"`.
-  # Decision 613: a key past 4,096 bytes is cut where a message quotes it, never lexed for
-  # its quoting.
+  # written, and so does an element, `tb[9]`, as a misfit names it, and anything else is
+  # shown as the host gave it, `"tb[1, 1]"`. A key past 4,096 bytes is cut where a
+  # message quotes it, never lexed for its quoting (decision 613).
   defp label(key) when byte_size(key) > @longest_text, do: Logex.Lexer.quoted_text(key)
   defp label(key), do: labelled(Logex.Lexer.tokenize(key), key)
 
@@ -3543,9 +3523,8 @@ defmodule Logex.Runtime do
 
   defp on_line(%Tag{line: nil}), do: ""
 
-  # Decision 586 (RV-32): a line through the one cut, a long one's start and count, and
-  # one a program edited by hand gives that is no integer as `inspect/1` shows it, where
-  # a tuple raised `Protocol.UndefinedError` out of the refusal (decision 612).
+  # A line through the one cut, a long one's start and count, and one a program edited
+  # by hand gives that is no integer as `inspect/1` shows it (decisions 586 and 612).
   defp on_line(%Tag{line: line}), do: " (declared on line #{Logex.Lexer.inspected(line)})"
 
   # The configuration, checked again: check/1 raises the host's mistakes itself, and a
@@ -3831,14 +3810,13 @@ defmodule Logex.Runtime do
           "got: #{Logex.Lexer.inspected(inputs)}"
       )
 
-  # Decision 384 (the maintainer, 2026-11-01): an element of a located array of input
-  # points a host names by numbers otherwise than as its subscripts' values, `temps[03]`,
-  # is the point of their values, `temps[3]` (`Logex.Name.by_value/1`), as `put_inputs/3`
-  # reads an array var_input's element, where until RV-10 it was no input point; each such
-  # key is told by `point_problem/3` only where it names no point as written, so that a
-  # cycle of points named as their values pays one clause for it, and is set under the
-  # point's own name, two keys that name one point a line each, in key order
-  # (decision 426).
+  # An element of a located array of input points a host names by numbers otherwise than
+  # as its subscripts' values, `temps[03]`, is the point of their values, `temps[3]`
+  # (`Logex.Name.by_value/1`), as `put_inputs/3` reads an array var_input's element
+  # (decision 384); each such key is told by `point_problem/3` only where it names no
+  # point as written, so that a cycle of points named as their values pays one clause
+  # for it, and is set under the point's own name, two keys that name one point a line
+  # each, in key order (decision 426).
   defp by_values([], inputs, _wiring), do: {[], inputs, %{}}
 
   defp by_values(problems, inputs, wiring) do
@@ -3877,14 +3855,11 @@ defmodule Logex.Runtime do
     Declarations.a_type(global.type) <> global_line(global)
   end
 
-  # Decision 241, as decision 229 has it for a program: one call sets a located array of
-  # input points whole or by its elements, never both, a line an array, in name order,
-  # looked at once every input is a point, and only where a located array is, so that a
-  # configuration of none cycles in what it did.
-  #
-  # Since the review of RV-10 an element a key named by numbers otherwise than as its
-  # subscripts' values (decision 384) is told by that key, as the host wrote it, `inputs
-  # \`temps\` and \`temps[03]\``, where until then it was told by its point's name.
+  # One call sets a located array of input points whole or by its elements, never both,
+  # a line an array, in name order (decision 241, as decision 229 has it for a program),
+  # looked at once every input is a point, and only where a located array is. An element
+  # a key named by numbers otherwise than as its subscripts' values (decision 384) is
+  # told by that key, as the host wrote it, `inputs \`temps\` and \`temps[03]\``.
   defp whole_clashes(%{located: located, elements: elements, globals: globals}, inputs, written),
     do:
       for(
@@ -3956,16 +3931,13 @@ defmodule Logex.Runtime do
     %{globals | array => Logex.Array.from_list(list, dims, &as_real(real_type(type), &1))}
   end
 
-  # A write in place copies the tuple of each dimension it passes through, the sum of the
-  # array's sizes in words, all n of a one-dimensional array's, which the BEAM counts as
-  # about one reduction; one pass builds the array again, some 3n reductions. So up to 16
-  # elements are written in place, copying up to 16 times the array's words, and more are
-  # laid over it in one pass: a cycle setting k of n elements costs at most about 16n words
-  # copied in place, or one pass of n, and k more (M5-13's review; at 16 by decision 713).
-  # Measured on an `int[65536]` in a process that drops each cycle's runtime, as a runner
-  # does: one element 0.4 ms a cycle, 16 in place 4.1 ms and 17 in one pass 6.1 ms, so
-  # that in place stays the cheaper up to about 24 elements; on an `int[256,256]`, whose
-  # write copies 512 words, 16 in place 0.24 ms and 129 in one pass 9 ms (decision 713).
+  # A write in place copies the tuple of each dimension it passes through, the sum of
+  # the array's sizes in words, all n of a one-dimensional array's, which the BEAM
+  # counts as about one reduction; one pass builds the array again, some 3n reductions.
+  # So up to 16 elements are written in place, and more are laid over it in one pass: a
+  # cycle setting k of n elements costs at most about 16n words copied in place, or one
+  # pass of n, and k more. Measured, in place stays the cheaper up to about 24 elements
+  # of an `int[65536]` (decision 713).
   defp placed(value, set, _array, _wiring) when length(set) <= 16,
     do:
       Enum.reduce(set, value, fn {index, _offset, v}, value ->
@@ -4111,12 +4083,10 @@ defmodule Logex.Runtime do
   defp output_element(outputs, key), do: List.keyfind(outputs, key, 0)
 
   # An element its array does not hold, as written, of a located array of input points.
-  # Since the review of RV-10 an element of a located array of output points named by
-  # numbers otherwise than as its subscripts' values, `lamps[02]`, is told it is that
-  # output point, as `lamps[2]` is, and a name that is no point is offered the point
-  # nearest its subscripts' values, `Temps[03]` `temps[3]`, each told by the host's own
-  # key (decision 384), where until then they were told as no point and offered the
-  # nearest text.
+  # An element of a located array of output points named by numbers otherwise than as
+  # its subscripts' values, `lamps[02]`, is told it is that output point, as `lamps[2]`
+  # is, and a name that is no point is offered the point nearest its subscripts' values,
+  # `Temps[03]` `temps[3]`, each told by the host's own key (decision 384).
   defp element_output(nil, key, {array, runtime}),
     do: unheld(located_array(runtime.wiring.located, array), key, {array, runtime})
 
@@ -4197,21 +4167,19 @@ defmodule Logex.Runtime do
   defp kind_of(:error, false, false), do: :none
 
   # Step 3: each trigger sampled once, after the input image is merged and before any
-  # scan, so a trigger logic writes takes effect in the next cycle (M2-6); and the due
-  # tasks, in the order they run: priority, then the earlier due time, then the order the
+  # scan, so a trigger logic writes takes effect in the next cycle; and the due tasks,
+  # in the order they run: priority, then the earlier due time, then the order the
   # configuration declares them. An event task's due time is the cycle's `now`, the edge
   # being seen in this cycle; a periodic run's is its due time. A task with both that
   # samples 1 skips the due times that have come, moving its next one past `now` on its
   # phase, and counts none of them (decisions 39 and 51).
   #
-  # Decision 350 (the maintainer, 2026-11-01): a trigger's rising edge, the sample that
-  # makes its task run, stands as its last sample only once the step that runs the task
-  # has run, the step carrying it, so that a round a trip stops before that step leaves the
-  # last sample as it was and the task runs on the next cycle that samples the rise, a warm
-  # restart's first among them (decisions 305 and 313), where until then every sample stood
-  # before any step ran. Every other sample stands at once, a fall's and a periodic run's
-  # among them (decision 375 for a task with an interval too, whose periodic run while its
-  # trigger samples 0 holds nothing back): holding a 0 back would lose the next rise.
+  # A trigger's rising edge, the sample that makes its task run, stands as its last
+  # sample only once the step that runs the task has run, the step carrying it, so that
+  # a round a trip stops before that step leaves the last sample as it was and the task
+  # runs on the next cycle that samples the rise, a warm restart's first among them
+  # (decisions 305, 313 and 350). Every other sample stands at once, a fall's and a
+  # periodic run's among them (decision 375): holding a 0 back would lose the next rise.
   defp due(%__MODULE__{now: now, globals: globals, tasks: states, wiring: %{tasks: tasks}} = rt) do
     {due, states} =
       Enum.flat_map_reduce(tasks, states, fn {name, trigger, priority, index, _} = task, states ->
@@ -4364,31 +4332,29 @@ defmodule Logex.Runtime do
     do: %{globals | array => Logex.Array.put(Map.fetch!(globals, array), index, value)}
 
   # The globals an instance's connections copy in, each checked against its own type
-  # before the copy-in, whose var_input it may widen into (decision 159), so that a value a
-  # host left in a runtime it built is refused where its global is narrower than the
-  # var_input it fills, as it is where the two are one type (decision 171, M5-3's review):
-  # a line each, in name order, a global read twice told once.
-  #
-  # Since RV-33's review (F4) its misfits are thrown to the step that runs the instance,
-  # `cycle_step/2`, the one caller of `scanned/3`, which tells them with its
-  # var_externals' misfits as one list; a restart's check of the var_externals alone
-  # (attached/3) refuses its own itself (read_fitted/1).
+  # before the copy-in, whose var_input it may widen into (decision 159), so that a
+  # value a host left in a runtime it built is refused where its global is narrower than
+  # the var_input it fills, as it is where the two are one type (decision 171): a line
+  # each, in name order, a global read twice told once. Its misfits are thrown to the
+  # step that runs the instance, `cycle_step/2`, the one caller of `scanned/3`, which
+  # tells them with its var_externals' misfits as one list; a restart's check of the
+  # var_externals alone (attached/3) refuses its own itself (read_fitted/1).
   defp read_in!(copy_in, globals, declared),
     do: thrown(Enum.reduce(copy_in, [], &misread(&1, globals, declared, &2)))
 
   defp thrown([]), do: :ok
   defp thrown(lines), do: throw({__MODULE__, :misread, lines})
 
-  # The review after Milestone 6 (b2-resource-6): a var_external's global, merged into its
-  # instance's state, is checked with it inside call/4, where a misfit was told as the
-  # state's, `state.env holds`, a place the host never wrote. A step refused is told
-  # instead, where a var_external's global of an instance it runs does not fit its own
-  # type, by that global, `runtime.globals holds`, with every line of a copy-in's refusal
-  # (read!/3), and otherwise as it was refused. Read only where a step is refused, so that
-  # a step pays nothing for it; only a host gives a global a misfit, never a scan, so the
-  # runtime the step was given holds it. Decision 515 (c), RV-24: each clause of
-  # externals_told/3 raises itself, called from the step's rescue, where a function between
-  # them that only called it read to Dialyzer as one with no local return.
+  # A var_external's global, merged into its instance's state, is checked with it inside
+  # call/4, which would tell a misfit as the state's, a place the host never wrote. So a
+  # step refused is told instead, where a var_external's global of an instance it runs
+  # does not fit its own type, by that global, `runtime.globals holds`, with every line
+  # of a copy-in's refusal (read!/3), and otherwise as it was refused. Read only where a
+  # step is refused, so that a step pays nothing for it; only a host gives a global a
+  # misfit, never a scan, so the runtime the step was given holds it. Each clause of
+  # externals_told/3 raises itself, called from the step's rescue: Dialyzer reads a
+  # function between them that only called it as one with no local return (decision 515
+  # (c)).
   defp misfit_externals(%__MODULE__{wiring: wiring, globals: globals}, instances),
     do:
       Enum.reduce(instances, [], fn name, acc ->
@@ -4401,11 +4367,8 @@ defmodule Logex.Runtime do
   defp externals_told(lines, _refused, _stacktrace),
     do: raise(ArgumentError, globals_told(lines, 0))
 
-  # RV-33's review (F4): a copy-in's misfits are thrown to the step whole, every line made
-  # where its hundred were told, and told with the var_externals' as one list, each global
-  # once, the first hundred and a count of the rest, where the step read back the count of
-  # the copy-in's refusal from its text and counted a global past that hundred twice, once
-  # in the count and once among the var_externals' lines.
+  # A copy-in's misfits are thrown to the step whole, and told with the var_externals'
+  # as one list, each global once, the first hundred and a count of the rest.
   defp misread_told(lines), do: raise(ArgumentError, globals_told(lines, 0))
 
   defp externals_fit([], _globals, _declared, acc), do: acc
@@ -4498,9 +4461,8 @@ defmodule Logex.Runtime do
   defp array_out(to, value, dims),
     do: Logex.Array.from_flat(Enum.map(Logex.Array.to_flat(value, dims), &as_real(to, &1)), dims)
 
-  # An access path: one name token to the lexer, as `m1.t1.acc` is.
-  # A path string!/1 has passed (decision 515 (c), RV-24: Dialyzer found the clause that
-  # refused a path no string unreachable, every caller checking it first).
+  # An access path: one name token to the lexer, as `m1.t1.acc` is. A path string!/1 has
+  # passed.
   defp path!(path), do: path_lexed(Logex.Lexer.tokenize(path), path)
 
   defp string!(path) when is_binary(path), do: path
@@ -4551,19 +4513,17 @@ defmodule Logex.Runtime do
   defp at_path(:error, :error, {head, _rest, _path}, runtime),
     do: raise(ArgumentError, unknown_head(kind(runtime, head), head, runtime))
 
-  # RV-3's review: a part that is a number, `m1.0`, is a bit number too, as the lexer reads
-  # `status.3`, told as `m1.[0]` is, where until then the program was said to declare no
-  # `0`.
+  # A part that is a number, `m1.0`, is a bit number too, as the lexer reads `status.3`,
+  # told as `m1.[0]` is.
   defp bit_number(nil, tag), do: numbered(Logex.Name.subscript(tag))
   defp bit_number(bit, _tag), do: bit
 
   defp numbered({:literal, _n} = bit), do: bit
   defp numbered({:tag, _name}), do: nil
 
-  # The review after Milestone 6 (b2-resource-9): `m1.[0]`, which the lexer reads as a
-  # bit of `m1`, a bit number in brackets (`Logex.Name.bracketed/1`), and since RV-3's
-  # review `m1.0`, names no tag of the instance, which has no bits, where until then it was
-  # told the program declares no ``, or since RV-2 no `[0]`, a tag of no name.
+  # `m1.[0]`, which the lexer reads as a bit of `m1`, a bit number in brackets
+  # (`Logex.Name.bracketed/1`), and `m1.0` name no tag of the instance, which has no
+  # bits.
   defp instance_part(nil, program, {_head, tag, _members, _path} = at, runtime),
     do: tag_at(Logex.Name.element(tag), program, at, runtime)
 
@@ -4652,9 +4612,9 @@ defmodule Logex.Runtime do
         "#{shown_path(path)} goes too deep: #{shown_path(head <> "." <> tag)} is an element, which has no members"
       )
 
-  # Decision 515 (c), RV-24: the refusals of a name no tag is and of an instance named
-  # whole raised here, in the words in_program/4 and in_block/5 give them, where this
-  # called each only to raise (Dialyzer's "will never return").
+  # The refusals of a name no tag is and of an instance named whole raised here, in the
+  # words in_program/4 and in_block/5 give them: a call of each only to raise is
+  # Dialyzer's "will never return" (decision 515 (c)).
   defp element_tag(:error, {array, _subscripts}, {head, _tag}, {program, _runtime}),
     do: raise(ArgumentError, undeclared(head, array, program))
 
@@ -4938,25 +4898,23 @@ defmodule Logex.Runtime do
     {Enum.any?(powers), env}
   end
 
-  # M5-9 (decisions 153 and 160): an instruction whose bit's number, held in a tag, is
-  # outside its word's bits when it reads or writes the bit does nothing: it writes nothing
-  # and passes no power, the rest of the rung running on that power, and the scan finishes.
-  # The read or write that meets the number throws it (bit_mask/3), an instruction's clause
-  # never seeing it, and the fault is recorded in the routine's env under `@faults`, as a
-  # zero divisor is, major, and placed when the routine is done (faulted/2, raised/4). The
-  # catch is the instruction's own, so a body's instruction is caught in the body, and a
-  # `cal` whose operand is out of range does nothing, its body's run dropped, as Logix's
-  # JSR whose parameter is out of bounds aborts (1756-PM014O p.9).
+  # An instruction whose bit's number, held in a tag, is outside its word's bits when it
+  # reads or writes the bit does nothing: it writes nothing and passes no power, the
+  # rest of the rung running on that power, and the scan finishes (decisions 153 and
+  # 160). So for an element a tag subscripts, `weights[slot]`, whose subscript is
+  # outside its dimension where it is read or written, and a bit of one, its element's
+  # subscripts checked first. The read or write that meets the number throws it
+  # (bit_mask/3), an instruction's clause never seeing it, and the fault is recorded in
+  # the routine's env under `@faults`, as a zero divisor is, major, and placed when the
+  # routine is done (faulted/2, raised/4). The catch is the instruction's own, so a
+  # body's instruction is caught in the body, and a `cal` whose operand is out of range
+  # does nothing, its body's run dropped, as Logix's JSR whose parameter is out of
+  # bounds aborts (1756-PM014O p.9).
   #
-  # A catch costs a reduction, so only an instruction that may throw has one: one with such
-  # a bit among its first three operands, all any instruction but `cal` has, told from the
-  # rest by its clause's head, and every `cal`, whose formals are any number. Any other
-  # instruction runs as it did before M5-9.
-  #
-  # M5-12 (decision 153): so for an element a tag subscripts, `weights[slot]`, whose
-  # subscript is outside its dimension where it is read or written, and a bit of one, its
-  # element's subscripts checked first, an instruction with one among its first three
-  # operands told by its clause's head too, so that a program with none runs as before.
+  # A catch costs a reduction, so only an instruction that may throw has one: one with
+  # such a bit or element among its first three operands, all any instruction but `cal`
+  # has, told from the rest by its clause's head, and every `cal`, whose formals are any
+  # number.
   defp element({_, _, [{:bit_at, _, _, _, _, _} | _]} = instruction, acc, scan) do
     evaluate(instruction, acc, scan)
   catch
@@ -5101,11 +5059,11 @@ defmodule Logex.Runtime do
       {false,
        Map.put(env, @faults, [{kind, symbol, line, read} | as_list(Map.get(env, @faults))])}
 
-  # One instruction: `(instruction, {power_flow, env}, %Scan{})` to `{power_flow, env}`, a
-  # clause for an energised rung and one for a de-energised one (CLAUDE.md). An operand is
-  # `{:name, _, tag}`, `{:int_lit, _, value}` or, since M1-6, `{:member, _, path}`, and since
-  # decision 202 a literal with its spelling, `{:int_lit, _, value, spelling}`; read/2 takes
-  # each and write/3 every tag, so no instruction clause cares which it got.
+  # One instruction: `(instruction, {power_flow, env}, %Scan{})` to `{power_flow, env}`,
+  # a clause for an energised rung and one for a de-energised one (CLAUDE.md). An
+  # operand is `{:name, _, tag}`, `{:int_lit, _, value}`, `{:member, _, path}`, or a
+  # literal with its spelling, `{:int_lit, _, value, spelling}` (decision 202); read/2
+  # takes each and write/3 every tag, so no instruction clause cares which it got.
   defp evaluate({:xic, _, [operand]}, {true, env}, _scan) do
     {closed?(read(env, operand)), env}
   end
@@ -5162,15 +5120,15 @@ defmodule Logex.Runtime do
     {false, env}
   end
 
-  # The one-shot on the rung condition (docs/naming.md, `ons`): power for the one scan in
-  # which the power reaching it rises. The storage bit holds the power it received last
-  # scan, read as a contact reads a bit. On an instance's first scan it passes none,
-  # whatever the storage bit holds: the conventional ONS's "set to true to prevent an
-  # invalid trigger during the first scan", read from the scan rather than set by a
-  # prescan (PLAN.md M1-6, decision 3). One whose bit is in `scan.ons_blocked` passes none
-  # in the same way, on the scan after an online edit's switch that runs it (OE-1,
-  # decision 32): it still writes its bit, which the edit never does, so no rung that
-  # reads the bit sees a write that no logic made.
+  # The one-shot on the rung condition (docs/naming.md, `ons`): power for the one scan
+  # in which the power reaching it rises. The storage bit holds the power it received
+  # last scan, read as a contact reads a bit. On an instance's first scan it passes
+  # none, whatever the storage bit holds: the conventional ONS's "set to true to prevent
+  # an invalid trigger during the first scan", read from the scan rather than set by a
+  # prescan (decision 3). One whose bit is in `scan.ons_blocked` passes none in the same
+  # way, on the scan after an online edit's switch that runs it (decision 32): it still
+  # writes its bit, which the edit never does, so no rung that reads the bit sees a
+  # write that no logic made.
   defp evaluate({:ons, _, [storage]}, {true, env}, %Scan{first: first, ons_blocked: blocked}) do
     {not first and not blocked?(storage, blocked) and not closed?(read(env, storage)),
      write(env, storage, 1)}
@@ -5180,15 +5138,16 @@ defmodule Logex.Runtime do
     {false, write(env, storage, 0)}
   end
 
-  # M3-4: the pulse coils (docs/naming.md, `osr` and `osf`; decisions 80, 100 to 102), IEC's
-  # transition-sensing coils in the conventional set's form: the storage bit holds the power
-  # the coil received at its last run, read as a contact reads a bit, as an `ons`'s does,
-  # and the pulse bit is set for the one run on which that power rises, for `osr`, or falls,
-  # for `osf`, and cleared at every other, IEC's variable "ON from one evaluation of this
-  # element to the next". Never on an instance's first scan, nor where an online edit's
-  # block list holds the storage bit, as for `ons` (decisions 21 and 69). Each run writes
-  # the pulse bit, then the storage bit, and passes on the power it received, IEC's "always
-  # copied to the right link". `osf`'s edge is seen by its de-energised run.
+  # The pulse coils (docs/naming.md, `osr` and `osf`; decisions 80, 100 to 102), IEC's
+  # transition-sensing coils in the conventional set's form: the storage bit holds the
+  # power the coil received at its last run, read as a contact reads a bit, as an
+  # `ons`'s does, and the pulse bit is set for the one run on which that power rises,
+  # for `osr`, or falls, for `osf`, and cleared at every other, IEC's variable "ON from
+  # one evaluation of this element to the next". Never on an instance's first scan, nor
+  # where an online edit's block list holds the storage bit, as for `ons` (decisions 21
+  # and 69). Each run writes the pulse bit, then the storage bit, and passes on the
+  # power it received, IEC's "always copied to the right link". `osf`'s edge is seen by
+  # its de-energised run.
   defp evaluate({:osr, _, [storage, pulse]}, {true, env}, %Scan{} = scan) do
     rose = edge?(storage, scan) and not closed?(read(env, storage))
     {true, env |> write(pulse, one(rose)) |> write(storage, 1)}
@@ -5222,20 +5181,18 @@ defmodule Logex.Runtime do
     {false, env}
   end
 
-  # M3-3: `add`, `sub` and `mul` (docs/naming.md; IEC's ADD, SUB and MUL; decisions 98 and
+  # `add`, `sub` and `mul` (docs/naming.md; IEC's ADD, SUB and MUL; decisions 98 and
   # 146). Rung power is IEC's EN, and the power out its ENO. Energised, both sources are
   # read, the result computed exactly, on Elixir's integers, and wrapped into the
-  # destination's type, its low bits kept, in two's complement for a signed type (M5-2,
-  # superseding decision 77's saturation; since M5-4 every width, the type type_at/2 finds,
-  # decision 147), then written: the power out is true, or false on the scan where the
-  # result left the type, 2147483647 + 1 giving -2147483648 in a dint and 127 + 1 -128 in an
-  # sint, with no fault, so no value outside its type ever reaches a state. The sources are read before the write, so the destination may be
-  # one of them, `add total flow total`. De-energised, nothing is written and no
-  # power passes, as `move`. No source a hand-built env holds outside its type reaches a
-  # scan, nor since decision 173 one that is no integer: the state is refused where it is
-  # handed in (decision 171), superseding M5-2's provisional reading, computed exactly and
-  # then wrapped; nor since decision 184 an instance that is no map, nor since decision
-  # 182 a program whose destination has no integer type.
+  # destination's type, the one type_at/2 finds (decision 147), its low bits kept, in
+  # two's complement for a signed type, then written: the power out is true, or false on
+  # the scan where the result left the type, 2147483647 + 1 giving -2147483648 in a dint
+  # and 127 + 1 -128 in an sint, with no fault, so no value outside its type ever
+  # reaches a state. The sources are read before the write, so the destination may be
+  # one of them, `add total flow total`. De-energised, nothing is written and no power
+  # passes, as `move`. No source outside its type, and no destination of no integer
+  # type, reaches a scan: the state and the program are refused where they are handed in
+  # (decisions 171, 173, 182 and 184).
   defp evaluate({op, line, [a, b, destination]}, {true, env}, scan) when op in @sums do
     {power, value} =
       wrapped(
@@ -5300,15 +5257,15 @@ defmodule Logex.Runtime do
     {false, env}
   end
 
-  # M5-8: the 76 bit-string conversions, `byte_to_word`, `word_to_int`, `int_to_word` and
-  # the rest (docs/naming.md's two family stanzas; IEC's Tables 24 and 25; decision 148),
+  # The 76 bit-string conversions, `byte_to_word`, `word_to_int`, `int_to_word` and the
+  # rest (docs/naming.md's two family stanzas; IEC's Tables 24 and 25; decision 148),
   # each a binary transfer, never a sign extension: energised, the source's bits in its
-  # `from` type's width, its two's-complement pattern for an integer, are stored into the
-  # rightmost bits of the destination, 0 filling on the left where it is wider and the
-  # rightmost bits kept where it is narrower, a signed destination reading its top bit as
-  # the sign: `int_to_dword` of -1 is 16#0000ffff and `word_to_int` of 16#ffff -1. A binary
-  # transfer is defined for every value, so its power out is its power in (decision 204).
-  # De-energised, nothing is written and no power passes, as `move`.
+  # `from` type's width, its two's-complement pattern for an integer, are stored into
+  # the rightmost bits of the destination, 0 filling on the left where it is wider and
+  # the rightmost bits kept where it is narrower, a signed destination reading its top
+  # bit as the sign: `int_to_dword` of -1 is 16#0000ffff and `word_to_int` of 16#ffff
+  # -1. A binary transfer is defined for every value, so its power out is its power in
+  # (decision 204). De-energised, nothing is written and no power passes, as `move`.
   defp evaluate({op, _, [source, destination]}, {true, env}, _scan)
        when is_map_key(@transfers, op) do
     {from, to} = :erlang.map_get(op, @transfers)
@@ -5382,12 +5339,12 @@ defmodule Logex.Runtime do
     {false, env}
   end
 
-  # M5-8: `not` (IEC's NOT): each bit of the source inverted, so `not` of a byte
-  # 2#0000_1111 is 2#1111_0000 and of an int 0 is -1. Since decision 214 it computes in its
-  # source's type, IEC's typing of NOT, whose result is its input's type, and the result is
-  # then widened into the destination by Figure 11, by value: `not` of a bool 1 into a
-  # `word` is 16#0000, of a byte 16#0f into a word 16#00f0, and of a usint 5 into an int
-  # 250; a signed source, sign-extended, gives what the destination's width would.
+  # `not` (IEC's NOT): each bit of the source inverted, so `not` of a byte 2#0000_1111
+  # is 2#1111_0000 and of an int 0 is -1. It computes in its source's type, IEC's typing
+  # of NOT, whose result is its input's type, and the result is then widened into the
+  # destination by Figure 11, by value (decision 214): `not` of a bool 1 into a `word`
+  # is 16#0000, of a byte 16#0f into a word 16#00f0, and of a usint 5 into an int 250; a
+  # signed source, sign-extended, gives what the destination's width would.
   defp evaluate({:not, line, [source, destination]}, {true, env}, scan) do
     type = bits_at({:not, line}, destination, scan)
     value = Bitwise.bnot(integer(read(env, source)))
@@ -5398,17 +5355,17 @@ defmodule Logex.Runtime do
     {false, env}
   end
 
-  # M5-8: `shl`, `shr`, `rol` and `ror` (IEC's Table 30; decision 165). Energised, the
+  # `shl`, `shr`, `rol` and `ror` (IEC's Table 30; decision 165). Energised, the
   # source's bits in its own type's width, its two's-complement pattern for an integer,
   # are shifted by the count, 0 filling the end left empty, so `shr` of an int -2 by 1
-  # gives 32767, or rotated, circular within the width, the count taken modulo the width;
-  # a shift of the width or more gives 0. Since decision 214 the width is the source's,
-  # IEC's typing, whose OUT is IN's type, and the result is then widened into the
-  # destination by value, so `rol` of a byte into a word rotates within 8 bits; a literal
-  # source, judged by its slot, shifts in the destination's width. Each passes its power
-  # in, but for a count that is negative when the rung runs, which writes the source
-  # unshifted and passes no power, with no fault. De-energised, nothing is written and no
-  # power passes.
+  # gives 32767, or rotated, circular within the width, the count taken modulo the
+  # width; a shift of the width or more gives 0. The width is the source's, IEC's
+  # typing, whose OUT is IN's type, and the result is then widened into the destination
+  # by value, so `rol` of a byte into a word rotates within 8 bits (decision 214); a
+  # literal source, judged by its slot, shifts in the destination's width. Each passes
+  # its power in, but for a count that is negative when the rung runs, which writes the
+  # source unshifted and passes no power, with no fault. De-energised, nothing is
+  # written and no power passes.
   defp evaluate({op, line, [source, count, destination]}, {true, env}, scan)
        when op in @shifts do
     type = bits_at({op, line}, destination, scan)
@@ -5425,16 +5382,15 @@ defmodule Logex.Runtime do
 
   # The on-delay timer (docs/naming.md, `ton`; docs/organisation.md §4.6). Rung power is
   # its IN. `last` is the time this `ton` last ran, energised or not (decision 5), and
-  # energised, `.acc` gains `now - last`, unless `.en` shows it was not already enabled:
-  # timing starts at the scan that first sees the rung true, which adds nothing. `.acc`
-  # stays in 0..max(.pre, 0), so it never leaves a dint however long the gap, and `.dn` is
-  # set when it gets there. De-energised, `.acc .dn .tt .en` go to 0. `last` changes only
-  # here, so a timer that does not run (a frozen function block, M2-5) catches up when it
-  # next does. Since M5-6 a long timer, a `ton_ltime`, gains 1,000,000 ns of `.acc` for each
-  # millisecond, by its unit, and every timer below so too (unit/3, decision 197). The
-  # preset operand is not read: it is the timer's starting `.pre`, and logic
-  # may have written another. Nothing may follow a `ton` on its path (Logex.Compiler), so
-  # the power each clause hands on is never read; which it should be is not settled.
+  # energised, `.acc` gains `now - last`, in its type's unit (unit/3, decision 197),
+  # unless `.en` shows it was not already enabled: timing starts at the scan that first
+  # sees the rung true, which adds nothing. `.acc` stays in 0..max(.pre, 0), however
+  # long the gap, and `.dn` is set when it gets there. De-energised, `.acc .dn .tt .en`
+  # go to 0. `last` changes only here, so a timer that does not run (a frozen function
+  # block) catches up when it next does. The preset operand is not read: it is the
+  # timer's starting `.pre`, and logic may have written another. Nothing may follow a
+  # `ton` on its path (Logex.Compiler), so the power each clause hands on is never read;
+  # which it should be is not settled.
   defp evaluate(
          {:ton, _, [timer, _preset]},
          {true, env},
@@ -5456,25 +5412,26 @@ defmodule Logex.Runtime do
     {false, write(env, timer, reset(as_map(read(env, timer)), now))}
   end
 
-  # M3-2: the off-delay timer (docs/naming.md, `tof`; IEC's TOF). Rung power is its IN.
-  # Energised, `.dn` and `.en` are set and `.acc` and `.tt` go to 0. De-energised, the run
-  # after an energised one (`.en` 1) starts the delay, adding nothing, and each run while it
-  # runs (`.tt` 1) adds `now - last`, as a `ton`'s energised run does, `.acc` staying in
-  # 0..max(.pre, 0); at the limit `.dn` and `.tt` go to 0, so with a preset of 0 `.dn` drops
-  # on the falling edge's own scan. Otherwise it is at rest: `.dn` and `.tt` 0, and `.acc`
-  # where the delay left it. `.en` is 0 on every de-energised run, and `last` is stamped on
-  # every run, so a `tof` a frozen block holds catches up when it next runs (decision 8).
-  # Its falling edge is read from `.en`, and no first scan sees one (decisions 69 and 93):
-  # a fresh instance and a cold restart put `.en` at 0, and since decision 385 (the
-  # maintainer, 2026-11-01) a warm restart and a start from an image put every retained
-  # `tof` held on and not timing, `.en` 1 and `.tt` 0, at rest themselves, `.dn`, `.tt` and
-  # `.en` 0 and `.acc` kept, wherever it sits, on a rung a jump skips or in a block whose
-  # `cal` is false among them (`rebased_built_in/3`), so a retained `tof` held on at the
-  # outage stays off and no fan starts with nobody pressing anything, as a first scan's own
-  # clauses had it since decision 349 for the `tof`s that scan ran; one already in its delay
-  # at the outage, `.tt` 1, resumes it when it next runs, its `last` at the restart's `now`
-  # (decision 273). A scan pays nothing for it: it reads no `first`. Nothing may follow it
-  # on its path (decision 73).
+  # The off-delay timer (docs/naming.md, `tof`; IEC's TOF). Rung power is its IN.
+  # Energised, `.dn` and `.en` are set and `.acc` and `.tt` go to 0. De-energised, the
+  # run after an energised one (`.en` 1) starts the delay, adding nothing, and each run
+  # while it runs (`.tt` 1) adds `now - last`, as a `ton`'s energised run does, `.acc`
+  # staying in 0..max(.pre, 0); at the limit `.dn` and `.tt` go to 0, so with a preset
+  # of 0 `.dn` drops on the falling edge's own scan. Otherwise it is at rest: `.dn` and
+  # `.tt` 0, and `.acc` where the delay left it. `.en` is 0 on every de-energised run,
+  # and `last` is stamped on every run, so a `tof` a frozen block holds catches up when
+  # it next runs (decision 8).
+  #
+  # Its falling edge is read from `.en`, and no first scan sees one (decisions 69 and
+  # 93): a fresh instance and a cold restart put `.en` at 0, and a warm restart and a
+  # start from an image put every retained `tof` held on and not timing, `.en` 1 and
+  # `.tt` 0, at rest themselves, `.dn`, `.tt` and `.en` 0 and `.acc` kept, wherever it
+  # sits, on a rung a jump skips or in a block whose `cal` is false among them
+  # (`rebased_built_in/3`, decision 385), so a retained `tof` held on at the outage
+  # stays off and no fan starts with nobody pressing anything; one already in its delay
+  # at the outage, `.tt` 1, resumes it when it next runs, its `last` at the restart's
+  # `now` (decision 273). So a scan reads no `first` for it. Nothing may follow it on
+  # its path (decision 73).
   defp evaluate({:tof, _, [timer, _preset]}, {true, env}, %Scan{now: now}) do
     {true, write(env, timer, held_on(as_map(read(env, timer)), now))}
   end
@@ -5571,19 +5528,19 @@ defmodule Logex.Runtime do
      )}
   end
 
-  # M3-1: IEC's counters (docs/naming.md, `ctu`, `ctd` and `ctud`; decisions 67 to 71 and
-  # 84 to 86). Rung power is the count input of the side the mnemonic names, `cu` for a
+  # IEC's counters (docs/naming.md, `ctu`, `ctd` and `ctud`; decisions 67 to 71 and 84
+  # to 86). Rung power is the count input of the side the mnemonic names, `cu` for a
   # `ctu` and `cd` for a `ctd`, and each run is IEC's body for that side, over the
-  # instance's type, which the routine's tag table names: on a `ctu` or a `ctud`, `r` puts
-  # `cv` to 0; else on a `ctd` or a `ctud`, `ld` puts it to `pv`; either clears the flags;
-  # otherwise a rising edge of the side's input, its edge memory 0 from its last run,
-  # counts, never on the instance's first scan nor where the edit's block list holds the
-  # memory (decision 87), stopping at its type's limits, a dint's or since M5-5 a typed
-  # counter's, `ctu_int`'s 32767 (decision 158), with `ov` or `un` set, which stays
-  # until a reset or load. The memory then takes the rung's power, a reset or load keeping
-  # it as IEC's R_TRIG does (decision 70), and the outputs are set from `cv`. The preset
-  # operand is not read: it is the instance's starting `pv`. Nothing may follow a counter on
-  # its path (decision 73), so the power each clause hands on is never read.
+  # instance's type, which the routine's tag table names: on a `ctu` or a `ctud`, `r`
+  # puts `cv` to 0; else on a `ctd` or a `ctud`, `ld` puts it to `pv`; either clears the
+  # flags; otherwise a rising edge of the side's input, its edge memory 0 from its last
+  # run, counts, never on the instance's first scan nor where the edit's block list
+  # holds the memory (decision 87), stopping at its type's limits, a `ctu_int`'s 32767
+  # (decision 158), with `ov` or `un` set, which stays until a reset or load. The memory
+  # then takes the rung's power, a reset or load keeping it as IEC's R_TRIG does
+  # (decision 70), and the outputs are set from `cv`. The preset operand is not read: it
+  # is the instance's starting `pv`. Nothing may follow a counter on its path (decision
+  # 73), so the power each clause hands on is never read.
   defp evaluate({:ctu, _, [counter, _preset]}, {true, env}, scan) do
     {true, counted(env, counter, {:up, true}, scan)}
   end
@@ -5777,11 +5734,10 @@ defmodule Logex.Runtime do
 
   defp called(_not_a_block, _instance, _operands, env, _scan), do: env
 
-  # The map a body runs over: its instance's members. One a hand-built env left holding a
-  # record of the runtime's own, which no member can be, has it dropped, so the body runs
-  # as its text says, every member
-  # it holds inside its type (decisions 171 and 173), and a block's instance is a value
-  # (M3-5's review).
+  # The map a body runs over: its instance's members. One a hand-built env left holding
+  # a record of the runtime's own, which no member can be, has it dropped, so the body
+  # runs as its text says, every member it holds inside its type (decisions 171 and
+  # 173), and a block's instance is a value.
   defp members_of(instance), do: Map.drop(as_map(instance), @own_keys)
 
   # M2-5: an instance records that its body ran, with what its own body's `cal`s recorded,
@@ -6073,15 +6029,14 @@ defmodule Logex.Runtime do
 
   defp mask(width), do: Bitwise.bsl(1, width) - 1
 
-  # M5-4 (decision 147): the type an arithmetic instruction computes in, its destination's,
-  # a tag's in the routine's table or a member's of the built-in instance that holds it,
-  # by the one rule `Logex.Program.destination/2`, which the entry point where a program is
-  # first handed in has held to an integer type since decision 182, refusing a program
-  # edited by hand whose destination has none. Since decision 190 a program edited by hand
-  # after that check is trusted, not walked again; a scan that reaches such a destination
-  # raises a pinned `ArgumentError` at it, so that nothing else escapes (decision 194).
-  # The lookup is the one rule's own reading, made here with no tuple, so that a scan costs
-  # what it did before decision 182: a destination it does not take is handed to the rule,
+  # The type an arithmetic instruction computes in, its destination's (decision 147), a
+  # tag's in the routine's table or a member's of the built-in instance that holds it,
+  # by the one rule `Logex.Program.destination/2`, which the entry point where a program
+  # is first handed in holds to an integer type (decision 182). A program edited by hand
+  # after that check is trusted, not walked again (decision 190); a scan that reaches
+  # such a destination raises a pinned `ArgumentError` at it, so that nothing else
+  # escapes (decision 194). The lookup is the one rule's own reading, made here with no
+  # tuple, for a scan's cost: a destination it does not take is handed to the rule,
   # which says what it is, or, were the two ever to differ, the type the rule finds.
   defp type_at(at, {:name, _, name} = destination, %Scan{tags: tags}),
     do: tag_type(Map.get(tags, name), {at, destination, tags})
@@ -6104,10 +6059,10 @@ defmodule Logex.Runtime do
   defp element_tag(%Tag{type: {:array, type, _dims}} = tag), do: %{tag | type: type}
   defp element_tag(_no_array), do: nil
 
-  # M5-8: the type a bitwise instruction computes in, its destination's, an integer's or,
-  # since decision 155, a bit string's, and since decision 206 a bool's, by the one rule
-  # `Logex.Program.destination/3` reads as `:bitwise`, a bit's or a member's read there; a
-  # destination it does not take raises as type_at/3's does.
+  # The type a bitwise instruction computes in, its destination's, an integer's, a bit
+  # string's (decision 155) or a bool's (decision 206), by the one rule
+  # `Logex.Program.destination/3` reads as `:bitwise`, a bit's or a member's read there;
+  # a destination it does not take raises as type_at/3's does.
   defp bits_at(at, {:name, _, name} = destination, %Scan{tags: tags}),
     do: bits_type(Map.get(tags, name), {at, destination, tags})
 
@@ -6161,9 +6116,9 @@ defmodule Logex.Runtime do
 
   defp found_bits({:ok, from}, _source), do: from
 
-  # M5-15's review: a member of a user block's instance, or of an element of an array of
-  # them, which logic outside the block only reads, so that no destination's rule types
-  # it, in its own type, its block's in the program's one table (decision 53).
+  # A member of a user block's instance, or of an element of an array of them, which
+  # logic outside the block only reads, so that no destination's rule types it, in its
+  # own type, its block's in the program's one table (decision 53).
   defp found_bits({:error, {:instance, _instance, {:block, name}}}, {member, type, scan}),
     do: block_bits(:maps.get(name, scan.blocks, nil), member, type)
 
@@ -6233,10 +6188,10 @@ defmodule Logex.Runtime do
           ": the program was edited by hand after it was handed in and checked"
       )
 
-  # M5-8: a bit pattern into a type of the table, its low bits kept, read in two's
-  # complement for a signed type and as unsigned for an unsigned type and a bit string (a
-  # binary transfer, Ed 3 Tables 24 and 25), and since decision 206 for a bool, one bit,
-  # which a bitwise instruction computes in.
+  # A bit pattern into a type of the table, its low bits kept, read in two's complement
+  # for a signed type and as unsigned for an unsigned type and a bit string (a binary
+  # transfer, Ed 3 Tables 24 and 25), and for a bool, one bit, which a bitwise
+  # instruction computes in (decision 206).
   for %{type: type, kind: kind, width: width} <- Declarations.table(), kind != :real do
     defp transfer(unquote(type), pattern),
       do: low(unquote(Map.get(%{signed: :signed}, kind, :unsigned)), unquote(width), pattern)
@@ -6256,25 +6211,25 @@ defmodule Logex.Runtime do
   # Whatever a hand-built env left in a timer, a well-formed one comes back: a member it
   # leaves out reads 0, `.en` is read as a contact, and a `last` the env leaves out adds
   # nothing; every `.pre`, `.acc` and bit it holds is inside its type (decisions 171 and
-  # 173), and its `last` an integer (decision 186) no later than the instance's `now`
-  # (decision 188), so never later than the scan's. A negative `.acc`, which logic may write,
-  # counts from 0: it is floored before the time is added, not after.
+  # 173), and its `last` an integer no later than the scan's `now` (decisions 186 and
+  # 188). A negative `.acc`, which logic may write, counts from 0: it is floored before
+  # the time is added, not after.
   #
-  # M5-6 (decision 158): a timer's clock is the scan's `now` with what each millisecond adds
-  # to its `.acc`, its type's `per_ms` (Logex.FbType.rules/1): 1 for a timer counted in ms,
-  # and 1,000,000 for a long timer, counted in ns, whose resolution is so a millisecond,
-  # a preset that is no whole number of them reached at the next. `last` stays a time on
-  # the scan's clock, in ms.
+  # A timer's clock is the scan's `now` with what each millisecond adds to its `.acc`,
+  # its type's `per_ms` (Logex.FbType.rules/1, decision 158): 1 for a timer counted in
+  # ms, and 1,000,000 for a long timer, counted in ns, whose resolution is so a
+  # millisecond, a preset that is no whole number of them reached at the next. `last`
+  # stays a time on the scan's clock, in ms.
   #
-  # Decision 197: each timer's unit is settled when logex compiles, carried in the
-  # program's `units` and so in the scan's, the routine's own: each clause that reads a
-  # clock first matches `units: nil`, a routine with no timer of another unit, and passes
-  # 1 with no look-up, so a plain timer's run costs what it did before long timers; a
-  # routine holding a long timer looks each of its timers up here, one it leaves out, or
-  # a member, which only a program built by hand names, counting in ms. A unit that is no
-  # positive whole number, or units that are no map, which only a program edited by hand
-  # after its check holds, raise (decision 194). `now` and the unit are passed as two
-  # arguments, not a tuple, whose allocation the garbage collector counts.
+  # Each timer's unit is settled when logex compiles, carried in the program's `units`
+  # and so in the scan's, the routine's own (decision 197): each clause that reads a
+  # clock first matches `units: nil`, a routine with no timer of another unit, and
+  # passes 1 with no look-up; a routine holding a long timer looks each of its timers up
+  # here, one it leaves out, or a member, which only a program built by hand names,
+  # counting in ms. A unit that is no positive whole number, or units that are no map,
+  # which only a program edited by hand after its check holds, raise (decision 194).
+  # `now` and the unit are passed as two arguments, not a tuple, whose allocation the
+  # garbage collector counts.
   defp unit({:name, _, name} = timer, %Scan{units: units}, at) when is_map_key(units, name),
     do: unit_of(:erlang.map_get(name, units), {at, timer})
 
@@ -6576,12 +6531,11 @@ defmodule Logex.Runtime do
   defp read(_env, {:real_lit, _, value}), do: value
   defp read(_env, {:real_lit, _, value, _spelling}), do: value
 
-  # M5-11 (decision 151): an element of an array, its subscripts literal, which the
-  # compiler checked against its dimensions: one `elem/2` a dimension of the tuple its
-  # array holds, which every state handed in holds whole (values!/2).
-  # RV-6 (decision 352): in a routine that has opened an array, every element is read
-  # through the elements it wrote (opened/3); a routine that has opened none reads as it
-  # did, its guard the one look.
+  # An element of an array, its subscripts literal, which the compiler checked against
+  # its dimensions: one `elem/2` a dimension of the tuple its array holds, which every
+  # state handed in holds whole (values!/2, decision 151). In a routine that has opened
+  # an array, every element is read through the elements it wrote (opened/3, decision
+  # 352); a routine that has opened none pays its guard's one look.
   defp read(env, {:element, _, array, [i], _name}) when not is_map_key(env, @open),
     do: elem(:erlang.map_get(array, env), i)
 
@@ -6834,13 +6788,12 @@ defmodule Logex.Runtime do
   defp as_map(%{} = map), do: map
   defp as_map(_not_a_map), do: %{}
 
-  # M1-4: `xic` reads this and `xio` its negation, so the two are complementary by
+  # `xic` reads this and `xio` its negation, so the two are complementary by
   # construction, whatever the env holds. The compiler lets only a bool reach a contact,
-  # and since decisions 171 and 173 a state handed in holds only a bool's 0 or 1 there, so
+  # and a state handed in holds only a bool's 0 or 1 there (decisions 171 and 173), so
   # what reaches it is a 0, a 1, or a tag or member left out, which reads open. A number
-  # is read by value, nonzero closed (PLAN.md §5), a boolean as itself, nil open and
-  # anything else closed, M1-4's totality kept for what no check looks into. A member is
-  # read the same way (M1-6).
+  # is read by value, nonzero closed, a boolean as itself, nil open and anything else
+  # closed, for what no check looks into.
   defp closed?(value) when is_number(value), do: value != 0
   defp closed?(value) when value in [nil, false], do: false
   defp closed?(_value), do: true

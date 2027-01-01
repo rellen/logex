@@ -43,16 +43,15 @@ defmodule Logex.Runner.Outputs do
 
   defp wrote(false, name, _pid, _values, state), do: {:cont, {:ok, reached(state, name)}}
 
-  # Decision 348: each device's write has the idle watchdog and a poll period from its own
-  # start, on the runner's clock, and as long in real time, so that a device written after
-  # a slow one that answered in time is not cut short by it. Where the clock has moved
-  # since the refresh before the writes, so that the deadline it carried comes sooner than
-  # that, every device is renewed first, at the write's start: the one written hears its
-  # own deadline, and those written after it or not at all hear the runner well while it
-  # waits on a slow device in time. A write in the millisecond of the last refresh needs
-  # none, its deadline that refresh's. Since RV-4's review the renewal is one shared
-  # write every device reads (renew/2), where a refresh sent to every device at every
-  # write made a round's cost the square of its devices wherever writes take time.
+  # Each device's write has the idle watchdog and a poll period from its own start, on
+  # the runner's clock, and as long in real time, so that a device written after a slow
+  # one that answered in time is not cut short by it (decision 348). Where the clock has
+  # moved since the refresh before the writes, so that the deadline it carried comes
+  # sooner than that, every device is renewed first, at the write's start, by one shared
+  # write every device reads (renew/2): the one written hears its own deadline, and
+  # those written after it or not at all hear the runner well while it waits on a slow
+  # device in time. A write in the millisecond of the last refresh needs none, its
+  # deadline that refresh's.
   defp wrote(true, name, pid, values, state) do
     begun = Times.now(state)
     state = renewed(begun + state.idle + state.poll > state.deadline, begun, state)
@@ -92,24 +91,23 @@ defmodule Logex.Runner.Outputs do
                heard: Map.put(state.heard, name, answered)
            }}}
 
-  # One that answered after its own deadline on the runner's clock, a time that passed in
-  # its write on the manual clock, answered all the same, so it is no hung device: it is
-  # `:timeout`, and the trip's zero writes it its 0 as it does every device that answers,
-  # each device's zero its own call with its own time to answer. One that did not answer
-  # within its own deadline in real time was killed, as one gone down is lost, and the
-  # trip's zero finds it down; since decision 348 that is only ever the device whose own
-  # write was slow, every device written before it having answered in time and every one
-  # after it not written, so each of them takes the trip's 0.
+  # One that answered after its own deadline on the runner's clock, a time that passed
+  # in its write on the manual clock, answered all the same, so it is no hung device: it
+  # is `:timeout`, and the trip's zero writes it its 0 as it does every device that
+  # answers. One that did not answer within its own deadline in real time was killed, as
+  # one gone down is lost, and the trip's zero finds it down; that is only ever the
+  # device whose own write was slow, every device written before it having answered in
+  # time and every one after it not written, so each of them takes the trip's 0
+  # (decision 348).
   defp in_time(:ok, _late, name, _pid, _values, state),
     do: {:halt, {:trip, {:io, name, :timeout}, state}}
 
-  # Decision 394 (RV-11's review): a device that went down as its own read of the clock
-  # gave no time, found so by the write, trips the runner naming the clock, as its exit
-  # does (exited/4): one down inside the write by its reason, and one down before it, the
-  # write told only that it is gone, by its exit's, which waits in the mailbox and is
-  # taken here, and since decision 600 (RV-34) an exit for any other reason too, its reason
-  # the trip's. So the trip names the clock whichever of the device's write and its poll
-  # comes first in a millisecond, where a write first named the device gone down.
+  # A device that went down as its own read of the clock gave no time, found so by the
+  # write, trips the runner naming the clock, as its exit does (exited/4): one down
+  # inside the write by its reason, and one down before it, the write told only that it
+  # is gone, by its exit's, whatever the reason, which waits in the mailbox and is taken
+  # here (decisions 394 and 600). So the trip names the same cause whichever of the
+  # device's write and its poll comes first in a millisecond.
   defp in_time({:error, {:down, :noproc}}, _answered, name, pid, _values, state),
     do: downed(exit_of(pid), name, state)
 
@@ -125,12 +123,10 @@ defmodule Logex.Runner.Outputs do
 
   defp downed(reason, name, state), do: {:halt, {:trip, {:io, name, {:down, reason}}, state}}
 
-  # Decision 600 (RV-34): the device's exit taken whatever its reason, so that a helper its
-  # adapter linked, which ended and took the device down with its reason, a helper of
-  # init/3's ended while init/3 ran among them, is named by that reason, as `Logex.IO` has
-  # it, `{:io, device, {:down, reason}}`, where only a clock's was taken and the trip read
-  # `{:down, :noproc}`; `:noproc` where no exit waits, the device gone before the runner
-  # could know why.
+  # The device's exit taken whatever its reason, so that a helper its adapter linked,
+  # which ended and took the device down with its reason, one of init/3's among them, is
+  # named by that reason, `{:io, device, {:down, reason}}` (decision 600); `:noproc`
+  # where no exit waits, the device gone before the runner could know why.
   defp exit_of(pid) do
     receive do
       {:EXIT, ^pid, reason} -> reason

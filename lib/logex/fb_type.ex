@@ -438,15 +438,15 @@ defmodule Logex.FbType do
     }
   }
 
-  # M5-5 (decision 158): every row says the kind of instance its instructions take, its
-  # `family`, its own word for each plain type, and each typed counter is its kind's row
-  # under its own word, the one instruction of its kind running it.
-  # A counter's row says the type of its count, `counts`, the type of its `pv` and `cv`,
-  # whose limits it stops at (decision 71 by width); since M5-6 a timer's says the type of
-  # its `pre` and `acc`, a dint for the plain timers and a lint for the long ones, and
-  # `per_ms`, what a millisecond adds to its `acc`: 1 for a plain timer, whose unit is the
-  # millisecond, and 1,000,000 for a long one, whose unit is the nanosecond, so that its
-  # resolution is a millisecond (§4.12, "Timers and counters"); nil for a counter.
+  # Every row says the kind of instance its instructions take, its `family`, its own
+  # word for each plain type, and each typed counter is its kind's row under its own
+  # word, the one instruction of its kind running it (decision 158). `counts`: the type
+  # of a counter's `pv` and `cv`, whose limits it stops at (decision 71 by width), and
+  # of a timer's `pre` and `acc`, a dint for the plain timers and a lint for the long
+  # ones. `per_ms`: what a millisecond adds to a timer's `acc`, 1 for a plain timer,
+  # whose unit is the millisecond, and 1,000,000 for a long one, whose unit is the
+  # nanosecond, so that its resolution is a millisecond (§4.12, "Timers and counters");
+  # nil for a counter.
   @plain %{counter: {:dint, nil}, timer: {:dint, 1}}
 
   @rules Map.new(@runs, fn {word, row} ->

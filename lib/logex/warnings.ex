@@ -1,7 +1,7 @@
 defmodule Logex.Warnings do
   # Published text: decisions 101 (coils), 107 (jumps), 155, 178, 187, 196, 208, 219, 221,
-  # 227, 246, 253, 257, 288, 372, 405, 431 to 435, 514 (the host contract), 598, 626, 637
-  # and 645; M1-5, M1-6, M2-5, M3-1, M3-3 to M3-5, M5-6, M5-8, M5-11 and M5-12; the
+  # 227, 246, 253, 257, 288, 372, 405, 431 to 435, 514 (the host contract), 598, 626, 637,
+  # 645, 715 and 719; M1-5, M1-6, M2-5, M3-1, M3-3 to M3-5, M5-6, M5-8, M5-11 and M5-12; the
   # reviews RV-9, RV-12, RV-15 and RV-34. The maintainer confirmed decision 107 after
   # M3-5's review, also for sections that jump over each other.
   @moduledoc """
@@ -106,7 +106,9 @@ defmodule Logex.Warnings do
   part of it.
 
   logex judges the storage bit of a one-shot as it judges a write. A write through a tag
-  subscript writes only the storage bits that its places can meet:
+  subscript can write only the storage bits that its places can meet. For such a write, and
+  for a write of a bit that a tag numbers, the message says that the instruction
+  `may write` the bit:
 
   | Beside | Write | Warning |
   |---|---|---|
@@ -2557,8 +2559,12 @@ defmodule Logex.Warnings do
   end
 
   # Decision 715: a write of a bit whose number a tag holds, `ote w.[n]`, writes the
-  # storage bit only where the tag names it, so it is told that it may.
+  # storage bit only where the tag names it, so it is told that it may. Decision 719: so is
+  # a write through a tag subscript, of an element, `ote e[i]`, or of a bit of one, `ote
+  # w[i].3`, a `cal`'s output among them.
   defp verb({:bit_at, _, _, _, _, _}), do: "may write"
+  defp verb({:element_at, _, _, _, _, _}), do: "may write"
+  defp verb({:bit, _, {:element_at, _, _, _, _, _}, _, _, _}), do: "may write"
   defp verb(_operand), do: "writes"
 
   # Each storage bit that is a bit of a word, with its spelling as its one-shot writes it.

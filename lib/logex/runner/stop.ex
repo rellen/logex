@@ -18,13 +18,12 @@ defmodule Logex.Runner.Stop do
   def orderly?({:shutdown, _term}), do: true
   def orderly?(_crash), do: false
 
-  # Decision 472 (RV-18): an orderly end while `forces_unread` stands writes the runner's
-  # own set over the file, within the write limit, taken as any write of the file is.
-  # Decision 493 (RV-19): a write of it that fails or is cut is published to the
-  # subscribers, `{:forces, {:error, reason}}`, as the store's is, whatever the end, so
-  # that a shutdown, which no caller waits on, tells it too, an HMI or a log warning that
-  # the next start may bring back an old force; a stop/2 answers it besides
-  # (stop_answer/2).
+  # An orderly end while `forces_unread` stands writes the runner's own set over the
+  # file, within the write limit, taken as any write of the file is (decision 472). A
+  # write of it that fails or is cut is published to the subscribers, `{:forces,
+  # {:error, reason}}`, whatever the end, so that a shutdown, which no caller waits on,
+  # tells it too, an HMI or a log warning that the next start may bring back an old
+  # force (decision 493); a stop/2 answers it besides (stop_answer/2).
   def forces_kept(true, %{forces_unread: {_path, _reason}} = state) do
     text = Forces.file_text(state.forces, state.types)
 
@@ -87,20 +86,18 @@ defmodule Logex.Runner.Stop do
     state
   end
 
-  # Decision 472 (RV-18): the stop's answer the store's write's, and where that landed the
-  # forces file's, `{:error, {:forces, reason}}`; and since decision 493 (RV-19) where both
-  # fail or are cut, both in one error, `{:error, [forces: reason, retain: reason]}`, in
-  # the order they were written (decision 506: the list and its order), where it answered
-  # the store's alone and the forces file's failure went untold.
+  # The stop's answer: the store's write's, and where that landed the forces file's,
+  # `{:error, {:forces, reason}}`; where both fail or are cut, both in one error,
+  # `{:error, [forces: reason, retain: reason]}`, in the order they were written
+  # (decisions 472, 493 and 506).
   defp stop_answer(:ok, forced), do: forced
   defp stop_answer(failed, :ok), do: failed
 
   defp stop_answer({:error, {:retain, stored}}, {:error, {:forces, forced}}),
     do: {:error, [forces: forced, retain: stored]}
 
-  # c1-runner-rounds-5, c2-runner-persist-2 (RV-4): a clock gone as the stop writes names
-  # no time, so the stop's write is none, answered as a write that failed, the runner
-  # stopped by its stop's reason all the same, where the clock's exit escaped to the caller.
+  # A clock gone as the stop writes names no time, so the stop's write is none, answered
+  # as a write that failed, the runner stopped by its stop's reason all the same.
   defp stop_written(state) do
     Store.kept_store(state, state.runtime, :end)
   catch

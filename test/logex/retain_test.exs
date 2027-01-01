@@ -665,21 +665,17 @@ defmodule Logex.RetainTest do
       end
     end
 
-    # M6-2's review: the check of a program handed in (edited_by_hand/1, which instance/1,
-    # an edit's accept and a configuration's check run) passes over an instance of a block
-    # that retains nothing by a guard, so that each costs no more than it did at `c963cab`,
-    # before M6-1, where it cost 7 reductions more an instance: the slopes over 100 and 400
-    # instances, of `seal` and of `seal[2]`, were held to the parent's, 24 and 21 a check
-    # and 138.3 and 256.3 an instance/1, measured on it. Since decision 357 each slope is
-    # held against the same program's with every instance `non_retain`, measured in the
-    # same run, which no guard passes over: the walk of an instance that keeps nothing is
-    # 12 reductions an instance more, 14 an element pair, the same in every run but for an
-    # instance/1's hundredths, and an unmarked instance walked so would cost what a
-    # `non_retain` one does. The bound is the twin's slope less that walk, and half a
-    # reduction an instance, under the one a call an instance more costs (RV-7's review:
-    # half the walk, 6 and 7, passed a guard made a call dearer; decision 460); a call both
-    # make moves both, and the walk made cheaper restates it (decision 458). Each count is
-    # the least of three.
+    # The check of a program handed in (edited_by_hand/1, which instance/1, an edit's
+    # accept and a configuration's check run) passes over an instance of a block that
+    # retains nothing by a guard. Each slope over 100 and 400 instances, of `seal` and
+    # of `seal[2]`, is held against the same program's with every instance `non_retain`,
+    # measured in the same run, which no guard passes over (decision 357): the walk of
+    # an instance that keeps nothing is 12 reductions an instance more, 14 an element
+    # pair, the same in every run but for an instance/1's hundredths, and an unmarked
+    # instance walked so would cost what a `non_retain` one does. The bound is the
+    # twin's slope less that walk, and half a reduction an instance, under the one a
+    # call an instance more costs (decision 460); a call both make moves both, and the
+    # walk made cheaper restates it (decision 458). Each count is the least of three.
     test "a program of unmarked block instances is checked as it was before M6-1" do
       plain = block!(@plain)
       least = fn fun -> Enum.min(for _ <- 1..3, do: reductions(fun)) end
