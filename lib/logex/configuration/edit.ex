@@ -537,15 +537,14 @@ defmodule Logex.Configuration.Edit do
   alias Logex.Walk
   alias Logex.Edit.Plan
 
-  # `aside_at`, since decision 340: the time each instance this edit set aside was set
-  # aside, by name, so that one brought back counts only that time as uncounted.
-  # `holders`, since decision 347: for each direction, the connections of the
-  # configuration it starts whose var_output no rung writes and which drive a global that
-  # direction holds, read at accept from the two configurations alone, as `held` is; and
-  # `holds`, the var_outputs the last switch started at a held global's value, by
-  # `{instance, member}`, each `{old, new, restarts, slot}`, which the next switch gives
-  # back where the var_output still holds `new` and the resource's restart count is still
-  # `restarts`.
+  # `aside_at`: the time each instance this edit set aside was set aside, by name, so
+  # that one brought back counts only that time as uncounted (decision 340). `holders`:
+  # for each direction, the connections of the configuration it starts whose var_output
+  # no rung writes and which drive a global that direction holds, read at accept from
+  # the two configurations alone, as `held` is; and `holds`, the var_outputs the last
+  # switch started at a held global's value, by `{instance, member}`, each `{old, new,
+  # restarts, slot}`, which the next switch gives back where the var_output still holds
+  # `new` and the resource's restart count is still `restarts` (decision 347).
   @enforce_keys [:original, :candidate, :stage, :plans, :held, :records, :generation]
   defstruct [
     :original,
@@ -1115,25 +1114,23 @@ defmodule Logex.Configuration.Edit do
 
   # ---- held outputs (decision 20) ---------------------------------------------------------
 
-  # The globals a configuration drives, which the configuration stopped drives and the one
-  # started, which declares them, does not: each holds its value, and every step of that
-  # direction reports it, beside each kept instance's own var_outputs by path (decision 58).
-  # Read from the two configurations alone, once at accept, as a plan is.
+  # The globals a configuration drives, which the configuration stopped drives and the
+  # one started, which declares them, does not: each holds its value, and every step of
+  # that direction reports it, beside each kept instance's own var_outputs by path
+  # (decision 58). Read from the two configurations alone, once at accept, as a plan is.
   #
-  # Since decision 232 an array the stopped configuration drives whole, where the started
-  # one drives some of its elements, holds each element it no longer drives, each by its
-  # name, `speeds[3]`, the report sorting them with its other rows; one it drives none of
-  # holds whole, as before. Since RV-3's review an element a kept instance copies out
-  # frozen through one whole connection in both, neither version of its program writing
-  # it, is not held: the stopped configuration's whole reading counts it driven, but the
-  # same frozen value goes on being copied out, and the edit changes nothing of it.
+  # An array the stopped configuration drives whole, where the started one drives some
+  # of its elements, holds each element it no longer drives, each by its name,
+  # `speeds[3]`; one it drives none of holds whole (decision 232). An element a kept
+  # instance copies out frozen through one whole connection in both, neither version of
+  # its program writing it, is not held: the same frozen value goes on being copied out,
+  # and the edit changes nothing of it.
   #
-  # Since decisions 386 and 387 (the maintainer, 2026-11-01) a global the configuration
-  # started copies out frozen through a connection the stopped one does not make, from a
-  # var_output no rung writes, holds too, an element by its name: one rewired from one
-  # unwritten var_output to another, and one no connection drove that is newly wired from
-  # one, each held at its value until a rung writes the var_output, as decision 347 holds
-  # one, where until RV-10 such a point moved at the first cycle with an empty forecast.
+  # A global the configuration started copies out frozen through a connection the
+  # stopped one does not make, from a var_output no rung writes, holds too, an element
+  # by its name: one rewired from one unwritten var_output to another, and one no
+  # connection drove that is newly wired from one, each held at its value until a rung
+  # writes the var_output (decisions 386 and 387).
   defp held({from, stopped}, to) do
     driven = drives(to, :started)
     keep = by_name(to.globals)
@@ -1288,28 +1285,24 @@ defmodule Logex.Configuration.Edit do
   defp some_driven({_driven, held}, _name), do: held
 
   # A global is driven where a connection copies out a var_output its program writes
-  # (Logex.Walk.writes/1), or a program writes it through a var_external. A connection whose
-  # var_output the program no longer writes copies out a frozen value: the point holds. A
-  # connection names a var_input or a var_output (Logex.Configuration.check/1), and no
-  # logic writes a var_input (Logex.Compiler), so a member written is a var_output. Each
-  # program type's writes are read once. Since decision 232 an element of an array
-  # var_output at a connection's near end, `b.o[1]`, drives where its program writes that
-  # element, or its array through a tag subscript (`Logex.Walk.element_writes/1`), where
-  # until then no element member drove anything.
+  # (Logex.Walk.writes/1), or a program writes it through a var_external. A connection
+  # whose var_output the program no longer writes copies out a frozen value: the point
+  # holds. A connection names a var_input or a var_output (Logex.Configuration.check/1),
+  # and no logic writes a var_input (Logex.Compiler), so a member written is a
+  # var_output. Each program type's writes are read once. An element of an array
+  # var_output at a connection's near end, `b.o[1]`, drives where its program writes
+  # that element, or its array through a tag subscript (`Logex.Walk.element_writes/1`,
+  # decision 232).
   #
   # An array var_output wired whole drives its global whole, in the configuration a step
   # stops, where its program writes any element of it, so that every element of it the
-  # configuration started does not drive holds, as decision 232 has it, those it copied
-  # out frozen among them, which nothing then moves. In the configuration a step starts,
-  # since RV-3's review, it drives the global whole only where its program writes it
-  # through a tag subscript, which may reach any element, and otherwise each element of
-  # the global whose element it writes, `lamps[0]`, by its subscripts' values, every one
-  # where it writes every one, so that the elements it copies out frozen are held as an
-  # element connection's are,
-  # each var_output element started at its point's value; until then an added or retyped
-  # instance that writes `o[0]` alone copied its initial `o[1]` over a point the report
-  # said nothing of. No logic writes an array whole (Logex.Compiler), so every write of one
-  # is an element's.
+  # configuration started does not drive holds, those it copied out frozen among them.
+  # In the configuration a step starts it drives the global whole only where its program
+  # writes it through a tag subscript, which may reach any element, and otherwise each
+  # element of the global whose element it writes, `lamps[0]`, by its subscripts'
+  # values, so that the elements it copies out frozen are held as an element
+  # connection's are, each var_output element started at its point's value. No logic
+  # writes an array whole (Logex.Compiler), so every write of one is an element's.
   defp drives(
          %Configuration{programs: programs, instances: instances, connections: connections},
          side
@@ -1409,50 +1402,41 @@ defmodule Logex.Configuration.Edit do
         do: {:held, name, host(held_value(Logex.Name.element(name), name, globals))}
       )
 
-  # Decision 347 (the maintainer, 2026-11-01): a connection the configuration a direction
-  # starts makes, from a var_output no rung of its program writes, copies that
-  # var_output's frozen value out at every cycle, so where it drives a global the
-  # direction holds, or an element of one held whole, the var_output starts at the
-  # global's value and the point holds as the report says, until a rung writes it. These
-  # are read once at accept from the configuration started and the held names: each
-  # `{instance, member, global}`, the global named by its subscripts' values, and since
-  # RV-3's review each held element of a global an array var_output is wired to whole, by
-  # the var_output's element of the same subscripts, `{"m1", "o[1]", "lamps[1]"}`.
+  # A connection the configuration a direction starts makes, from a var_output no rung
+  # of its program writes, copies that var_output's frozen value out at every cycle, so
+  # where it drives a global the direction holds, or an element of one held whole, the
+  # var_output starts at the global's value and the point holds as the report says,
+  # until a rung writes it (decision 347). These are read once at accept from the
+  # configuration started and the held names: each `{instance, member, global}`, the
+  # global named by its subscripts' values, and each held element of a global an array
+  # var_output is wired to whole, by the var_output's element of the same subscripts,
+  # `{"m1", "o[1]", "lamps[1]"}`.
   defp holders(wires),
     do: for({connection, member, name} <- wires, do: {connection.instance, member, name})
 
-  # RV-3's review, decision 374 (the maintainer, 2026-11-01): a held point is held by starting
-  # the var_output wired to it at its value, which one of another type than the point's
-  # cannot hold for every value, `small int` wired to `level dint` held at 100000, so that
-  # the point would move at the first cycle while every report said it held. Such a
-  # connection is refused at accept, as a change only a restart makes, where until the
-  # review it was left as it was: a candidate's at its line, and one of the running
-  # configuration that an untest would hold after every other refusal of the running
-  # configuration's, with its line there named. A kept instance's connection that both
-  # configurations make is the point's own source, which copied it out, so it holds the
-  # point's value already and is not refused; before the instance's first run since a
-  # start or a restart it may hold another, and one its type does not hold is then left as
-  # it is (decision 374).
+  # A held point is held by starting the var_output wired to it at its value. A
+  # connection that cannot hold it so is refused at accept, as a change only a restart
+  # makes: a candidate's at its line, and one of the running configuration that an
+  # untest would hold after every other refusal of the running configuration's, with its
+  # line there named. So is refused:
   #
-  # Since decisions 386 and 387 a point held because the configuration a direction starts
-  # wires it anew from a var_output no rung writes, which the other drove from none or from
-  # another such, is refused so too (decision 374), told as the one the direction holds.
+  # - one of another type than the point's, which cannot hold every value of it, `small
+  #   int` wired to `level dint` held at 100000 (decision 374), a point held because the
+  #   configuration a direction starts wires it anew among them (decisions 386 and 387);
+  # - one whose var_output a rung of its program reads, `xic aux ote lamp` with `aux` a
+  #   var_output no rung writes, since the hold would change what that rung gives,
+  #   naming the var_output and the line of the first rung that reads it, an element by
+  #   its own reads, `o[1]` and `o[i]`, a word's by its bits', `w.3` (decision 388): any
+  #   read of the var_output's tag, a `:value` slot's and a tag subscript's or a bit
+  #   number's in any slot among them (`program_reads/1`), each program type read once;
+  # - one whose var_output another connection of the configuration started wires to
+  #   another point too, naming that point (`fanned_out/3`, decision 428).
   #
-  # Decision 388 (the maintainer, 2026-11-01), RV-3's question 15: a hold sets the
-  # var_output to its point's value, so one a rung of its program reads, `xic aux ote lamp`
-  # with `aux` a var_output no rung writes, would change what that rung gives, the lamp
-  # turning off while the report said only that `aux` holds; such a connection is refused
-  # so too, naming the var_output and the line of the first rung that reads it, an element
-  # by its own reads, `o[1]` and `o[i]`, a word's by its bits', `w.3`, where until RV-10 the
-  # hold was taken. A kept instance's own connection that both configurations make is the
-  # one exception, as for decision 374: it holds the point's value from its first run on, so
-  # the rung reads what it read (decision 424). Since the review of RV-10 a read is any read
-  # of the var_output's tag, a `:value` slot's and a tag subscript's or a bit number's in any
-  # slot among them (`program_reads/1`), each program type read once; a kept instance's own
-  # connection is refused where the var_output a rung reads holds another value than its
-  # point at accept (`own_misread/4`); and a connection whose var_output another
-  # connection of the configuration started wires to another point too is refused,
-  # naming that point (`fanned_out/3`), decisions 424 and 428.
+  # A kept instance's connection that both configurations make is the exception to the
+  # first two: it is the point's own source, which copied it out, so it holds the
+  # point's value from its first run since a start or a restart on. Before that run it
+  # may hold another: one its type does not hold is then left as it is (decision 374),
+  # and one a rung reads is refused at accept (`own_misread/4`, decision 424).
   defp misheld(original, candidate, {wires, driven, reads}, runtime),
     do:
       {for(
@@ -1534,11 +1518,11 @@ defmodule Logex.Configuration.Edit do
         "reads only with a restart"
     ]
 
-  # A kept instance's own connection both configurations make holds its point's value from
-  # the instance's first run since a start or a restart on, which copied it out; before
-  # that run the var_output may hold another, and where a rung reads it the hold would
-  # change what that rung gives, so accept refuses it then, naming both values (the review
-  # of RV-10, decision 424), and takes it once the instance has run.
+  # A kept instance's own connection both configurations make holds its point's value
+  # from the instance's first run since a start or a restart on, which copied it out;
+  # before that run the var_output may hold another, and where a rung reads it the hold
+  # would change what that rung gives, so accept refuses it then, naming both values,
+  # and takes it once the instance has run (decision 424).
   defp own_misread(config, {connection, member, name}, {{line, held}, reads}, runtime) do
     {type, read} = Map.fetch!(reads, connection.instance)
 
@@ -1571,13 +1555,12 @@ defmodule Logex.Configuration.Edit do
         "gives, so the edit is accepted only once #{quoted(instance)} has run, or with a restart"
     ]
 
-  # The fan-out (the review of RV-10, decision 428): a var_output, or an element of one,
-  # that a held point's connection starts at the point's value and that the configuration
-  # started wires to another point too copies that value out to the other point as well,
-  # `m1.aux` wired to `k3`, held at 0, and to `k2` at 1, so that `k2` would go off while
-  # every report said only that `k3` holds; and two held points wired from it cannot both
-  # hold. Such a connection is refused as decision 374 refuses one, naming the first other
-  # point, where until then the hold was taken and the other point moved.
+  # The fan-out (decision 428): a var_output, or an element of one, that a held point's
+  # connection starts at the point's value and that the configuration started wires to
+  # another point too copies that value out to the other point as well, `m1.aux` wired
+  # to `k3`, held at 0, and to `k2` at 1, so that `k2` would go off while every report
+  # said only that `k3` holds; and two held points wired from it cannot both hold. Such
+  # a connection is refused, naming the first other point.
   defp fanned_out({connection, member, name}, {line, held}, {fans, reads}) do
     {type, _read} = Map.fetch!(reads, connection.instance)
 
@@ -1625,10 +1608,9 @@ defmodule Logex.Configuration.Edit do
   defp one_element(true, global), do: [driven_name(global)]
   defp one_element(false, _global), do: []
 
-  # Decision 388: what each program type a held wire's instance runs reads, by instance,
-  # `{type, reads}`, each type read once however many wires its instances hold, where
-  # until the review of RV-10 each wire walked its program again; nothing is read where a
-  # direction holds nothing.
+  # What each program type a held wire's instance runs reads, by instance, `{type,
+  # reads}`, each type read once however many wires its instances hold (decision 388);
+  # nothing is read where a direction holds nothing.
   defp type_reads(_config, []), do: %{}
 
   defp type_reads(config, wires) do
@@ -1646,12 +1628,12 @@ defmodule Logex.Configuration.Edit do
 
   # Every read of a program's rungs, each key with the line of the first rung that reads
   # it: `{:tag, name}`, each tag a `:read` or `:value` slot names, an array's for an
-  # element of it and a word's for a bit of it, and, since the review of RV-10, each tag a
-  # subscript or a bit number names in any slot, a write's among them, `ote o[idx]` reading
-  # `idx` (`Logex.Walk.uses_of/2`); `{:named, name}`, a tag a read names whole;
-  # `{:element, name}`, an element a read names by literal subscripts, by their values,
-  # itself or a bit of it; and `{:any_element, array}`, an element a read names through a
-  # tag subscript, which may be any.
+  # element of it and a word's for a bit of it, and each tag a subscript or a bit number
+  # names in any slot, a write's among them, `ote o[idx]` reading `idx`
+  # (`Logex.Walk.uses_of/2`); `{:named, name}`, a tag a read names whole; `{:element,
+  # name}`, an element a read names by literal subscripts, by their values, itself or a
+  # bit of it; and `{:any_element, array}`, an element a read names through a tag
+  # subscript, which may be any.
   defp program_reads(%Program{rungs: rungs} = program) do
     tags = Program.typed_tags(program)
 
@@ -1713,11 +1695,11 @@ defmodule Logex.Configuration.Edit do
 
   defp earliest(lines), do: Enum.min(for(line <- lines, line != nil, do: line), fn -> nil end)
 
-  # A kept instance's own connection whose var_output a rung reads is never started at its
-  # point's value (the review of RV-10, decision 424): from the instance's first run since a
-  # start or a restart on it holds that value, and before that run accept refuses it, so
-  # only a restart after accept leaves it another, which a switch then leaves as it is, as
-  # decision 374 leaves its own, the rung reading what the instance holds.
+  # A kept instance's own connection whose var_output a rung reads is never started at
+  # its point's value (decision 424): from the instance's first run since a start or a
+  # restart on it holds that value, and before that run accept refuses it, so only a
+  # restart after accept leaves it another, which a switch then leaves as it is, the
+  # rung reading what the instance holds.
   defp unread(original, candidate, {wires, reads}),
     do: %{
       test: unread_in(wires.test, {candidate, original}, reads.test),
@@ -1883,24 +1865,21 @@ defmodule Logex.Configuration.Edit do
   defp output?({%Tag{section: :var_output}, _name, _index}), do: true
   defp output?(_slot), do: false
 
-  # Decision 347 at a switch, for one instance of the configuration it starts: first, in an
-  # instance both configurations run as one type, each var_output the last switch of this
-  # edit started at a held global's value that still holds what it wrote, with no restart
-  # since, given back the value it had, `{:hold_undone, path, old}`, as fix F11 gives back a
-  # resume, so that a test and an untest with no cycle between leave it as it was and no
-  # copy-out of the configuration started meets the other's write; then each holder of
-  # this direction in the instance started at its global's value, where the var_output
-  # holds another and its type holds that value exactly, `{:holds, path, value}`: accept
-  # refuses a var_output of another type than its point's but a kept instance's own
-  # source, which holds the point's value from its first run on (decision 374). A kept
-  # instance's are written before its plan's switch where
-  # its state holds the var_output, so that what the switch reports of it, its retention
-  # among it, is of the value it holds after, and after the switch where only the program
-  # started declares it. Each write is `{old, new, restarts, slot}` by `{instance,
-  # member}`, `restarts` the resource's count then (`Logex.Runtime`'s one rule): a restart
-  # since starts the var_output again, so what it holds after is the restart's, not the
-  # hold's, whatever it holds and however many cycles came after, where until RV-3's review
-  # the instance's `first`, which one cycle after the restart cleared again, said so.
+  # Decision 347 at a switch, for one instance of the configuration it starts: first, in
+  # an instance both configurations run as one type, each var_output the last switch of
+  # this edit started at a held global's value that still holds what it wrote, with no
+  # restart since, given back the value it had, `{:hold_undone, path, old}`, as fix F11
+  # gives back a resume, so that a test and an untest with no cycle between leave it as
+  # it was and no copy-out of the configuration started meets the other's write; then
+  # each holder of this direction in the instance started at its global's value, where
+  # the var_output holds another and its type holds that value exactly, `{:holds, path,
+  # value}`. A kept instance's are written before its plan's switch where its state
+  # holds the var_output, so that what the switch reports of it, its retention among it,
+  # is of the value it holds after, and after the switch where only the program started
+  # declares it. Each write is `{old, new, restarts, slot}` by `{instance, member}`,
+  # `restarts` the resource's count then: a restart since starts the var_output again,
+  # so what it holds after is the restart's, not the hold's, whatever it holds and
+  # however many cycles came after.
   defp given_back(nil, state, _named), do: {state, []}
 
   defp given_back(last, state, named) do
@@ -2249,13 +2228,12 @@ defmodule Logex.Configuration.Edit do
 
   # Every timer a program's state holds, at any depth, by its path, resumed: each of its
   # tags whose type is a built-in timer, and inside each instance of a user block, each
-  # member's in turn, read inside the program's one table of types (decision 53), with the
-  # member whose 1 says it is timing (M3-2); and since decision 340's review each element
-  # of an array of instances (M5-14), of timers or of a user block's instances, at any
-  # depth, by its name, `lube[1]` or `oil[1].lube`, the array built again once, never an
-  # element at a time. A tag the state does not hold, a var_external split off, holds no
-  # timer. `at` is `{instance, now, aside_at}`; each step gives back the value and the
-  # reports so far.
+  # member's in turn, read inside the program's one table of types (decision 53), with
+  # the member whose 1 says it is timing; and each element of an array of instances, of
+  # timers or of a user block's instances, at any depth, by its name, `lube[1]` or
+  # `oil[1].lube`, the array built again once, never an element at a time. A tag the
+  # state does not hold, a var_external split off, holds no timer. `at` is `{instance,
+  # now, aside_at}`; each step gives back the value and the reports so far.
   defp resume(tags, env, at),
     do: Enum.reduce(tags, {env, []}, &resumed_tag(&1, &2, at))
 
@@ -2370,12 +2348,11 @@ defmodule Logex.Configuration.Edit do
     end)
   end
 
-  # Decision 302 (the maintainer, 2026-10-29), decision 278's report for a global: a kept
-  # global whose qualifier the edit changes from no `retain` to `retain`, or back, is
-  # reported by its name with the value it holds, which the next warm restart keeps or no
-  # longer keeps, and nothing is written. `non_retain` and none are one, neither retained,
-  # so a change between them reports nothing (decision 299: `non_retain` states the
-  # default).
+  # A kept global whose qualifier the edit changes from no `retain` to `retain`, or
+  # back, is reported by its name with the value it holds, which the next warm restart
+  # keeps or no longer keeps, and nothing is written (decisions 278 and 302).
+  # `non_retain` and none are one, neither retained, so a change between them reports
+  # nothing (decision 299).
   defp requalified(acc, nil, _global), do: acc
 
   defp requalified(acc, %Configuration.Global{retain: :retain}, %Configuration.Global{
@@ -2530,16 +2507,13 @@ defmodule Logex.Configuration.Edit do
 
   # ---- assemble and cancel: the prune -----------------------------------------------------
 
-  # Assemble keeps the candidate, from test, and cancel after an untest the original, which
-  # runs: each instance kept in both pruned by its type's plan for the direction that last
-  # switched to it, by path; every instance set aside pruned whole; and every global the
-  # configuration kept does not declare pruned. Nothing is switched, so no one-shot is
-  # blocked and no `.pre` moves.
-  #
-  # Each holder is started again before the instances are pruned, so that what a prune
-  # reports of its var_output, `{:held, "m1.aux", 0}`, is of the value the hold leaves, as
-  # a switch reports it, where until the review of RV-10 assemble and cancel reported the
-  # value a restart had left beside the `:holds` that moved it.
+  # Assemble keeps the candidate, from test, and cancel after an untest the original,
+  # which runs: each instance kept in both pruned by its type's plan for the direction
+  # that last switched to it, by path; every instance set aside pruned whole; and every
+  # global the configuration kept does not declare pruned. Nothing is switched, so no
+  # one-shot is blocked and no `.pre` moves. Each holder is started again before the
+  # instances are pruned, so that what a prune reports of its var_output, `{:held,
+  # "m1.aux", 0}`, is of the value the hold leaves, as a switch reports it.
   defp prune(edit, runtime, direction) do
     {from, to} = sides(edit, direction)
     froms = Map.new(from.instances, &{&1.name, &1.type})
@@ -2579,13 +2553,13 @@ defmodule Logex.Configuration.Edit do
      Enum.sort(report)}
   end
 
-  # RV-3's review: assemble and cancel report each held point, `{:held, global, value}`,
-  # so each holder of the configuration they keep is started at its global's value as a
-  # switch starts it, `{:holds, path, value}`, where it holds another, which only a restart
-  # since the edit's last switch leaves, that restart having started the var_output and
-  # the global each at its own first value: until the review the point then moved to the
-  # var_output's at its instance's next run, an event task's perhaps cycles later, while
-  # the step said it held. With no holder, nearly every edit, it costs one clause.
+  # Assemble and cancel report each held point, `{:held, global, value}`, so each holder
+  # of the configuration they keep is started at its global's value as a switch starts
+  # it, `{:holds, path, value}`, where it holds another, which only a restart since the
+  # edit's last switch leaves, that restart having started the var_output and the global
+  # each at its own first value: else the point would move to the var_output's at its
+  # instance's next run while the step said it held. With no holder, nearly every edit,
+  # it costs one clause.
   defp held_again([], _to, _resource, acc), do: acc
 
   defp held_again(holders, to, {globals, runtime}, {instances, reports}) do

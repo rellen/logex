@@ -742,36 +742,33 @@ defmodule Logex.Configuration do
 
   defmodule Judge do
     @moduledoc false
-    # Decisions 576 and 577 (RV-31), growing decision 555's judge of a global's initial
-    # value (RV-30): the one judge of a global, internal, which
-    # `Logex.Configuration.check/1` and `Logex.Configuration.Global.new!/3` both read, so
-    # that one global is refused in the same lines wherever it is met and every struct
-    # `new!/3` gives is a `Global.t()`. Every rule of the one global is here, its name, its
-    # type, its initial value, its location and its qualifier; what takes the other
-    # globals, a program or a device to judge stays check/1's: two globals of one name or
-    # of names that differ only in case, a point two globals take, two devices whose names
-    # differ only in case, and what a task, an instance or a connection says of a global.
-    # Two kinds of line, as check/1 has them:
+    # The one judge of a global, internal (decisions 576 and 577), which
+    # `Logex.Configuration.check/1` and `Logex.Configuration.Global.new!/3` both read,
+    # so that one global is refused in the same lines wherever it is met and every
+    # struct `new!/3` gives is a `Global.t()`. Every rule of the one global is here, its
+    # name, its type, its initial value, its location and its qualifier; what takes the
+    # other globals, a program or a device to judge stays check/1's. Two kinds of line,
+    # as check/1 has them:
     #
     # - `said/1`, what no `var_global` line can say, the host's mistake, which check/1
-    #   raises: a name or a location that is not one name token to the lexer; a type that
-    #   is no elementary type, nor an array of one whose sizes are a non-empty list of
-    #   integers; an initial value that is no number, an array's that is no list of
+    #   raises: a name or a location that is not one name token to the lexer; a type
+    #   that is no elementary type, nor an array of one whose sizes are a non-empty list
+    #   of integers; an initial value that is no number, an array's that is no list of
     #   numbers, and -0.0 in a real; and a qualifier no line gives;
     # - `diagnosed/1`, what a line can say and is refused, which check/1 gives as
     #   diagnostics at the global's line: a name with `.` parts or brackets, or a
-    #   configuration file's keyword (`unnamed/2`, which names a task's and an instance's
-    #   too); `retain` on a located global; an initial value on a located global, or one
-    #   its type does not hold, by the literal rules (`Logex.Declarations`); an array's
-    #   dimensions, sizes and initial list (`array/1`); and a location not written in its
-    #   one spelling, or on a device a keyword names (`placed/1`). In that order, which is
-    #   check/1's for a global alone: the names first, then the globals, then the points.
+    #   configuration file's keyword (`unnamed/2`, which names a task's and an
+    #   instance's too); `retain` on a located global; an initial value on a located
+    #   global, or one its type does not hold, by the literal rules
+    #   (`Logex.Declarations`); an array's dimensions, sizes and initial list
+    #   (`array/1`); and a location not written in its one spelling, or on a device a
+    #   keyword names (`placed/1`). In that order, which is check/1's for a global
+    #   alone.
     #
     # `refused/1` is `new!/3`'s: the host's lines, or with none of those the diagnosed
     # ones, as check/1 raises the host's mistakes alone. `said/1` and `refused/1` take a
     # `%Logex.Configuration.Global{}` whose every field may be anything, and are total:
-    # whatever the name, the type, the value and the location are, they give their lines
-    # and raise nothing (RV-30's review, F1; the walk over names, types, values and
+    # they give their lines and raise nothing (the walk over names, types, values and
     # locations in `configuration_test.exs` holds it). `diagnosed/1` reads a global
     # `said/1` gives no line of, as check/1 reads only those.
     alias Logex.Configuration.Global
@@ -781,11 +778,10 @@ defmodule Logex.Configuration do
 
     @reals Logex.Declarations.reals()
 
-    # Decision 300 (the maintainer, 2026-10-29), widening decision 298: no word of a
-    # configuration file's lines names a device, in any case, so a device's name is looked
-    # up among them only where its first two letters, each in either case, and its length
-    # are one of theirs, which a guard reads; since the review of M6-4 two letters, where
-    # one took `drive` for `dword`'s shape and lowercased it to look it up.
+    # No word of a configuration file's lines names a device, in any case (decisions 298
+    # and 300). For the cost, a device's name is looked up among them only where its
+    # first two letters, each in either case, and its length are one of theirs, which a
+    # guard reads.
     @device_keywords Map.new(Logex.Configuration.Text.keywords(), &{&1, true})
     @keyword_shapes Map.new(
                       for(
@@ -830,8 +826,7 @@ defmodule Logex.Configuration do
     defp one_word(_lexed, _word), do: false
 
     # The message made only where it is told, so that a configuration that says each of
-    # them builds none of its text (RV-32's review: a name quoted through the cut is
-    # looked at, which a refusal pays and a check that succeeds does not).
+    # them builds none of its text.
     defp of_word(true, _message), do: []
     defp of_word(false, message), do: [message.()]
 
@@ -924,17 +919,16 @@ defmodule Logex.Configuration do
     def value_said(%Global{initial: initial}) when is_integer(initial),
       do: []
 
-    # The review after Milestone 6 (a5-data-model-8): -0.0, which no line gives, a line's
-    # `-0.0` being read as 0.0, and which no real holds (decision 150), as a tag's is, an
-    # array's element told by `Logex.Declarations.array_misfits/3`.
+    # -0.0, which no line gives, a line's `-0.0` being read as 0.0, and which no real
+    # holds (decision 150), an array's element told by
+    # `Logex.Declarations.array_misfits/3`.
     def value_said(%Global{name: name, type: type, initial: initial})
         when type in @reals and initial === -0.0,
         do: [minus_zero(name)]
 
-    # M5-10: a real global's initial value may be a float, as its line's real literal is;
-    # and since decision 237 any global's, which a line can say, `var_global g dint 1.5`,
-    # so that a float is judged by the literal rules, "`g` is a dint: `1.5` is a real, and
-    # a dint holds only integers", where until then check/1 raised it as the host's.
+    # Any global's initial value may be a float, as its line may write one, `var_global
+    # g dint 1.5`, and is judged by the literal rules, "`g` is a dint: `1.5` is a real,
+    # and a dint holds only integers" (decision 237).
     def value_said(%Global{initial: initial}) when is_float(initial), do: []
 
     def value_said(%Global{name: name, type: type, initial: initial}) when type in @reals,
@@ -963,10 +957,8 @@ defmodule Logex.Configuration do
           Logex.Lexer.inspected(initial)
       ]
 
-    # RV-30's review (F1): an array whose elements' type is none, `{:array, :ton, [2]}`,
-    # which check/1 refuses for its type, is told as an array, no word being its
-    # elements', where the word looked up raised a `FunctionClauseError` out of check/1,
-    # new!/1 and new!/3.
+    # An array whose elements' type is none, `{:array, :ton, [2]}`, which check/1
+    # refuses for its type, is told as an array, no word being its elements'.
     defp of(type) when is_elementary(type), do: " of #{Declarations.word(type)}s"
     defp of(_none), do: ""
 
@@ -1006,10 +998,10 @@ defmodule Logex.Configuration do
     def lines(%Global{type: type} = global) when is_elementary(type),
       do: initial(global, point(global.at))
 
-    # M5-11 (decision 151): an array global meets every rule a declared array meets, its
-    # dimensions, sizes and initial list. Since M5-13 (decision 156) it may be located,
-    # each element a point at consecutive addresses, and then takes no initial list, as a
-    # located global takes no initial value.
+    # An array global meets every rule a declared array meets, its dimensions, sizes and
+    # initial list (decision 151). It may be located, each element a point at
+    # consecutive addresses, and then takes no initial list, as a located global takes
+    # no initial value (decision 156).
     def lines(%Global{at: nil, type: type} = global) when is_array(type), do: array(global)
 
     def lines(%Global{type: type} = global) when is_array(type),
@@ -1046,9 +1038,8 @@ defmodule Logex.Configuration do
       do: "an output point"
 
     # The range from the first element's address and the count, never the points one by
-    # one, and none for an array of no element, where its sizes are refused: the review
-    # after Milestone 6 (b6-configuration-2) found an array refused for its size of
-    # millions listed point by point for this, and a dimension of 0 raising.
+    # one, since a refused size may be in the millions, and none for an array of no
+    # element, where its sizes are refused.
     def a_point({:ok, {device, io, fields}}, %Global{type: {:array, _type, dims}}),
       do: ranged_point(Enum.product(dims), {device, io, fields})
 
@@ -1096,14 +1087,13 @@ defmodule Logex.Configuration do
           "driver writes it"
       ]
 
-    # Since M5-10 by the literal rules, as a declaration's initial value (decision 147): a
-    # real one is no integer type's, and an integer one a real's only exactly. So is one
+    # By the literal rules, as a declaration's initial value (decision 147). So is one
     # beside a location that is none, `panel.x.0`, which names no point (decision 588).
     defp initial(global, :error), do: unheld(global)
 
-    # A number a global of an elementary type does not hold: since M5-10 by the literal
-    # rules, as a declaration's initial value (decision 147), a real one no integer
-    # type's, and an integer one a real's only exactly.
+    # A number a global of an elementary type does not hold, by the literal rules
+    # (decision 147): a real one no integer type's, and an integer one a real's only
+    # exactly.
     defp unheld(%Global{type: type, initial: v} = global)
          when is_elementary(type) and is_number(v),
          do: fit(Declarations.holds?(type, v), global)
@@ -1132,14 +1122,12 @@ defmodule Logex.Configuration do
     # "q", address}}`, or `:error`.
     def location(at), do: located_word(word?(at), at)
 
-    # The point a global's own rules read, `:error` for none. RV-31's review (F1), taken
-    # by decision 588: a location not in its one spelling,
-    # `panel.I.0` or `panel.i.00`, is the point it names, `panel.i.0`, for the global's
-    # value, list and `retain`, so that one call is told the point's line beside the
-    # spelling's, the one refusal decision 576 asks for, where read as no point it was told
-    # the point's line only once the spelling was mended. Where a point is routed, a
-    # runner's, an edit's or a connection's, `location/1` reads it, and a location not as
-    # written is none, `check/1` refusing it at its line.
+    # The point a global's own rules read, `:error` for none. A location not in its one
+    # spelling, `panel.I.0` or `panel.i.00`, is the point it names, `panel.i.0`, for the
+    # global's value, list and `retain`, so that one call is told the point's line
+    # beside the spelling's (decision 588). Where a point is routed, a runner's, an
+    # edit's or a connection's, `location/1` reads it, and a location not as written is
+    # none, `check/1` refusing it at its line.
     defp point(at), do: pointed(word?(at), at)
 
     defp pointed(true, at), do: named_point(spelled(at))
@@ -1519,12 +1507,11 @@ defmodule Logex.Configuration do
         "Logex.Configuration.compile/3 takes source text as a binary, got: #{Logex.Lexer.inspected(source)}"
       )
 
-  # Decision 227: a configuration that compiles is told each real initial value its line
-  # writes with more digits than its global's real keeps, in decision 219's words, at the
-  # global's line, in its file, among its warnings by line.
-  # Since the review after Milestone 6 (b6-configuration-10) so is a connection's real
-  # constant its member's real keeps less precisely, `m1.sp 16777217.0`, at the
-  # connection's line, where until then it was rounded with no warning.
+  # A configuration that compiles is told each real initial value its line writes with
+  # more digits than its global's real keeps, in decision 219's words, at the global's
+  # line, in its file, among its warnings by line (decision 227); and so is a
+  # connection's real constant its member's real keeps less precisely, `m1.sp
+  # 16777217.0`, at the connection's line.
   defp with_rounded({:ok, config}, [_ | _] = rounded) do
     types = Map.new(config.instances, &{&1.name, &1.type})
 
@@ -1539,9 +1526,9 @@ defmodule Logex.Configuration do
 
   defp with_rounded(compiled, _rounded), do: compiled
 
-  # Decision 598 (RV-34): a `var_global` line's initial list is told ten of its rounded
-  # literals and then how many more there are, as a declaration line of a program is
-  # (`Logex.Array.capped/2`), where each was a warning of its own.
+  # A `var_global` line's initial list is told ten of its rounded literals and then how
+  # many more there are, as a declaration line of a program is (`Logex.Array.capped/2`,
+  # decision 598).
   defp rounded_told([{line, _spelling, type, _held} | _] = entries, file),
     do:
       entries
@@ -1595,16 +1582,15 @@ defmodule Logex.Configuration do
 
   defp elements_type({:array, type, _dims}), do: type
 
-  # Decision 237: a real literal no double holds but 0.0, `1.0e-400`, read as a subnormal
-  # stand-in (`Logex.Configuration.Text.read_rounded/1`), which check/1 refuses as it
-  # refuses `1.0e-310`, "`sp` is an lreal: `1.0e-400` is too near 0.0 for an lreal, …", is
-  # quoted as written in each message at its line; a configuration holding one never
-  # compiles, so only an error is respelled. Since the review after Milestone 6
-  # (b6-configuration-8) so is a value a message quotes whole, `` `65535` ``, that its own
-  # line writes one way alone and other than as its plain text, `16#ffff`, as a program's
-  # messages quote it (decision 202), but where it is quoted as another line's, "(line 3)".
-  # The literals are the text's literal tokens as `Text.read_rounded/1` lexed them, so that
-  # no compile holds its source text over its work (RV-8's review, b6-configuration-9).
+  # A real literal no double holds but 0.0, `1.0e-400`, read as a subnormal stand-in
+  # (`Logex.Configuration.Text.read_rounded/1`), which check/1 refuses as it refuses
+  # `1.0e-310`, is quoted as written in each message at its line (decision 237); a
+  # configuration holding one never compiles, so only an error is respelled. So is a
+  # value a message quotes whole, `` `65535` ``, that its own line writes one way alone
+  # and other than as its plain text, `16#ffff`, as a program's messages quote it
+  # (decision 202), but where it is quoted as another line's, "(line 3)". The literals
+  # are the text's literal tokens as `Text.read_rounded/1` lexed them, so that no
+  # compile holds its source text over its work.
   defp respelled({:error, diagnostics}, spelled, literals) do
     stand_ins = Map.new(spelled, fn {_line, shown, spelling} -> {shown, spelling} end)
     by_line = spelled_by_line(literals)
@@ -1613,11 +1599,10 @@ defmodule Logex.Configuration do
 
   defp respelled(compiled, _spelled, _literals), do: compiled
 
-  # A stand-in's text may be quoted at another line, `m1.a[1]` told it is connected already
-  # "by `m1.a` to `1.0e-400` (line 3)", or in a longer quote, "as in `m1.a[0] 1.0e-400`":
-  # each subnormal text a message holds is looked up, so that the respelling is linear in
-  # the diagnostics and the stand-ins (b6-configuration-9), where each stand-in was looked
-  # for in every message.
+  # A stand-in's text may be quoted at another line, `m1.a[1]` told it is connected
+  # already "by `m1.a` to `1.0e-400` (line 3)", or in a longer quote, "as in `m1.a[0]
+  # 1.0e-400`": each subnormal text a message holds is looked up, so that the respelling
+  # is linear in the diagnostics and the stand-ins.
   defp respelled_at(%Diagnostic{message: message, line: line} = diagnostic, stand_ins, by_line),
     do: %{
       diagnostic
@@ -2042,11 +2027,11 @@ defmodule Logex.Configuration do
      |> Enum.sort_by(&line_order/1)}
   end
 
-  # Each message made, in line order: since decision 520 (RV-20) the did-you-means, the
-  # first hundred names the configuration cannot find offered a suggestion
-  # (`Logex.Declarations.offered/1`), and then the lists, each given once. A configuration
-  # compiled from a file's text makes them once its loader's diagnostics are among them,
-  # so one count runs over all.
+  # Each message made, in line order: the did-you-means, the first hundred names the
+  # configuration cannot find offered a suggestion (`Logex.Declarations.offered/1`,
+  # decision 520), and then the lists, each given once. A configuration compiled from a
+  # file's text makes them once its loader's diagnostics are among them, so one count
+  # runs over all.
   defp finished(diagnostics),
     do:
       diagnostics
@@ -2166,13 +2151,12 @@ defmodule Logex.Configuration do
   defp program_shaped(false, %Program{name: name}, ok, mistakes),
     do: {ok, Enum.reverse(shaped(false, name, "a program"), mistakes)}
 
-  # Decision 169: no text declares a var_input or var_output that holds an instance
-  # (Logex.Declarations refuses `var_input t ton`, from source and from Elixir), so a
-  # compiled program whose own does was edited by hand after it compiled: the host's
-  # mistake, a line for each such tag in name order, and the program is left out of every
-  # diagnostic, as a misnamed one is. Since decision 182 so is one whose arithmetic
-  # computes in a destination with no integer type, and since decision 197 one whose
-  # units its tags do not give, a line each after them, in the words every entry point
+  # No text declares a var_input or var_output that holds an instance, so a compiled
+  # program whose own does was edited by hand after it compiled: the host's mistake, a
+  # line for each such tag in name order, and the program is left out of every
+  # diagnostic, as a misnamed one is (decision 169). So is one whose arithmetic computes
+  # in a destination with no integer type (decision 182), and one whose units its tags
+  # do not give (decision 197), a line each after them, in the words every entry point
   # that takes a program gives (`Logex.Program.edited_by_hand/1`).
   defp program_held([], %Program{name: name} = program, ok, mistakes),
     do: {Map.put(ok, name, program), mistakes}
@@ -2495,11 +2479,9 @@ defmodule Logex.Configuration do
 
   defp stored(:declared, _placeholder), do: :declared
 
-  # The review after Milestone 6 (b6-configuration-3, c4-api-fuzz-4): a global whose type
-  # is the host's mistake, refused a line of the ArgumentError, takes its name as a broken
-  # line's placeholder does, so that nothing that names it is read in that type, and every
-  # use of it is silent, where until then a connection or a var_external that named it
-  # raised FunctionClauseError or Protocol.UndefinedError inside the check.
+  # A global whose type is the host's mistake, refused a line of the ArgumentError,
+  # takes its name as a broken line's placeholder does, so that nothing that names it is
+  # read in that type, and every use of it is silent.
   defp stored({:global, _index}, %Global{} = global),
     do: typed_or_declared(Judge.type_said(global), global)
 
@@ -2932,12 +2914,11 @@ defmodule Logex.Configuration do
   def initial(%Global{type: type, initial: nil}) when is_elementary(type),
     do: Declarations.zero(type)
 
-  # M5-11 (decision 151): an array global starts as a declared array does, each element at
-  # its type's zero or its initial list's value in the elements' order, a real's at its
-  # nearest, held as a state holds an array, a tuple of tuples. Since the review after
-  # Milestone 6 (b6-configuration-6, c4-api-fuzz-8) a global `check/1` would refuse, its
-  # sizes or a value of its list, is the host's mistake here too, an ArgumentError naming
-  # each, where it raised MatchError or FunctionClauseError, or gave a value of no type.
+  # An array global starts as a declared array does, each element at its type's zero or
+  # its initial list's value in the elements' order, a real's at its nearest, held as a
+  # state holds an array, a tuple of tuples (decision 151). A global `check/1` would
+  # refuse, its sizes or a value of its list, is the host's mistake here too, an
+  # ArgumentError naming each.
   def initial(%Global{type: {:array, type, dims} = array, initial: initial} = global)
       when is_elementary(type) and is_list(dims) and dims != [] and
              (initial == nil or is_list(initial)),
@@ -3504,9 +3485,9 @@ defmodule Logex.Configuration do
   defp whole_only(name),
     do: "no global #{quoted(name)}: a global is named here whole, never by one of its elements"
 
-  # RV-33's review (F2): a name past 4,096 bytes, which a refusal cuts, is no name to copy
-  # into a line, so its message gives no line to declare it, as a long number's gives none.
-  # A name in a line to copy: whole to 4,096 bytes, and past them its cut start, `aaaa…`.
+  # A name in a line to copy: whole to 4,096 bytes, and past them its cut start,
+  # `aaaa…`, which no line to copy may hold, so the message then gives no line to
+  # declare it.
   defp copied(text) when byte_size(text) > @longest_text, do: Logex.Lexer.cut_start(text)
   defp copied(text), do: text
 
@@ -3572,13 +3553,13 @@ defmodule Logex.Configuration do
   defp far_global({:error, message}, connection, acc), do: problem(acc, connection, message)
   defp far_global(:skip, _connection, acc), do: acc
 
-  # M5-11 (decision 151, §4.12): a connection names an array var_input or var_output whole,
-  # `m1.temps`, or an element of one by literal subscripts, `m1.temps[3]`, read as the tag
-  # of its element's type under its element's name, `temps[3]` by its subscripts' values.
-  # RV-2's review: a member ending in a bracket that is no one word and one pair of
-  # brackets closing it, `[0]` of `k1.[0]`, or that has a `.` part, `o[1].[2]` or `a.[0]`,
-  # names no element: it is told as any member its program does not declare, too deep where
-  # it has a `.` part, as `k1.a.3` is.
+  # A connection names an array var_input or var_output whole, `m1.temps`, or an element
+  # of one by literal subscripts, `m1.temps[3]`, read as the tag of its element's type
+  # under its element's name, `temps[3]` by its subscripts' values (decision 151,
+  # §4.12). A member ending in a bracket that is no one word and one pair of brackets
+  # closing it, `[0]` of `k1.[0]`, or that has a `.` part, `o[1].[2]` or `a.[0]`, names
+  # no element: it is told as any member its program does not declare, too deep where it
+  # has a `.` part, as `k1.a.3` is.
   defp member_tag(program, %Connection{member: member} = connection)
        when binary_part(member, byte_size(member) - 1, 1) == "]",
        do: element_tag(undotted(member), program, "#{connection.instance}.#{member}")
@@ -3848,11 +3829,10 @@ defmodule Logex.Configuration do
 
   defp source(:junk, _connection, _tag, acc, _world), do: acc
 
-  # The line an element's connection is written in, its constant in it; RV-31's review
-  # (F5): with a long constant, which a message quotes cut, the element alone, so that no
-  # line to copy holds a cut number.
-  # A line to copy: the constant whole to 10,000 characters, as decision 584 has it, and
-  # the element's name its cut start past 4,096 bytes (RV-33's review, F2).
+  # The line an element's connection is written in, its constant in it, a line to copy:
+  # the constant whole to 10,000 characters (decision 584), and with a longer one, which
+  # a message quotes cut, the element alone, so that no line to copy holds a cut number;
+  # and the element's name its cut start past 4,096 bytes.
   defp each_constant(false, element, to),
     do: "as in `#{copied(element)} #{shown_number(to)}`"
 
@@ -4091,9 +4071,8 @@ defmodule Logex.Configuration do
        "#{quoted(name)} is an instance's member: instances share a value only through a global, " <>
          "which one drives and the other reads"}
 
-  # A raw location in a connection (§4.5: not adopted), its advice in its one spelling, an
-  # array member's type with its sizes, `real[8]` (the review after Milestone 6,
-  # b6-configuration-1, where it raised Protocol.UndefinedError).
+  # A raw location in a connection (§4.5: not adopted), its advice in its one spelling,
+  # an array member's type with its sizes, `real[8]`.
   defp member_held(false, _held, {_written, _address}, {name, _first, nil}, _world),
     do:
       {:error,
@@ -4552,15 +4531,14 @@ defmodule Logex.Configuration do
 
   defp root(name), do: hd(:binary.split(name, "["))
 
-  # Decision 306 (the maintainer, 2026-10-29): a retained global a connection drives from a
-  # var_output its program does not retain is told that the driving instance's first run
-  # after a warm start writes over the kept value, at the connection's line, an element of
-  # a global array or of a var_output array by its element. A var_output the program
-  # retains, by its own line or, by decision 270, the nearest mark, keeps its value too and
-  # is told nothing. The retained globals are found first, one pass of the globals, so a
-  # configuration that retains none looks at no connection. The warnings come in the order
-  # the connections are declared, so that one from Elixir, which has no lines, is in the
-  # order its text's lines give.
+  # A retained global a connection drives from a var_output its program does not retain
+  # is told that the driving instance's first run after a warm start writes over the
+  # kept value, at the connection's line, an element of a global array or of a
+  # var_output array by its element (decision 306). A var_output the program retains, by
+  # its own line or, by decision 270, the nearest mark, keeps its value too and is told
+  # nothing. The retained globals are found first, so a configuration that retains none
+  # looks at no connection. The warnings come in the order the connections are declared,
+  # so that one from Elixir, which has no lines, is in the order its text's lines give.
   defp retained_globals(globals),
     do: for(%Global{retain: :retain, name: name} <- globals, do: name)
 
@@ -4763,9 +4741,8 @@ defmodule Logex.Configuration do
 
   # The first connection in line order that drives an element of each array, by the
   # array's name, from one pass of what the connections drive, the first met among those
-  # of one line kept: where until the review after Milestone 6 (b2-resource-4,
-  # b6-configuration-4) each writer through a var_external looked through every driven
-  # global for one, so that the writer warnings grew as writers times connections.
+  # of one line kept, so that the writer warnings do not grow as writers times
+  # connections.
   defp first_elements(driven),
     do:
       Enum.reduce(driven, %{}, fn {name, connection}, firsts ->
@@ -4821,8 +4798,8 @@ defmodule Logex.Configuration do
   # cites its `ton` in the text it is in; since M3-1 its counters so too, and since M3-4
   # its one-shots (Logex.Walk.counters/1 and one_shots/1; decisions 72 and 103).
   defp timed(world) do
-    # Decision 598 (RV-34): each event task, by whether its trigger never pulses, which
-    # only one with no interval is sure of: one with an interval runs at its due time too,
+    # Each event task, by whether its trigger never pulses, which only one with no
+    # interval is sure of (decision 598): one with an interval runs at its due time too,
     # with its trigger 0, so a rung that is its trigger pulses and counts.
     events =
       for {name, {:task, _line, %Logex.Configuration.Task{single: single, interval: interval}}} <-
@@ -5018,17 +4995,13 @@ defmodule Logex.Configuration do
   defp doubt(false, global, _seen),
     do: [warning(global.line, "#{quoted(global.name)} is declared but nothing uses it")]
 
-  # M5-13: an array of output points driven element by element is told the elements
-  # nothing drives, each at 0; one a connection drives whole is driven (decision 223).
-  # Since
-  # M5-13's review a program's write through its var_external drives what it writes, as
-  # decision 236 counts a writer: each element it writes, `ote lq[1]` driving `lq[1]` alone,
-  # and the array whole where it writes through a tag subscript, `ote lq[slot]`
-  # (`written_of/2`, decision 245), where until then any such write drove the array whole.
-  #
-  # An array whose sizes are refused takes no address, as `occupied/3` has it, so it is
-  # warned of nothing: its elements are never listed one by one (the review after
-  # Milestone 6, b6-configuration-2).
+  # An array of output points driven element by element is told the elements nothing
+  # drives, each at 0; one a connection drives whole is driven (decision 223). A
+  # program's write through its var_external drives what it writes: each element it
+  # writes, `ote lq[1]` driving `lq[1]` alone, and the array whole where it writes
+  # through a tag subscript, `ote lq[slot]` (`written_of/2`, decision 245). An array
+  # whose sizes are refused takes no address, as `occupied/3` has it, so it is warned of
+  # nothing: its elements are never listed one by one.
   defp doubt(true, %Global{type: {:array, type, dims}, at: at} = global, {wiring, externals})
        when at != nil,
        do:

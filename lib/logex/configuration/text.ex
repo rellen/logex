@@ -245,9 +245,9 @@ defmodule Logex.Configuration.Text do
   # global's `retain`.
   @qualifiers %{"retain" => :retain, "non_retain" => :non_retain}
 
-  # A word that may be a qualifier, told in a guard by its length and its first letter in
-  # either case, as `Logex.Declarations` tells one, so that since the review of M6-4 a
-  # location such as `drive.q.10`, ten bytes, is not lowercased to be looked up.
+  # A word that may be a qualifier, told in a guard by its length and its first letter
+  # in either case, as `Logex.Declarations` tells one, so that a location such as
+  # `drive.q.10` is not lowercased to be looked up.
   defguardp may_qualify(word)
             when (byte_size(word) == 6 and binary_part(word, 0, 1) in ["r", "R"]) or
                    (byte_size(word) == 10 and binary_part(word, 0, 1) in ["n", "N"])
@@ -318,33 +318,29 @@ defmodule Logex.Configuration.Text do
     do: {:error, [problem(:lex, location, module.format_error(reason))], []}
 
   @doc false
-  # Decision 227: `read/1`'s result and, from the same tokens, each real initial value a
-  # `var_global` line writes with more digits than its global's real keeps, `var_global sp
-  # real 16777217.0`, as `{line, spelling, type, held}`, `held` the shortest text of the
-  # value it is held as (`Logex.Real.held_as/3`), an array's initial list element by element:
-  # the line's text keeps a value's spelling, which a global, a value, does not.
+  # `read/1`'s result and, from the same tokens, what an entry, a value, does not keep
+  # of its line's text:
   #
-  # Since decision 237 its third element is each real literal no double holds but 0.0,
-  # `1.0e-400`, which the line holds as a stand-in, `{line, shown, spelling}`: a subnormal
-  # double no other literal of the text holds, which every rule of `check/1` refuses as it
-  # refuses a subnormal one, `1.0e-310`, in the global's or the member's words, and whose
-  # text, `shown`, `Logex.Configuration.compile/3` puts back as written in each message. No configuration holding a stand-in compiles, so none is ever handed out.
-  #
-  # Since RV-2's review a real literal written other than as its value's plain text, an
-  # initial value of a `var_global` line whose global holds no real, `var_global g dint
-  # 1.5e1` or `var_global g int[2] 1 2.5e0`, is stood in for too, which every rule refuses
-  # as it refuses any real there, so that it is quoted as written, as a `.ld` line's is
-  # (a3-compiler2-9's twin); and a line's qualifier is passed over, so that decision 227's
-  # warning is given on `var_global retain sp real 16777217.0` too.
-  #
-  # Since RV-8's review its fourth element is the text's literal tokens as lexed, before
-  # any stand-in, which `Logex.Configuration.compile/3` reads to quote a refused line's
-  # literal as the line writes it (b6-configuration-8), so that the compile does not hold
-  # the source text to lex it again: a text of more than some 370 KB held through the
-  # compile, with the messages of its refused lines, outgrew the process's allowance of
-  # binaries off its heap, past which its garbage collections turn full ones, 13,583 of
-  # some 51,000 in 95 s against 17 in 22 s for 2,000 refused connections
-  # (b6-configuration-9).
+  # - second, each real initial value a `var_global` line, qualified or not, writes with
+  #   more digits than its global's real keeps, `var_global sp real 16777217.0`, as
+  #   `{line, spelling, type, held}`, `held` the shortest text of the value it is held
+  #   as (`Logex.Real.held_as/3`), an array's initial list element by element (decision
+  #   227);
+  # - third, each real literal no double holds but 0.0, `1.0e-400`, which the line holds
+  #   as a stand-in, `{line, shown, spelling}` (decision 237): a subnormal double no
+  #   other literal of the text holds, which every rule of `check/1` refuses as it
+  #   refuses a subnormal one, `1.0e-310`, in the global's or the member's words, and
+  #   whose text, `shown`, `Logex.Configuration.compile/3` puts back as written in each
+  #   message. No configuration holding a stand-in compiles, so none is ever handed out.
+  #   A real literal written other than as its value's plain text, an initial value of a
+  #   `var_global` line whose global holds no real, `var_global g dint 1.5e1` or
+  #   `var_global g int[2] 1 2.5e0`, is stood in for too, so that it is quoted as
+  #   written, as a `.ld` line's is;
+  # - fourth, the text's literal tokens as lexed, before any stand-in, which
+  #   `Logex.Configuration.compile/3` reads to quote a refused line's literal as the
+  #   line writes it, so that the compile does not hold the source text to lex it again:
+  #   a long text held so, with its refusals' messages, outgrows the process's allowance
+  #   of binaries off its heap (`Logex.Compiler.Worker`).
   def read_rounded(source) when is_binary(source) do
     tokenized = Logex.Lexer.tokenize(source)
     {lexed, spelled} = stood_in(tokenized)
@@ -355,12 +351,12 @@ defmodule Logex.Configuration.Text do
   defp literals({:ok, tokens, _end_line}), do: Enum.filter(tokens, &is_literal/1)
   defp literals(_error), do: []
 
-  # Decision 237: each underflowed literal, in source order, stood in for by a subnormal
-  # double, the next `k * 5.0e-324`, k from 7919, that no real literal of the text holds, so
-  # that its shortest text, which a message quotes, is no other literal's; and since RV-2's
-  # review each spelled real literal a `var_global` line gives a global that holds no real
-  # (`misfits/1`). A text with no spelled real literal, nearly every one, is passed over at
-  # a reduction a token.
+  # Each underflowed literal, in source order, stood in for by a subnormal double, the
+  # next `k * 5.0e-324`, k from 7919, that no real literal of the text holds, so that
+  # its shortest text, which a message quotes, is no other literal's (decision 237); and
+  # each spelled real literal a `var_global` line gives a global that holds no real
+  # (`misfits/1`). A text with no spelled real literal, nearly every one, is passed over
+  # at a reduction a token.
   defp stood_in({:ok, tokens, _end_line} = lexed), do: stood_in(spelled_real?(tokens), lexed)
   defp stood_in(error), do: {error, []}
 
@@ -430,11 +426,10 @@ defmodule Logex.Configuration.Text do
   defp held(tokens),
     do: MapSet.new(for token <- tokens, elem(token, 0) == :real_lit, do: elem(token, 2))
 
-  # Decision 231: a real literal no double holds but 0.0, `1.0e-400`, lexes as 0.0 with its
-  # spelling, which a program's slot refuses naming the instruction and the tag; `read/1`
-  # gives entries, which hold values, and refuses it as the lexer did until then, a lex
-  # error at its column, the only diagnostic (decision 713), where `compile/3` refuses it
-  # in its global's or member's words since decision 237.
+  # A real literal no double holds but 0.0, `1.0e-400`, lexes as 0.0 with its spelling;
+  # `read/1` gives entries, which hold values, and refuses it, a lex error at its
+  # column, the only diagnostic (decisions 231 and 713), where `compile/3` refuses it in
+  # its global's or member's words (decision 237).
   defp underflowed({:ok, tokens, end_line} = lexed),
     do: underflow(Enum.find(tokens, &Parser.underflowed?/1), lexed, end_line)
 
@@ -452,9 +447,9 @@ defmodule Logex.Configuration.Text do
 
   defp lexed_rounded(error), do: {lexed(error), []}
 
-  # The review after Milestone 6 (b6-configuration-10): a connection's real constant,
-  # `m1.sp 16777217.0`, with its spelling, which `Logex.Configuration.compile/3` judges in
-  # the type of the member it fills, as a `var_global` line's is judged in its global's.
+  # A connection's real constant, `m1.sp 16777217.0`, with its spelling, which
+  # `Logex.Configuration.compile/3` judges in the type of the member it fills, as a
+  # `var_global` line's is judged in its global's.
   defp rounded_line([{:name, {line, _}, path}, value]) when is_real_lit(value),
     do: rounded_constant(String.split(path, ".", parts: 2), line, value)
 
@@ -785,9 +780,9 @@ defmodule Logex.Configuration.Text do
   defp qualified({:ok, global}, retain), do: {:ok, %{global | retain: retain}}
   defp qualified(broken, _retain), do: broken
 
-  # A qualifier anywhere else on a `var_global` line is told where it goes, and since
-  # decision 301 the line is read on past it, `rest` read as it would have been, so that a
-  # line refused for its qualifier alone declares its global with none.
+  # A qualifier anywhere else on a `var_global` line is told where it goes, and the line
+  # is read on past it, `rest` read as it would have been, so that a line refused for
+  # its qualifier alone declares its global with none (decision 301).
   defp misplaced(token, word, global, read_on),
     do:
       {:error,
@@ -948,10 +943,10 @@ defmodule Logex.Configuration.Text do
 
   defp initial_word(false, token, {rest, global}), do: located([token | rest], global)
 
-  # M5-10 (decision 156): a real global's real initial value is read as the real's nearest
-  # value, so that `print/1` spells it as the shortest text that reads back to it, and the
-  # round trip is exact; any other value is read as it is written, which `check/1` judges,
-  # one past the range or, since decision 216, one a write would flush to 0.0 among them.
+  # A real global's real initial value is read as the real's nearest value, so that
+  # `print/1` spells it as the shortest text that reads back to it, and the round trip
+  # is exact; any other value is read as it is written, which `check/1` judges, one past
+  # the range or one a write would flush to 0.0 among them (decisions 156 and 216).
   defp held(type, value) when type in @reals and is_float(value),
     do: real_held(Declarations.holds?(type, value), type, value)
 
@@ -1031,13 +1026,12 @@ defmodule Logex.Configuration.Text do
       {:error, fail(token, "expected an instance name after `program`, found #{describe(token)}"),
        []}
 
-  # The review after Milestone 6 (a7-docs-13): a qualifier before an instance's name and
-  # its type, `program retain m1 motor`, IEC's `PROGRAM RETAIN`, which logex leaves for
-  # later (decision 283), is told so at its word, the line read on without it and declaring
-  # its instance, whose uses are checked, as a `var_global` line refused for its qualifier
-  # alone declares its global (decision 301), where until then it gave three diagnostics
-  # that named none of it. Two words after it, `program retain motor`, or a type and
-  # `with`, still name an instance by a keyword, refused as decision 298 has it.
+  # A qualifier before an instance's name and its type, `program retain m1 motor`, IEC's
+  # `PROGRAM RETAIN`, which logex leaves for later (decision 283), is told so at its
+  # word, the line read on without it and declaring its instance, whose uses are
+  # checked, as a `var_global` line refused for its qualifier alone declares its global
+  # (decision 301). Two words after it, `program retain motor`, or a type and `with`,
+  # still name an instance by a keyword, refused as decision 298 has it.
   defp program(
          [{:name, _, word} = token | [{:name, _, _}, {:name, _, type} | _] = rest],
          first,
@@ -1143,10 +1137,9 @@ defmodule Logex.Configuration.Text do
     whole_instance(Logex.Name.word(instance), connection, rest, first)
   end
 
-  # RV-2's review: the path's first part names a program instance whole, so `k1[1].a`,
-  # which the lexer reads as one name, is a broken line told so, where it reached
-  # `Logex.Configuration.check/1` as the host's mistake. It still connects `k1`'s `a`, for
-  # what checks the rest.
+  # The path's first part names a program instance whole, so `k1[1].a`, which the lexer
+  # reads as one name, is a broken line told so. It still connects `k1`'s `a`, for what
+  # checks the rest.
   defp whole_instance(nil, connection, rest, first), do: wire(rest, connection, first)
 
   defp whole_instance(word, connection, _rest, first),
@@ -1385,10 +1378,10 @@ defmodule Logex.Configuration.Text do
   defp flagged(true), do: ["continuous"]
   defp flagged(false), do: []
 
-  # M5-10 (decision 156): a real global's float initial value in the shortest text that reads
-  # back to the value it holds, its nearest, since decision 601 (RV-34) one that is no value
-  # of its type, a `real`'s `0.1`, among them: a `real`'s the shortest whose nearest single
-  # it is; and any other float, a constant's, whose type the line does not say,
+  # A real global's float initial value in the shortest text that reads back to the
+  # value it holds, its nearest, one that is no value of its type, a `real`'s `0.1`,
+  # among them: a `real`'s the shortest whose nearest single it is (decisions 156 and
+  # 601); and any other float, a constant's, whose type the line does not say,
   # `Float.to_string/1`'s, the shortest that reads back to the double.
   defp spelled(type, value) when type in @reals and is_float(value),
     do: Logex.Real.spelled(type, Logex.Real.nearest(type, value))
@@ -1639,10 +1632,10 @@ defmodule Logex.Configuration.Text do
   defp one_name!({:ok, [{:name, _, word}], _end_line}, word, _entry), do: :ok
   defp one_name!(_lexed, _word, entry), do: unsaid!("a name lexes as one name token", entry)
 
-  # M5-10: a real global's initial value may be a float, as a line reads one: since
-  # decision 601 (RV-34) any its type holds, as `Logex.Configuration.new!/1` judges it, a
-  # `real`'s `0.1` among them, which a line reads as its nearest value, so `print/1` spells
-  # that value, and the text reads back to the value the global holds.
+  # A real global's initial value may be any float its type holds, as
+  # `Logex.Configuration.new!/1` judges it, a `real`'s `0.1` among them, which a line
+  # reads as its nearest value, so `print/1` spells that value, and the text reads back
+  # to the value the global holds (decision 601).
   defp initial!(type, initial, entry) when type in @reals and is_float(initial),
     do: real_value!(Declarations.holds?(type, initial), entry)
 
@@ -1716,9 +1709,9 @@ defmodule Logex.Configuration.Text do
 
   defp unsaid!(rule, entry), do: raise(ArgumentError, unsaid(rule, entry))
 
-  # Decision 515 (c), RV-24: the refusal's text apart from its raise, so that a function
-  # whose one clause refuses raises itself (kind!/1), where Dialyzer read one that only
-  # called another to raise as a function with no local return.
+  # The refusal's text apart from its raise, so that a function whose one clause refuses
+  # raises itself (kind!/1): Dialyzer reads one that only calls another to raise as a
+  # function with no local return (decision 515 (c)).
   defp unsaid(rule, entry),
     do: "not an entry a configuration file can say: #{rule}, got: #{Logex.Lexer.inspected(entry)}"
 end
