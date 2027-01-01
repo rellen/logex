@@ -4,8 +4,8 @@ defmodule Logex.Compiler.Worker do
   # Each of `Logex`'s three, `compile/2`, `compile_file/1` and `compile_files/1`, runs
   # `Logex.Compiler`'s own in a process of its own, its allowance of binaries off its
   # heap sized to its text, and hands its result back to the caller, which sees the same
-  # result it would have seen had it compiled itself (decisions 520 (b) and 524). Why,
-  # with the figures, is `docs/architecture/loader-and-compiler.md`.
+  # result it would have seen had it compiled itself (decisions 520 (b) and 524). The
+  # reason is in `docs/architecture/loader-and-compiler.md`.
   #
   # A process's `min_bin_vheap_size` is its allowance, past which its young collections
   # turn full ones, each copying the whole heap; a program keeps its source text, so a
