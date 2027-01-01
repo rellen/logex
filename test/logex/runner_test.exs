@@ -2740,31 +2740,20 @@ defmodule Logex.RunnerTest do
       assert Manual.now_ms(clock) == 10
     end
 
-    # Decision 396 (RV-11), c1-runner-rounds-2 on the real clock: a hundred host processes
-    # that force and unforce a point in a tight loop, each request a write of the forces
-    # file, starved a 10 ms task with no continuous task, every round waiting behind each
-    # caller's request, some 100 requests a round at the parent (14 rounds in 1,075 ms);
-    # now each request that comes while a round is due waits for it, so a round waits for
-    # one request at most and the requests between two rounds are those the time no round
-    # needs holds, a dozen at the tip. Judged by the requests served a round, at most half
-    # the callers, which a loaded machine only lowers, the requests slower and the rounds
-    # still each behind one, and never by a round's lateness or the rounds a second.
-    # Decision 465 (RV-18): the requests that wait behind a write of the forces file are
-    # joined into the next, so the writes are what each round's requests cost, at most
-    # half the callers' a round, and the calls at least twice the writes, the writes
-    # joining them, where each request was a write of its own and the calls were the
-    # writes (some 1,600 calls and 1,600 writes in a second at the parent, some 50,000
-    # calls in 1,000 writes at the tip, each a hundred rounds). RV-18's review: the calls
-    # were held at most a hundred a write, true of any run, each of the hundred callers
-    # waiting on one call at a time; held at least two a write, which a write each call
-    # fails. The writes are counted as the processes the runner
-    # makes, each a write of the forces file, the runner given no store. The
-    # task's watchdog and the idle watchdog are 5 s, so that a machine whose every core is
-    # busy trips nothing: at a second the review's load runs latched the panel once in 50
-    # beside the rest of the runner tests, and an instrumented run of them showed the
-    # runner itself not scheduled for 271 ms between the refresh before a force and the
-    # first renewal of its write's wait, due 10 ms on, so a heartbeat of a second is a
-    # loaded machine's to miss; the test reads the requests a round, never the heartbeat.
+    # Decision 396 on the real clock: a hundred host processes that force and unforce a
+    # point in a tight loop, each request a write of the forces file, do not starve a 10
+    # ms task with no continuous task, each request that comes while a round is due
+    # waiting for it. Judged by the requests served a round, at most half the callers,
+    # which a loaded machine only lowers, the requests slower and the rounds still each
+    # behind one, and never by a round's lateness or the rounds a second: some 100 a
+    # round without the rule, a dozen with it. Decision 465: the requests that wait
+    # behind a write of the forces file are joined into the next, so the writes are what
+    # each round's requests cost, at most half the callers' a round, and the calls at
+    # least twice the writes, which a write each call fails. The writes are counted as
+    # the processes the runner makes, each a write of the forces file, the runner given
+    # no store. The task's watchdog and the idle watchdog are 5 s, so that a machine
+    # whose every core is busy trips nothing: a heartbeat of a second is a loaded
+    # machine's to miss, and the test reads the requests a round, never the heartbeat.
     test "on the real clock, with no untimed program, a tight loop of forces leaves a " <>
            "10 ms task its periods (decision 396)" do
       dir =
@@ -3617,20 +3606,13 @@ defmodule Logex.RunnerTest do
     forward(test)
   end
 
-  # The runner's cost a round, in reductions of its own process over 20 rounds, against the
-  # instances and the devices: each instance an untimed toggle whose output point changes
-  # every round, so that every device is written in every round, its points spread over
-  # the devices. Linear in both (PLAN.md Milestone 4's growth rule): measured at 3.60x for
-  # 4x the instances and the devices together, 3.53x for the instances alone and 1.06x for
-  # the devices alone, deterministic to a few hundred reductions; each bound is a fifth
-  # above the highest of 32 runs, half of them beside three full suites. Since M4-4 each
-  # device's write is answered within its deadline and read against the clock twice
-  # (decision 125), and the devices alone take 1.16x, at most 1.156 in 32 runs beside a
-  # mutation run's three suites, its bound 1.39; the others stay within theirs, at most
-  # 3.597 and 3.438. Since M4-4's review a round begins by checking that every device has
-  # told the runner it is back from its adapter (decision 114), linear in the devices:
-  # over 48 runs, 16 beside three full suites, at most 3.643 for both together, 3.429 for
-  # the instances and 1.165 for the devices, the bounds 4.38, 4.24 and 1.40.
+  # The runner's cost a round, in reductions of its own process over 20 rounds, against
+  # the instances and the devices: each instance an untimed toggle whose output point
+  # changes every round, so that every device is written in every round, its points
+  # spread over the devices. Linear in both (PLAN.md Milestone 4's growth rule): over 48
+  # runs, 16 beside three full suites, at most 3.643x for 4x the instances and the
+  # devices together, 3.429x for the instances alone and 1.165x for the devices alone,
+  # each bound about a fifth above.
   describe "growth" do
     defp crowd(n, d) do
       toggle = program("var_input in bool\nvar_output q bool\nxio q ote q", "toggle")
