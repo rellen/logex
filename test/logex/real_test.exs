@@ -1167,6 +1167,61 @@ defmodule Logex.RealTest do
       refused(edited, [into("move", "an integer", "`c.q`, a bool", @no_number)])
     end
 
+    # Found by the review of this check: the member was written into the value's place.
+    test "a member of a tag or an element that is no instance, and a bit of one" do
+      shown = fn name, part, type ->
+        "`#{name}`, #{part} of #{type}"
+      end
+
+      no_members = "which has no members"
+
+      for {rung, mnemonic, value, name, part} <- [
+            {"move 5 d.pv", "move", "an integer", "d.pv", "a member"},
+            {"ote d.r", "ote", "a bool", "d.r", "a member"},
+            {"int_to_dint i d.pv", "int_to_dint", "an integer", "d.pv", "a member"},
+            {"ote d.pv.0", "ote", "a bool", "d.pv.0", "a bit of a member"},
+            {"and t t d.pv.[at]", "and", "a bool", "d.pv.[at]", "a bit of a member"}
+          ] do
+        compiled = kinds("var d ctu\n#{rung}")
+        assert Logex.Program.edited_by_hand(compiled) == []
+
+        for {type, of} <- [int: "an int", real: "a real"] do
+          refused(retyped(compiled, type), [
+            into(mnemonic, value, shown.(name, part, of), no_members)
+          ])
+        end
+
+        whole = {:array, Logex.FbType.builtins()["ctu"], [2]}
+
+        refused(retyped(compiled, whole), [
+          into(mnemonic, value, shown.(name, part, "an array of 2 ctus"), no_members)
+        ])
+      end
+
+      for {rung, mnemonic, value, name, part} <- [
+            {"move 5 d[1].pv", "move", "an integer", "d[1].pv", "a member"},
+            {"move 5 d[at].pv", "move", "an integer", "d[at].pv", "a member"},
+            {"ote d[1].pv.0", "ote", "a bool", "d[1].pv.0", "a bit of a member"}
+          ] do
+        compiled = kinds("var d ctu[2]\n#{rung}")
+        assert Logex.Program.edited_by_hand(compiled) == []
+
+        refused(retyped(compiled, :int), [
+          into(mnemonic, value, "`#{name}`", "whose array is an int, no array")
+        ])
+
+        ints = retyped(compiled, {:array, :int, [2]})
+
+        refused(%{ints | arrays: Logex.Program.arrays(ints.tags)}, [
+          into(mnemonic, value, shown.(name, part, "an int"), no_members)
+        ])
+      end
+
+      # Read, such a member gives no value of a wrong kind.
+      read = kinds("var d ctu\nvar n dint\nmove d.cv n")
+      assert Logex.Program.edited_by_hand(retyped(read, :int)) == []
+    end
+
     test "a bit of a value that has none, whatever writes it" do
       for {rung, mnemonic} <- [
             {"ote d.3", "ote"},

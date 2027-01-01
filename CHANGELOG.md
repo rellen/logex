@@ -313,7 +313,8 @@ API".
   a bool written into a real by a conversion, a truncation, a coil, `ons`, `osr` or `osf`, or
   by a `move` or a `cal` into a member; an integer or a bit string written into a bool; a
   value written into a whole instance or array, into a bit of a value that has none or into
-  an element of a tag that is no array; a whole instance or array that a `move` or a `cal`
+  an element of a tag that is no array, or into a member of a tag or an element that is no
+  instance; a whole instance or array that a `move` or a `cal`
   copies; and a `cal` that copies an integer or a bit string into a bool var_input. For
   example: `` `p`'s `real_to_int` on line 3 writes an integer into `d`, a real, which is no
   integer or bit-string type: `p` was edited by hand after it compiled ``. Each is possible

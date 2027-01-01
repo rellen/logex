@@ -27586,13 +27586,17 @@ write to the kind of its destination, as the compiler does.
   Nothing a scan runs changes. The check stays linear:
   4,000 rungs of a `move` take 156,212 reductions against 88,210, and 1,000 take 39,650
   against 22,210.
+- *After review:* a member written into a tag or an element that is no instance passed too,
+  `move 5 c.pv` or `ote c.pv.0` with `c` an int or a whole array, and `move 5 cs[1].pv`
+  with `cs` no array: each is refused, as an element of a tag that is no array is.
 - *Kept:* a bool into an integer or a bit string, which holds 0 or 1, and a write of a tag
   the program does not declare, which a scan runs (ADR 0001).
 - *Found, not fixed,* each of a broader class: a value out of its destination's range where
   both are integers or bit strings, `int_to_dint` or a `move` of a dint into an sint, or an
   `lreal` written by `int_to_lreal` into a `real`, whose next scan is refused; and a read or
   a write of an element of an array the program does not declare, or a read of one of a tag
-  that is no array, whose scan raises Erlang's error.
+  that is no array, whose scan raises Erlang's error; and `ote c.r` with `c` made a `ton`, a
+  member its type lacks, whose next scan is refused.
 
 **RV-25 as built** (2026-12-23, branch `rv25` over `afa9694`). A move: no rule, message
 or public function changes, and no test is added, removed or renamed.

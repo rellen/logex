@@ -813,6 +813,7 @@ defmodule Logex.Program do
   | A value written into a whole instance or array, or a whole instance or array that a `move` or a `cal` copies | 1 line |
   | A write of a bit of a tag, an element or a member that is not an integer or a bit string, such as `ote w.3` with `w` a real | 1 line |
   | A write of an element of a tag that is not an array | 1 line |
+  | A write of a member, or of a bit of a member, of a tag or an element that is not an instance, such as `move 5 c.pv` with `c` an int | 1 line |
   | A `cal` that copies a value into a `var_input` of another kind | 1 line |
   | A `mod` whose destination is a real | 1 line |
   | A literal where an instruction writes, such as `ote 1` | 1 line |
@@ -1217,6 +1218,7 @@ defmodule Logex.Program do
   defp misfit_of(_kind, nil), do: nil
   defp misfit_of(_kind, {:bit_of, _type} = what), do: what
   defp misfit_of(_kind, {:not_an_array, _type} = what), do: what
+  defp misfit_of(_kind, {:no_members, _type} = what), do: what
   defp misfit_of({:or_real, _kind}, type) when type in @reals, do: nil
   defp misfit_of({:or_real, kind}, type), do: misfit_of(kind, type)
   defp misfit_of(_kind, type) when type in @whole, do: nil
@@ -1362,6 +1364,7 @@ defmodule Logex.Program do
 
   defp kind_of(nil), do: :bool
   defp kind_of({:not_an_array, _type}), do: :bool
+  defp kind_of({:no_members, _type}), do: :bool
   defp kind_of(:bool), do: :bool
   defp kind_of(type) when type in @integers, do: :integer
   defp kind_of(type) when type in @bit_strings, do: :bit_string
@@ -1379,10 +1382,12 @@ defmodule Logex.Program do
 
   defp bit_in(type) when type == nil or type in @whole, do: :bool
   defp bit_in({:not_an_array, _type} = what), do: what
+  defp bit_in({:no_members, _type} = what), do: what
   defp bit_in(type), do: {:bit_of, type}
 
   # An operand's type, `nil` where nothing declares it, a user block's as its table names
-  # it, or `{:not_an_array, type}` for an element of a tag that is none.
+  # it, `{:not_an_array, type}` for an element of a tag that is none, or `{:no_members,
+  # type}` for a member of a value or of a whole array.
   defp type_of({:name, _, name}, {tags, _, _}), do: tag_type(Map.get(tags, name))
 
   defp type_of({:element, _, array, _, _}, {tags, _, _}), do: element_type(Map.get(tags, array))
@@ -1416,6 +1421,11 @@ defmodule Logex.Program do
   defp member_type(%Logex.FbType{members: members}, [member | path], types)
        when is_list(members),
        do: member_type(typed_member(members, member), path, types)
+
+  defp member_type({:not_an_array, _type} = what, _path, _types), do: what
+
+  defp member_type(type, _path, _types) when is_elementary(type) or is_array(type),
+    do: {:no_members, type}
 
   defp member_type(_no_instance, _path, _types), do: nil
 
@@ -1621,6 +1631,9 @@ defmodule Logex.Program do
   defp written(destination, {:bit_of, type}, _where),
     do: "#{shown(destination)}, a bit of #{a(type)}, which is no integer or bit-string type"
 
+  defp written(destination, {:no_members, type}, _where),
+    do: "#{shown(destination)}, #{part(destination)} of #{a(type)}, which has no members"
+
   defp written(destination, {:not_an_array, type}, _where),
     do: "#{shown(destination)}, whose array is #{a(type)}, no array"
 
@@ -1636,6 +1649,10 @@ defmodule Logex.Program do
   # M5-14: a member of an element of an array of instances so.
   defp written({:member, _, _element, [member]} = destination, {:no_member, type}, _where),
     do: "#{shown(destination)}, and #{a(type)} has no #{quoted(member)}"
+
+  defp part({:bit, _, _, _, _, _}), do: "a bit of a member"
+  defp part({:bit_at, _, _, _, _, _}), do: "a bit of a member"
+  defp part(_member), do: "a member"
 
   # Decision 190: what a scan of a program edited by hand after its check is told of a
   # destination it reaches, in the words above.
