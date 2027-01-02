@@ -382,10 +382,9 @@ driving` or `an untest holds`.
 
 - A diagnostic for the untest names the line of the connection in the old
   configuration.
-- The accept does not refuse a connection of a kept instance that both configurations
-  make, for its type, for the rung that reads it or for its other point. The last row is
-  an exception. Such a connection holds the value of the point from the first run of the
-  instance.
+- The first 3 rows do not apply to a connection of a kept instance that both
+  configurations make. The last row does. Such a connection holds the value of the point
+  from the first run of the instance.
 - If a program of the configuration stopped also writes the point through a
   `var_external`, the point has 2 writers. Then the first 3 rows apply to this connection
   too, and the last row does not.
