@@ -986,6 +986,65 @@ defmodule Logex.ArrayTest do
     defp added(0, sums, _w), do: sums
   end
 
+  # Decision 726: a routine that writes an array of more than 256 elements keeps its writes
+  # in a map and lays them over the array as it ends (decision 352): `Logex.Array.put_all/2`,
+  # called here directly, since a program writes such an array mostly in order. The oracle
+  # is a list of every index in the elements' order, each read from the writes or, where
+  # none is there, numbered from 1.
+  describe "many writes laid over a large array" do
+    @scattered [
+      [257],
+      [1_000],
+      [65_536],
+      [2, 200],
+      [200, 2],
+      [20, 30],
+      [1, 300],
+      [7, 8, 9],
+      [300, 1, 2],
+      [2, 3, 100]
+    ]
+
+    defp every([count]), do: for(i <- 0..(count - 1), do: [i])
+
+    defp every([count | dims]),
+      do: for(i <- 0..(count - 1), index <- every(dims), do: [i | index])
+
+    defp laid_over(indexes, dims, written),
+      do:
+        indexes
+        |> Enum.with_index(1)
+        |> Enum.map(fn {index, n} -> Map.get(written, index, n) end)
+        |> nested(dims)
+        |> tupled()
+
+    test "each write lands on its element alone, scattered, in one row and at the ends" do
+      :rand.seed(:exsss, {7, 2, 6})
+
+      drawn =
+        for dims <- @scattered,
+            indexes = every(dims),
+            first = laid_over(indexes, dims, %{}),
+            count <- [0, 1, 8, 9, 10, 25, 40, 200, 257],
+            picked <- [
+              Enum.take_random(indexes, count),
+              Enum.take(indexes, count),
+              Enum.take(indexes, -count),
+              indexes |> Enum.drop(:rand.uniform(200)) |> Enum.take(count)
+            ] do
+          written = Map.new(picked, &{&1, -:rand.uniform(9)})
+
+          assert Logex.Array.put_all(first, written) == laid_over(indexes, dims, written),
+                 "#{inspect(dims)}, #{count} writes: #{inspect(written, limit: 20)}"
+
+          {length(dims), map_size(written) > 8}
+        end
+
+      assert Enum.sort(Enum.uniq(drawn)) == for(n <- 1..3, many <- [false, true], do: {n, many})
+      assert length(drawn) == 360
+    end
+  end
+
   describe "M5-11's review" do
     # Each a crash outside the public API before the review, now a pinned diagnostic.
     test "a dotted name with a subscript is a diagnostic at its line, never a raise" do
@@ -1393,6 +1452,9 @@ defmodule Logex.ArrayTest do
       cost = fn n ->
         {:ok, p} = Logex.compile(head <> Enum.map_join(1..n, "\n", fn _ -> rung end), name: "p")
         state = Runtime.instance(p)
+        # Once before it is measured: a module the rung is first to call, `Logex.Wrap`, is
+        # loaded in the process that calls it, 888 reductions of the run's.
+        Runtime.call(p, state, %{}, %Scan{now: 0, first: true})
         parent = self()
 
         {_pid, ref} =

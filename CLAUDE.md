@@ -149,6 +149,8 @@ own documentation holds:
 - `lib/logex/warnings.ex` — `Logex.Warnings`, the warnings a compiled program carries.
 - `lib/logex/wrap.ex` — `Logex.Wrap`, internal: a number brought into its type, as the
   runtime keeps it, public for the laws of `laws/`.
+- `lib/logex/phase.ex` — `Logex.Phase`, internal: a task's next due time, moved past `now`
+  on its phase, public for the laws.
 - `lib/logex/diagnostic.ex` — `Logex.Diagnostic`, the one error and warning type of every
   stage, and `format/1`.
 - `lib/logex/array.ex` — `Logex.Array`, internal: an array's type, shape, values, element

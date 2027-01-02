@@ -18233,6 +18233,18 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      of its bits holds the others. *(The bits of a global, and those of `g[i].3`: RV-55's
      review, 2027-01-02.)*
 
+726. **What Lynx proves next (RV-56),** after the pilot of decision 703: which other parts
+     of logex are worth a law.
+
+     **Taken: a test and 2 laws** (the maintainer, 2027-01-02). The test: writes scattered
+     over a large array, `Logex.Array.put_all/2`, which no test called directly. The laws:
+     an integer's nearest real, a tie to the even one, for every integer and count of bits
+     kept (`Logex.Real.rounded_to/2`), which 24 and 53 make a `real`'s and an `lreal`'s;
+     and a task's next due time, after `now`, at most one interval after it and on its
+     phase (`Logex.Phase.past/3`). The first is stated on integers: Lynx models
+     `:erlang.float/1` as rounding once, and OTP 28 rounds an integer of 2^64 and more
+     twice, so a law on the float would pass over the defect RV-2 mended.
+
 ---
 
 ## 8. Sources, and what is unverified

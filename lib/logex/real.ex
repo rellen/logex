@@ -80,50 +80,42 @@ defmodule Logex.Real do
     normal(single, @single_min)
   end
 
-  def nearest(:real, value) when is_integer(value), do: normal(single_of(value), @single_min)
+  def nearest(:real, value) when is_integer(value),
+    do: normal(:erlang.float(rounded_to(24, value)), @single_min)
+
   def nearest(:lreal, value) when is_float(value), do: normal(value, @double_min)
-  def nearest(:lreal, value) when is_integer(value), do: normal(double_of(value), @double_min)
+
+  def nearest(:lreal, value) when is_integer(value),
+    do: normal(:erlang.float(rounded_to(53, value)), @double_min)
 
   defp normal(value, min) when value > -min and value < min, do: 0.0
   defp normal(value, _min), do: value
 
-  # An integer's nearest single, rounded once from the integer itself: through a double it
-  # would round twice, and 2^60 + 2^36 + 1 come out at 2^60 where its nearest single is
-  # 2^60 + 2^37. Up to 2^24 every integer is a single.
-  defp single_of(value) when value > -16_777_216 and value < 16_777_216, do: value * 1.0
-  defp single_of(value) when value < 0, do: -single_of(-value)
+  @doc false
+  # The integer of `kept` significant bits nearest an integer, a tie to the even one, so an
+  # integer's nearest single with 24 and its nearest double with 53: one of up to `kept`
+  # bits is itself. It is rounded once, from the integer itself, which makes the float
+  # after it exact: through a double a single would round twice, and 2^60 + 2^36 + 1 come
+  # out at 2^60 where its nearest single is 2^60 + 2^37; and RV-2 (the review after
+  # Milestone 6) `:erlang.float/1` of an integer of 2^64 or more rounds it twice, 2^116 +
+  # 2^63 + 1 coming out at 2^116 where its nearest double is 2^116 + 2^64. Public for the
+  # law of `laws/test/real_laws_test.exs` (decision 726), which is stated on the integers
+  # since Lynx models `:erlang.float/1` as rounding once.
+  def rounded_to(kept, value) when abs(value) < 1 <<< kept, do: value
+  def rounded_to(kept, value) when value < 0, do: -rounded_to(kept, -value)
 
-  defp single_of(value) do
-    shift = bits(value, 0) - 24
-    kept = value >>> shift
-    rest = value - (kept <<< shift)
-    half = 1 <<< (shift - 1)
-    :erlang.float(rounded(kept, rest, half) <<< shift)
-  end
-
-  # RV-2 (the review after Milestone 6): so a double's, rounded once from the integer
-  # itself, since `:erlang.float/1` of an integer of 2^64 or more rounds it twice, 2^116 +
-  # 2^63 + 1 coming out at 2^116 where its nearest double is 2^116 + 2^64. Up to 2^53 every
-  # integer is a double.
-  defp double_of(value) when value > -9_007_199_254_740_992 and value < 9_007_199_254_740_992,
-    do: value * 1.0
-
-  defp double_of(value) when value < 0, do: -double_of(-value)
-
-  defp double_of(value) do
-    shift = bits(value, 0) - 53
-    kept = value >>> shift
-    rest = value - (kept <<< shift)
-    half = 1 <<< (shift - 1)
-    :erlang.float(rounded(kept, rest, half) <<< shift)
+  def rounded_to(kept, value) do
+    shift = bits(value, 0) - kept
+    high = value >>> shift
+    rounded(high, value - (high <<< shift), 1 <<< (shift - 1)) <<< shift
   end
 
   defp bits(0, n), do: n
   defp bits(value, n), do: bits(value >>> 1, n + 1)
 
-  defp rounded(kept, rest, half) when rest > half, do: kept + 1
-  defp rounded(kept, rest, half) when rest == half, do: kept + (kept &&& 1)
-  defp rounded(kept, _rest, _half), do: kept
+  defp rounded(high, rest, half) when rest > half, do: high + 1
+  defp rounded(high, rest, half) when rest == half, do: high + (high &&& 1)
+  defp rounded(high, _rest, _half), do: high
 
   @doc false
   # Whether a term is a value a state of the type may hold: a float the type holds exactly,

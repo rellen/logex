@@ -27638,7 +27638,8 @@ runs it, no gate; `docs/implementation/testing-laws.md` says how to run and repa
 - `wrapped/2` and `low/3` moved to `lib/logex/wrap.ex`. 1,000 scans of a program of 32
   integer and 2 real rungs took 2,051,957 reductions before and after.
 - Locally, 4 cores: the cold build of Lynx's Lean library 353 s, the laws 22 s. The
-  workflow has not run on GitHub.
+  workflow has not run on GitHub. *(2027-01-02: it runs on every push since, its 34 runs
+  by `891e2e2` all green.)*
 
 **RV-23 as built** (2026-12-25, branch `rv40` over `ac61ae8`). Decision 519's pass: each
 "provisional" mark in `lib/`, the tests, `docs/naming.md` and `docs/organisation.md`'s
@@ -27877,6 +27878,33 @@ decision 724 exact.
 
 Each rule was taken back and a test failed, but for two shortcuts of `Logex.Edit.Plan` that
 change a cost alone, which the review's mend replaced.
+
+**RV-56 as built** (2027-01-02, branch `rv56` over `891e2e2`): a test and 2 laws, decision
+726, after a survey of what else Lynx could prove. Lynx stays at `e7146da`.
+
+- The test, in `array_test.exs`: 10 shapes of 257 to 65,536 elements, 0 to 257 writes,
+  scattered, in a row and at both ends, against a list of every index. Five mutants of
+  `put_all/2`'s pass over many writes each failed it, and no other test of the file: the
+  writes sorted backwards, a subscript skipped after one, the rest dropped after an element
+  and after a row, a row's writes past the eighth lost.
+- The law `nearest`: `single_of/1` and `double_of/1` of `Logex.Real` become one
+  `rounded_to/2`. Seven mutants failed it: a tie down, up and to the odd one, a rest cut
+  off, a bit too few, a sign lost, and one integer alone wrong. That `nearest/2` calls it is
+  a test's to hold: the BEAM's own conversion put back for an `lreal` passed
+  `real_test.exs`, which gains the test that fails on it.
+- The law `next_due`: the scheduler's formula, written twice in `Logex.Runtime`, becomes
+  `Logex.Phase.past/3`. Five mutants failed it: a task due again at once, its phase lost, a
+  due time of now left, an interval too far, and one due time alone wrong. The count of
+  missed periods stays in the runtime, by the scheduler's tests: a law of it too cost a
+  tuple a skipped due time.
+- Reductions before and after are equal, measured with no garbage collection: 200 scans of
+  40 conversions to reals 490,702, and 200 cycles of 16 tasks, periodic 217,419, late
+  750,848, with an interval and a `single` 420,665 and a `single` alone 417,067.
+- A false red the gate met, on `891e2e2` too, 13 runs of `array_test.exs` in 30: "a
+  program of none scans as it did before M5-11" charged a rung the loading of
+  `Logex.Wrap`, which the pilot had made a module. It runs the rung once before it measures.
+- Locally, 4 cores: the cold build of Lynx's Lean library 217 s, each new proof 3 s. Neither
+  law found a defect.
 
 ### Milestones 6 to 13 — proposed 2026-10-27
 

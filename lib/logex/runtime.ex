@@ -719,6 +719,7 @@ defmodule Logex.Runtime do
     Fault,
     FbType,
     Instance,
+    Phase,
     Program,
     Scan,
     Tag,
@@ -4224,26 +4225,24 @@ defmodule Logex.Runtime do
        ),
        do:
          {[{now, {name, trigger, priority, index, instances, 1}}],
-          %{state | next_due: skipped(next, interval, now)}}
+          %{state | next_due: Phase.past(next, interval, now)}}
 
   defp plan({_single, interval}, 1, %{next_due: next} = state, now, _task),
-    do: {[], %{state | last: 1, next_due: skipped(next, interval, now)}}
+    do: {[], %{state | last: 1, next_due: Phase.past(next, interval, now)}}
 
   defp plan({_single, _interval}, 0, %{next_due: next} = state, now, task) when next <= now,
     do: {[{next, task}], %{state | last: 0}}
 
   defp plan({_single, _interval}, 0, state, _now, _task), do: {[], %{state | last: 0}}
 
-  defp skipped(next, interval, now) when next <= now,
-    do: next + (div(now - next, interval) + 1) * interval
-
-  defp skipped(next, _interval, _now), do: next
-
   # A due task runs once, however many periods have passed: the ones it missed are counted
   # and reported, and its next due time moves past `now` by whole intervals. A task with no
   # interval has none to move and never overlaps, and an edge run's was moved already.
   defp run_task({name, {_single, interval}, _priority, _index, instances}, {runtime, events}) do
-    {missed, state} = periods(interval, Map.fetch!(runtime.tasks, name), runtime.now)
+    %{next_due: next, overlaps: overlaps} = state = Map.fetch!(runtime.tasks, name)
+    due = Phase.past(next, interval, runtime.now)
+    missed = missed(due, next, interval)
+    state = %{state | next_due: due, overlaps: overlaps + missed}
     runtime = %{runtime | tasks: Map.put(runtime.tasks, name, state)}
     Enum.reduce(instances, {runtime, overlap(missed, name) ++ events}, &scanned(&1, name, &2))
   end
@@ -4254,19 +4253,19 @@ defmodule Logex.Runtime do
          {name, {_single, interval}, _priority, _index, instances, sample},
          {runtime, events}
        ) do
-    {missed, state} = periods(interval, Map.fetch!(runtime.tasks, name), runtime.now)
-    runtime = %{runtime | tasks: Map.put(runtime.tasks, name, %{state | last: sample})}
+    %{next_due: next, overlaps: overlaps} = state = Map.fetch!(runtime.tasks, name)
+    due = Phase.past(next, interval, runtime.now)
+    missed = missed(due, next, interval)
+    state = %{state | last: sample, next_due: due, overlaps: overlaps + missed}
+    runtime = %{runtime | tasks: Map.put(runtime.tasks, name, state)}
     Enum.reduce(instances, {runtime, overlap(missed, name) ++ events}, &scanned(&1, name, &2))
   end
 
-  defp periods(nil, state, _now), do: {0, state}
-
-  defp periods(interval, %{next_due: next, overlaps: overlaps} = state, now) when next <= now do
-    missed = div(now - next, interval)
-    {missed, %{state | next_due: next + (missed + 1) * interval, overlaps: overlaps + missed}}
-  end
-
-  defp periods(_interval, state, _now), do: {0, state}
+  # The periods a due time moved by, but the one that ran. Inlined: a cycle pays no call
+  # for it (decision 726).
+  @compile {:inline, missed: 3}
+  defp missed(due, due, _interval), do: 0
+  defp missed(due, next, interval), do: div(due - next, interval) - 1
 
   defp overlap(0, _task), do: []
   defp overlap(missed, task), do: [{:overlap, task, missed}]

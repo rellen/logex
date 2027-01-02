@@ -1444,6 +1444,21 @@ defmodule Logex.RealTest do
       end
     end
 
+    # Decision 726: `laws/` proves the integer's rounding, and not that a real takes it: the
+    # BEAM's own conversion gives 2^116 here, rounding twice.
+    test "an integer past 64 bits, beside a tie of two doubles, is its nearest lreal" do
+      program = program("var_input l lreal\nvar_output y lreal\nmove l y")
+      past_a_tie = Integer.pow(2, 116) + Integer.pow(2, 63) + 1
+      nearest = (Integer.pow(2, 53) + 2) * 1.0 * Integer.pow(2, 63)
+
+      for sign <- [1, -1] do
+        state = Runtime.instance(program)
+        input = %{"l" => sign * past_a_tie}
+        assert %{env: %{"l" => held}} = Runtime.put_inputs(program, state, input)
+        assert held === sign * nearest
+      end
+    end
+
     # The review after Milestone 6 (a5-data-model-8): -0.0, which no real holds and no
     # line gives, a line's `-0.0` being 0.0, is refused as an initial value from Elixir, a
     # tag's, an element's and a global's, where until then it was taken and an edit to the
