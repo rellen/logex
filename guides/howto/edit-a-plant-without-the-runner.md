@@ -80,6 +80,9 @@ value of the contactor `k1` to the global `k1_at_trip`.
 > The signal `estop` of this example is an input that a program reads. It is not the
 > emergency stop of a machine.
 
+Make the 3 files of the old plant in the root directory of your Mix project. Make the
+file `trip.logex` with this text:
+
 <!-- file: trip.logex -->
 ```text
 // trip.logex -- a conveyor, and a snapshot of its contactor when the e-stop rises
@@ -103,6 +106,8 @@ program snap snapshot with trip
   snap.a_was k1_at_trip
 ```
 
+Make the file `conveyor.ld` with this text:
+
 <!-- file: conveyor.ld -->
 ```text
 var_input start bool
@@ -116,6 +121,8 @@ xic estop otl fault
 xic reset otu fault
 ( xic start | xic motor ) xio stop xio fault ote motor
 ```
+
+Make the file `snapshot.ld` with this text:
 
 <!-- file: snapshot.ld -->
 ```text
@@ -132,6 +139,8 @@ The new plant is in the directory `v2`. It has 3 changes:
 | The task `fast` | An interval of 10 ms | An interval of 5 ms |
 | The instance `snap` | It runs in the task `trip`. | The plant does not have it. |
 | The global `horn` | The plant does not have it. | The instance `c1` sets it while its tag `fault` is 1. |
+
+Make the directory `v2`. In it, make the file `v2/trip.logex` with this text:
 
 <!-- file: v2/trip.logex -->
 ```text
@@ -153,6 +162,8 @@ program c1 conveyor with fast
   c1.motor k1
 ```
 
+Make the file `v2/conveyor.ld` with this text:
+
 <!-- file: v2/conveyor.ld -->
 ```text
 var_input start bool
@@ -172,9 +183,9 @@ xic fault ote horn
 The global `horn` has no [location](../reference/glossary.md#location), because an edit
 cannot add a [located global](../reference/glossary.md#located-global).
 
-The example also shows a plant that the accept refuses. In the directory `moved`, the
-file `trip.logex` puts the instance `c1` in the task `trip`. The file `conveyor.ld` is a
-copy of `v2/conveyor.ld`.
+The example also shows a plant that the accept refuses. It puts the instance `c1` in the
+task `trip`. Make the directory `moved`. In it, make the file `moved/trip.logex` with this
+text:
 
 <!-- file: moved/trip.logex -->
 ```text
@@ -195,6 +206,8 @@ program c1 conveyor with trip
   c1.reset pb_reset
   c1.motor k1
 ```
+
+Make the file `moved/conveyor.ld`. It is a copy of `v2/conveyor.ld`:
 
 <!-- file: moved/conveyor.ld -->
 ```text

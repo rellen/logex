@@ -3,7 +3,9 @@
 This guide is for an Elixir developer who can start a
 [runner](../reference/glossary.md#runner) on the [clock](../reference/glossary.md#clock)
 of the machine. It shows how to put the runner under a supervisor, so that it starts and
-stops with your application. It also shows what occurs when the runner crashes.
+stops with your application.
+[Keep the plant running](#keep-the-plant-running) gives a complete application.
+The guide also shows what occurs when the runner crashes.
 
 > #### Warning {: .warning}
 >
@@ -44,8 +46,8 @@ spec = Runner.child_spec(options)
 IO.inspect(Map.take(spec, [:restart, :shutdown]), label: "the child spec")
 ```
 
-2. Add this line, which puts the child spec in the children of a supervisor. In your
-   application, put it in the children of your supervisor.
+2. Add this line, which puts the child spec in the children of a supervisor. In an
+   application, [Keep the plant running](#keep-the-plant-running) shows where it goes.
 
 <!-- part of: run-under-a-supervisor.exs -->
 ```elixir
@@ -168,6 +170,71 @@ store. A kill of the runner wrote 0 to the lamp `case_full`. The supervisor star
 runner. The first write of the new runner set the lamp to 1 again. To start cold, give
 `start: :cold`.
 
+## Keep the plant running
+
+The script of the steps stops the plant at its end. To keep the plant running, start the
+runner from the application of your project.
+
+1. Make the file `lib/packing_application.ex` with this text. Mix calls `start/2` when it
+   starts the application.
+
+```elixir
+defmodule PackingApplication do
+  use Application
+
+  @impl true
+  def start(_type, _args) do
+    {:ok, plant} = Logex.Configuration.compile_file("packing.logex")
+    {:ok, panel} = Logex.IO.Sim.start_link(reports: true)
+    io = %{"panel" => {Logex.IO.Sim, sim: panel}}
+
+    children = [{Logex.Runner, configuration: plant, io: io, name: Packing}]
+    Supervisor.start_link(children, strategy: :one_for_one)
+  end
+end
+```
+
+   For a device with hardware, remove the line of `Logex.IO.Sim.start_link/1`. In `io`,
+   give your [adapter](../reference/glossary.md#adapter) and its options.
+
+2. In the file `mix.exs`, name this module in the function `application`. If the file has
+   no such function, add it after the function `project`.
+
+<!-- fragment: the function application of the project file that the reader changes; the suite does not run it -->
+```elixir
+def application do
+  [
+    extra_applications: [:logger],
+    mod: {PackingApplication, []}
+  ]
+end
+```
+
+3. To start the application, run `mix run --no-halt`. The command does not return, and
+   the plant runs until you stop the Erlang VM. Without `--no-halt`, Mix
+   stops the VM and the plant immediately.
+
+4. To look at the plant while it runs, start the application in a shell instead.
+
+```console
+$ iex -S mix
+```
+
+   In the shell, `Logex.Runner.status(Packing).status` gives `:running`.
+
+> #### Warning {: .warning}
+>
+> Do not stop the plant with Ctrl+C. It stops the VM with no orderly stop, and the runner
+> does not write 0 to the output points. Stop the VM with the signal `SIGTERM`, for
+> example with the command `kill`, or with `System.stop()` in the shell. The runner then
+> writes 0 to each output point and closes each device.
+
+> #### Caution {: .error}
+>
+> Each Mix command that starts the application also starts the plant, for example
+> `mix test` and `mix run` with a script. To run a script without the plant, give
+> `mix run` the option `--no-start`.
+
 ## If it does not work
 
 If the runner does not start, the supervisor stops with the reason
@@ -178,6 +245,7 @@ with the same reason. If your process traps exits,
 
 | What you see | Cause | What to do |
 |---|---|---|
+| `mix run` returns immediately with no message, and the plant does not run | The command has no `--no-halt`. | Run `mix run --no-halt`. |
 | `no runner is running under the name Packing` | The runner stopped or crashed. | Start a new runner, as [The result](#the-result) shows. |
 | `{:io_init, "panel", cause}` in `reason` | The runner cannot open the device `panel`. | [Run a plant on the clock](run-on-the-clock.md) gives each reason. |
 | An `ArgumentError` in `reason` | An option is wrong. The message of the `ArgumentError` gives the option. | Correct the option in the child spec. |

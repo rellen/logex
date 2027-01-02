@@ -97,9 +97,12 @@ $ git clone https://github.com/rellen/logex.git
 $ cd logex/examples
 ```
 
-2. Install Erlang/OTP 28 and Elixir 1.20, the versions of `.tool-versions`. With asdf or
-   mise, run `asdf install` or `mise install` in the clone. With Nix, run `nix develop`.
-   Then `elixir --version` names Elixir 1.20.
+2. Install Erlang/OTP 28 and Elixir 1.20, the versions of `.tool-versions`. Use 1 of these
+   version managers in the clone. Then `elixir --version` names Elixir 1.20.
+
+   - With asdf, run `asdf plugin add erlang`, `asdf plugin add elixir` and `asdf install`.
+   - With mise, run `mise install`.
+   - With Nix, run `nix develop`.
 
 3. Run the command `mix run scan.exs`. Mix compiles logex, and the script prints the 5
    lines of [A small program](#a-small-program).

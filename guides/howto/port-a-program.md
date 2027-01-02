@@ -29,7 +29,8 @@ program again in the [dialect](../reference/glossary.md#dialect) of logex, until
 You must have:
 
 - a Mix project that can compile and run a program
-  ([Your first program](../tutorials/first-program.md) shows how)
+  ([Install logex and run a program](install-and-run.md) shows how, and explains
+  [the Elixir of the scripts](install-and-run.md#the-elixir-of-the-scripts))
 - the [rungs](../reference/glossary.md#rung) and the list of
   [tags](../reference/glossary.md#tag) of the old program, as text or on paper
 

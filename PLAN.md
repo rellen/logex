@@ -27918,6 +27918,22 @@ still names.
   changed.
 - Locally, 4 cores: Lynx fetched and its Lean library built cold in 187 s, the laws 21 s.
 
+**RV-58 as built** (2027-01-02, branch `rv58` over `80bcd4b`): the 12 places where a newcomer
+to the guides gets stuck, found by following them in an empty project. No rule of logex
+changed, and no decision.
+
+- New on a page: the ExUnit test of 1 program and the missing `test/test_helper.exs`
+  (test-on-the-manual-clock); a whole application that stays up with `mix run --no-halt`,
+  and its stop (run-under-a-supervisor); the Elixir of the scripts (install-and-run), which
+  the first tutorial and the porting guide link, each page's reader unchanged.
+- Mended: the first tutorial's link to the second; each file to save named before its block
+  in 3 guides; the adapter's file named, and its `end` written after its last callback; the
+  lines of `line_device.exs`'s parts, which were old; README's asdf plugins; the 2 edit
+  guides that each asked for the other first; a prerequisite at the wrong tutorial.
+- `readme_test.exs` runs the 2 new modules, as rows of `@fragments`.
+- Run by hand in a project outside the repository: each of these but the asdf commands. The
+  plant's outputs got their 0 after `SIGTERM` and `System.stop()`, and none after Ctrl+C.
+
 ### Milestones 6 to 13 — proposed 2026-10-27
 
 The maintainer asked for these after Milestone 5 closed, taken from README's "What logex

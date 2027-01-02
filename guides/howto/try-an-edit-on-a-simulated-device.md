@@ -23,8 +23,9 @@ that controls a machine.
 You must have a Mix project with logex
 ([Install logex and run a program](install-and-run.md) shows how).
 
-You must know the steps of an edit through the runner.
-[Edit a running plant](edit-a-running-plant.md#the-steps-of-an-edit) gives them.
+You must know what the accept, the test and the assemble of an edit do. The tutorial
+[Change a running program](../tutorials/change-a-running-program.md) shows them for 1
+program. In this guide, the script does the same steps through the runner.
 
 ## The example
 

@@ -236,6 +236,21 @@ To compile text in a string, more than 1 program file or a
 [configuration file](../reference/glossary.md#configuration-file), see
 [Host contract](../reference/host-contract.md).
 
+## The Elixir of the scripts
+
+If you do not know Elixir, this table gives the forms that the scripts of this
+documentation use most. The [guide of Elixir](https://elixir.hexdocs.pm/introduction.html)
+teaches the language.
+
+| Form | What it is |
+|---|---|
+| `{:ok, program} = Logex.compile_file("motor.ld")` | A call of a function. The name `program` gets its result. If the result does not start with `:ok`, the script stops with a `MatchError`. |
+| `%{"start" => 1}` | A map: names with their values |
+| `run = fn inputs -> ... end` | A function that the script makes |
+| `run.(x)` | A call of a function that the script made. It has a dot before the parenthesis. |
+| `state \|> run.("a")` | The same as `run.(state, "a")`: the value goes to the function as its first argument. |
+| `"fault=#{x}"` | A text that contains the value of `x` |
+
 ## Run an example of the documentation
 
 Each example of this documentation is a file in the directory `examples` of the

@@ -34,9 +34,9 @@ The example is the script `line_device.exs`. It has 3 parts.
 
 | Lines | Part | What it is |
 |---|---|---|
-| 1 to 96 | The module `LineDevice` | The adapter: a client of a card that answers lines of text on a TCP socket. |
-| 98 to 172 | The module `Card` | The card program: a TCP server on this computer with the protocol of the card. It is not a part of logex. |
-| 174 to 214 | The run | The [plant](../reference/glossary.md#plant) runs with the adapter and the card program, on the manual [clock](../reference/glossary.md#clock). |
+| 1 to 104 | The module `LineDevice` | The adapter: a client of a card that answers lines of text on a TCP socket. |
+| 106 to 180 | The module `Card` | The card program: a TCP server on this computer with the protocol of the card. It is not a part of logex. |
+| 182 to 222 | The run | The [plant](../reference/glossary.md#plant) runs with the adapter and the card program, on the manual [clock](../reference/glossary.md#clock). |
 
 The run controls the card program with these functions.
 
@@ -54,7 +54,7 @@ points and 2 output points on the device `panel`.
 
 ## Steps
 
-1. **Put the configuration file of the plant in the root of your Mix project.**
+1. **Make the configuration file `packing.logex` in the root of your Mix project.**
 
 <!-- file: packing.logex -->
 ```text
@@ -81,8 +81,10 @@ program b1 boxes
   b1.full_lamp case_full
 ```
 
-2. **Put the 2 [programs](../reference/glossary.md#program) of the plant in the same
+2. **Make the 2 [programs](../reference/glossary.md#program) of the plant in the same
    directory.**
+
+Make the file `conveyor.ld` with this text:
 
 <!-- file: conveyor.ld -->
 ```text
@@ -101,6 +103,8 @@ xic reset otu fault
 <!-- rung: conveyor.ld -->
 ![The 3 rungs of conveyor.ld as a ladder drawing. estop latches fault, reset unlatches fault, and start or motor sets motor if stop and fault are 0.](../assets/test-a-device-adapter-conveyor.svg)
 
+Make the file `boxes.ld` with this text:
+
 <!-- file: boxes.ld -->
 ```text
 var_input eye bool
@@ -118,7 +122,9 @@ move boxes.cv count
 <!-- rung: boxes.ld -->
 ![The 4 rungs of boxes.ld as a ladder drawing. reset_pb resets the counter, eye counts a box, boxes.q sets full_lamp, and a move copies the count.](../assets/test-a-device-adapter-boxes.svg)
 
-3. **Put the script `line_device.exs` in the same directory, and run it.**
+3. **Put the script `line_device.exs` in the same directory, and run it.** If your project
+   has the file `lib/line_device.ex`, do not put the module `LineDevice` in the script.
+   If the script has it also, Elixir prints the warning `redefining module LineDevice`.
 
 ```elixir
 # LineDevice: an adapter for a card on a TCP socket that speaks lines, `read` answered by

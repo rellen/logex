@@ -336,7 +336,8 @@ With `retain:`, a start that fails can write the [store](../reference/glossary.m
 - [Runner](../reference/runner.md): each option, each key of the status, the trip and the
   stop.
 - [I/O adapters](../reference/io-adapters.md): what an adapter must do.
-- [Run a plant under a supervisor](run-under-a-supervisor.md): the child spec, and what
+- [Run a plant under a supervisor](run-under-a-supervisor.md): an application that
+  [keeps the plant running](run-under-a-supervisor.md#keep-the-plant-running), and what
   occurs after a crash.
 - [Set watchdogs](set-watchdogs.md): choose `watchdog` and `idle:` from the figures of a
   long run.

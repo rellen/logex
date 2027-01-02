@@ -19,6 +19,9 @@ ExUnit test that moves the clock by 5 s does not wait 5 s. The runner does the s
 > does, or what occurs when the Erlang VM stops. logex is not a safety controller.
 > [Safety and limits](../explanation/safety-and-limits.md) gives the limits of logex.
 
+If you have 1 [program](../reference/glossary.md#program) and no configuration, do only
+[An ExUnit test of 1 program](#an-exunit-test-of-1-program).
+
 > #### Caution {: .error}
 >
 > Do not use the manual clock to choose the watchdogs. On the manual clock, a program
@@ -31,7 +34,9 @@ ExUnit test that moves the clock by 5 s does not wait 5 s. The runner does the s
 
 - You must have a Mix project that has logex.
   [Install logex and run a program](install-and-run.md) gives the steps.
-- This guide uses the packing line of the tutorial
+- The project must have the file `test/test_helper.exs`. `mix new` makes it, but the
+  tutorials do not. If you do not have it, make it with the 1 line `ExUnit.start()`.
+- The steps use the packing line of the tutorial
   [Your first plant](../tutorials/first-plant.md). Get
   [`conveyor.ld`](../tutorials/first-plant.md#step-1-write-the-conveyor-program) and
   [`packing.logex`](../tutorials/first-plant.md#step-2-write-the-configuration-file) from
@@ -55,6 +60,40 @@ The ExUnit tests use these [points](../reference/glossary.md#point) of the
 
 For your own plant, use the names of your devices and the addresses that follow `at` in
 your [configuration file](../reference/glossary.md#configuration-file).
+
+## An ExUnit test of 1 program
+
+An ExUnit test of 1 program has no configuration, no runner and no clock. It gives the
+inputs and the time to each [scan](../reference/glossary.md#scan), and compares the
+outputs.
+
+1. Get [`motor.ld`](../tutorials/first-program.md#step-2-write-the-ladder-program) and
+   put it in the root directory of your project.
+2. Make the file `test/motor_test.exs` with this text.
+
+```elixir
+defmodule MotorTest do
+  use ExUnit.Case, async: true
+
+  test "the motor stays on after you release the start button" do
+    {:ok, motor} = Logex.compile_file("motor.ld")
+    state = Logex.Runtime.instance(motor)
+
+    state = Logex.Runtime.put_inputs(motor, state, %{"start" => 1})
+    {outputs, state} = Logex.Runtime.scan(motor, state, 10)
+    assert outputs["motor"] == 1
+
+    state = Logex.Runtime.put_inputs(motor, state, %{"start" => 0})
+    {outputs, _state} = Logex.Runtime.scan(motor, state, 10)
+    assert outputs["motor"] == 1
+  end
+end
+```
+
+3. Run `mix test test/motor_test.exs`. The last line of the output is `Result: 1 passed`.
+
+The last argument of `Logex.Runtime.scan/3` is the time in ms since the last scan. The
+timers of a program use it. `motor.ld` has no timer.
 
 ## Steps
 
@@ -394,6 +433,7 @@ If the script gives more than 0 failures, run `mix test` to see each failure.
 
 | What you see | Cause | What to do |
 |---|---|---|
+| `Cannot run tests because test helper file "test/test_helper.exs" does not exist` | The project does not have this file. | Make it with the 1 line `ExUnit.start()`. |
 | `test timed out after 60000ms` | A call from the process of the ExUnit test waits for a slot. | Make the call from a task, as in step 6. |
 | `MatchError` and `unknown program type` | A file is not in the root directory of the project. | Put the 3 files there. |
 | `MatchError` and `cannot be read` | The ExUnit test cannot find a file of the plant. | Run `mix test` from the root directory of the project. |

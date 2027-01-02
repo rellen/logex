@@ -152,7 +152,8 @@ time limit.
 The blocks of steps 1 to 7 are the complete module `LineDevice`, without its comments.
 Their sequence is not the sequence of the script.
 
-1. **Make a module with the behaviour `Logex.IO`.**
+1. **Make a module with the behaviour `Logex.IO`.** Make the file `lib/line_device.ex`
+   in your project. Put the blocks of steps 1 to 7 in it, 1 after the other.
 
 <!-- part of: line_device.exs -->
 ```elixir
@@ -300,9 +301,6 @@ After a failure, logex does not call `init/3` again. It calls `write/2` with 0, 
 `LineDevice` sets `socket` to `nil`, and `connected/1` opens a new socket in the next
 call.
 
-Write `end` after the last function, and compile the project. The compiler prints no
-warning.
-
 6. **To release the device when the runner stops, write `close/1`.** Return `:ok`.
 
 <!-- part of: line_device.exs -->
@@ -355,7 +353,10 @@ In `init/3`, make the device send its messages to `self()`. Return the input poi
 that changed, or `%{}` for a message that you do not know. The runner uses the new
 values in its next round. `read/1` stays necessary, and can return `{:ok, %{}, state}`.
 
-9. **Do the checks of [Check a device adapter](test-a-device-adapter.md).** They
+9. **Write `end` after the last function, and compile the project.** The command
+   `mix compile` prints no warning.
+
+10. **Do the checks of [Check a device adapter](test-a-device-adapter.md).** They
    use a card program, not the hardware.
 
 > #### Warning {: .warning}
@@ -363,7 +364,7 @@ values in its next round. `read/1` stays necessary, and can return `{:ok, %{}, s
 > Do those checks before you connect the adapter to the hardware. With the hardware, the
 > program of the plant controls the machine through the output points.
 
-10. **Give the adapter and its options to the device in the option `io:`.**
+11. **Give the adapter and its options to the device in the option `io:`.**
 
 <!-- fragment: the start of a runner with the adapter, at an address that the reader gives -->
 ```elixir

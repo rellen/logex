@@ -101,6 +101,23 @@ defmodule Logex.ReadmeTest.Examples do
   IO.puts("b1.count waited, then answered #{inspect(value)} #{held.(advances)}")
   """
 
+  # The ExUnit test of one program, run as `mix test` runs it, and the application's
+  # module, started as Mix starts it and stopped as the VM's orderly stop does.
+  @motor_ran ~S"""
+  {:module, MotorTest, _beam, _last} = value
+  %{total: total, failures: failures} = ExUnit.run()
+  IO.puts("#{total} test, #{failures} failures")
+  """
+
+  @application_ran ~S"""
+  {:module, module, _beam, _last} = value
+  {:ok, supervisor} = module.start(:normal, [])
+  status = Logex.Runner.status(Packing).status
+  :ok = Supervisor.stop(supervisor)
+  nil = Process.whereis(Packing)
+  IO.puts("the plant is #{status}, and stopped with its supervisor")
+  """
+
   # The `elixir` blocks a page shows that no `$ mix run` follows, each by its page and its
   # first line: fragments of prose, each parsed, and since decision 365 run where the test
   # makes the state its prose describes, `{example, setup, check, prints, words}`: the
@@ -114,7 +131,14 @@ defmodule Logex.ReadmeTest.Examples do
      ~S|task = Task.async(fn -> Runner.get!(runner, "b1.count") end)|,
      {"on_the_clock.exs", @owed, @answered,
       "b1.count waited, then answered 0 after 1 to 4 owed rounds\n",
-      "panel move the clock by 2 ms. A call that comes while a round is owed waits for its slot"}}
+      "panel move the clock by 2 ms. A call that comes while a round is owed waits for its slot"}},
+    {"guides/howto/test-on-the-manual-clock.md", "defmodule MotorTest do",
+     {"test-on-the-manual-clock.exs", "ExUnit.start(autorun: false, formatters: [])\n",
+      @motor_ran, "1 test, 0 failures\n", "The last line of the output is `Result: 1 passed`"}},
+    {"guides/howto/run-under-a-supervisor.md", "defmodule PackingApplication do",
+     {"run-under-a-supervisor.exs", "", @application_ran,
+      "the plant is running, and stopped with its supervisor\n",
+      "`Logex.Runner.status(Packing).status` gives `:running`"}}
   ]
 
   # The lines of a script's output that its page says are this run's alone, compared by
@@ -903,17 +927,19 @@ defmodule Logex.ReadmeTest.Extraction do
   end
 
   # Decision 365: every fragment `@fragments` gives a setup is found in its page and run.
-  test "the runner's fragment of a call that waits for an owed round is run, not parsed alone" do
-    assert [
-             %{
-               page: "guides/reference/runner.md",
-               name: "on_the_clock.fragment_" <> _,
-               script: script
-             }
-           ] =
-             Examples.run_fragments()
+  test "a fragment the test gives a setup is run, not parsed alone" do
+    assert %{
+             "guides/reference/runner.md" => {"on_the_clock.fragment_" <> _, waits},
+             "guides/howto/test-on-the-manual-clock.md" =>
+               {"test-on-the-manual-clock.fragment_" <> _, motor},
+             "guides/howto/run-under-a-supervisor.md" =>
+               {"run-under-a-supervisor.fragment_" <> _, application}
+           } = run = Map.new(Examples.run_fragments(), &{&1.page, {&1.name, &1.script}})
 
-    assert script =~ ~S|task = Task.async(fn -> Runner.get!(runner, "b1.count") end)|
+    assert map_size(run) == length(Examples.run_fragments()) and map_size(run) == 3
+    assert waits =~ ~S|task = Task.async(fn -> Runner.get!(runner, "b1.count") end)|
+    assert motor =~ "defmodule MotorTest do"
+    assert application =~ "defmodule PackingApplication do"
   end
 
   # Decision 517 (b): `examples/` holds each file and script some page shows or describes,

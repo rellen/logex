@@ -29,7 +29,8 @@ You must have:
 - a Mix project that has logex. [Install logex and run a program](install-and-run.md)
   gives the steps.
 - a program that you run with `Logex.Runtime.instance/1`, `Logex.Runtime.put_inputs/3`
-  and `Logex.Runtime.scan/3`, as in [Your first program](../tutorials/first-program.md).
+  and `Logex.Runtime.scan/3`, as in
+  [A timer and a counter](../tutorials/timers-and-counters.md).
 - for a plant, a [configuration file](../reference/glossary.md#configuration-file), as in
   [Write a configuration file](write-a-configuration-file.md).
 

@@ -190,7 +190,8 @@ Do 1 of these actions:
 ## An example
 
 The example is the packing plant, with the qualifier `retain` on the counter `boxes`.
-Put these 3 files in a directory `warm`:
+Make a directory `warm` in the root of your Mix project. In it, make the 3 files of the
+plant. Make the file `warm/packing.logex` with this text:
 
 <!-- file: warm/packing.logex -->
 ```text
@@ -217,6 +218,8 @@ program b1 boxes
   b1.full_lamp case_full
 ```
 
+Make the file `warm/conveyor.ld` with this text:
+
 <!-- file: warm/conveyor.ld -->
 ```text
 var_input start bool
@@ -230,6 +233,8 @@ xic estop otl fault
 xic reset otu fault
 ( xic start | xic motor ) xio stop xio fault ote motor
 ```
+
+Make the file `warm/boxes.ld` with this text:
 
 <!-- file: warm/boxes.ld -->
 ```text

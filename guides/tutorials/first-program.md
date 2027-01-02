@@ -24,9 +24,14 @@ At the end, your script prints the outputs of the program after each scan.
 You must have:
 
 - Elixir 1.20 on Erlang/OTP 28
+  ([Install logex and run a program](../howto/install-and-run.md#install-the-toolchain)
+  shows how)
 - Git, and access to GitHub
 
 logex has no dependencies. Mix gets logex from its repository.
+
+If you do not know Elixir, read
+[The Elixir of the scripts](../howto/install-and-run.md#the-elixir-of-the-scripts) first.
 
 ## Step 1: Make a project
 
@@ -212,6 +217,7 @@ A seal-in and a latch show only across scans. That is why the script runs 5 scan
 
 ## See also
 
+- [A timer and a counter](timers-and-counters.md): the next tutorial.
 - [Glossary](../reference/glossary.md): the words of this tutorial, with the words of IEC
   61131-3 and of the conventional set.
 - [README](../../README.md): the first page, and the way to each kind of page.
