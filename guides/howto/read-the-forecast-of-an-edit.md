@@ -245,7 +245,7 @@ gives each kind. [Edit a running plant](edit-a-running-plant.md) shows such an e
 | `:instance_added` | The new plant adds an instance. The instance starts at its [initial values](../reference/glossary.md#initial-value). |
 | `:instance_stopped` | The new plant does not have this instance. logex keeps its state until the assemble. |
 | `:added` | The new plant adds a [global](../reference/glossary.md#global). The global starts at its initial value. |
-| `:held` | No program of the new plant writes this global, or no rung writes this [output](../reference/glossary.md#output) of an instance. It keeps the value that the entry gives. |
+| `:held` | No program of the new plant writes this global, or no rung writes this [output](../reference/glossary.md#output) of an instance, or this bit of it. It keeps the value that the entry gives. |
 
 ## If it does not work
 

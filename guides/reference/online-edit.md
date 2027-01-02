@@ -203,7 +203,9 @@ The kinds are an open set. Your host must accept a kind that it does not know.
 - The done bit is `.dn` of a timer, `q` of a `ctu` or a `ctd`, and `qu` of a `ctud`.
 - A value of a timer, a counter or an instance is a map of its members. A value of an
   array is a list.
-- `:held` names the output and the value that the host holds at its point. `:holds`
+- `:held` names the output and the value that the host holds at its point. A name such as
+  `o[1]` or `w.1` is a part of an output. No rung of the new program writes this element or
+  bit. Each scan gives the full output, so the host does nothing for it. `:holds`
   names a `var_output` of an instance that the switch starts at the value of a held
   global.
 
@@ -220,7 +222,7 @@ program: `Logex.Runtime.put_inputs/3` refuses each other input.
 |---|---|
 | `:input` | It sends the real value of the [input](glossary.md#input) before the next scan. |
 | `:unread` | It stops sending that input. |
-| `:held` | It holds the [point](glossary.md#point) at the value of the entry. |
+| `:held` | It holds the [point](glossary.md#point) at the value of the entry. For a part of an output, it does nothing. |
 | Each other kind | Nothing. The entry is a fact or a forecast. |
 
 ```mermaid
@@ -381,8 +383,12 @@ driving` or `an untest holds`.
 - A diagnostic for the untest names the line of the connection in the old
   configuration.
 - The accept does not refuse a connection of a kept instance that both configurations
-  make, for its type or for the rung that reads it. The last row is the only exception.
-  Such a connection holds the value of the point from the first run of the instance.
+  make, for its type, for the rung that reads it or for its other point. The last row is
+  an exception. Such a connection holds the value of the point from the first run of the
+  instance.
+- If a program of the configuration stopped also writes the point through a
+  `var_external`, the point has 2 writers. Then the first 3 rows apply to this connection
+  too, and the last row does not.
 - After the first run of the instance, the accept takes the edit of the last row.
 
 Examples: plant cases 23 to 26.
@@ -647,7 +653,13 @@ the switch holds that global, it sets the `var_output` to the value of the globa
 
 The assemble and the cancel also report each held point. A restart since the last switch
 can leave the `var_output` at another value than the global. The assemble and the cancel
-then set it to the value of the global again, `:holds`. [Connections that a switch cannot
+then set it to the value of the global again, `:holds`.
+
+An instance that did not run can have a `var_output` at 1 and its point at 0. If no cycle
+and no restart occur after the test, the untest keeps both values and reports no `:held`
+for this point. A cancel after this untest does the same.
+
+[Connections that a switch cannot
 hold](#connections-that-a-switch-cannot-hold) gives the connections that the accept
 refuses.
 

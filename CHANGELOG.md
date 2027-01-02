@@ -30,7 +30,7 @@ Under it, what a host who upgrades must know first, each item naming its decisio
 
 ## Unreleased
 
-Decisions: 1–719.
+Decisions: 1–725.
 
 The first release, carrying every decision §7 records, taken from 2026-09-28 to 2026-11-15
 (waiting under decision 541, no release planned: its number, and whether its tag is
@@ -132,9 +132,31 @@ API".
   by the copy rules of a fresh start: a copy that cannot be made writes no store, is
   reported in `status/1`'s `retain` and is made before the next write. Look for: a host
   that clears or counts the copies beside its store.
+- **An online edit of a plant holds each point its report says it holds** (decisions 721,
+  722 and 724). An edit accepted over one that added the same `var_output`, and was not
+  cancelled, lost the hold of its point, which came on, or raised an error from its
+  accept. A point of an array that a program wrote by element through a `var_external`
+  went off, unreported, as a new connection took it over; each such element is now
+  reported, `{:held, "lamps[0]", 1}`. And a test and an untest with no cycle between them
+  leave an instance that has not run as it was, where the untest started its `var_output`
+  at the 0 of its point, and the lamp never came on. Look for: a host that expects a
+  `:held` entry of such an untest.
+- **A runner that its store's period trips answers again** (decision 720): a hand-off of the
+  store that took longer than `idle:` tripped the plant, every output 0, and then
+  `Logex.Runner.restart/2` and `status/1` never returned; a request that waited for the
+  continuous task's slot, an edit's `test/1` among them, ran twice. Look for: a plant with
+  a large store and a small `idle:`.
 
 ### What no longer compiles, loads or starts
 
+- **An online edit that leaves a held point to one of its two writers is refused where the
+  hold cannot be kept** (decision 723). `m1.aux`, a `var_output` no rung writes, is wired
+  to `k2` before and after the edit, and a second program writes `k2` through a
+  `var_external`, which a configuration warns of. An edit that stops that write, or an
+  untest of one that added it, is refused where `m1.aux` is wired to another point too, has
+  another type than `k2`, or is read by a rung of its program. It was accepted, and the
+  other point came on, or `k2` fell to 0, unreported. Write instead: one writer of each
+  point, the old connection dropped in the edit, or take the change with a restart.
 - **A warm start whose store takes longer than `write_limit:` to match no longer
   starts** (decisions 603, 660, 662 and 663): `Logex.Runner.start_link/1` answers
   `{:error, {:retain, :timeout}}`, no device opened and the store as it was, where it
@@ -295,6 +317,11 @@ API".
   never by one of its elements, got: ...``. `print/1` wrote a line for each. `-0.0` is
   still written as `0.0`. They also refuse a `nil` in an array's initial list, for which
   `print/1` wrote nothing, so that `[1, nil, 2]` read back as `[1, 2]`.
+- **An online edit's `:held` report names a part of an output** (decision 725): the element
+  or the bit whose only rung an edit removes, where it keeps a rung of another,
+  `{:held, "o[1]", 1}` and `{:held, "w.1", 1}`, which stayed on with no entry. The output
+  is still in each scan's outputs, whole. Look for: a host that takes each `:held` name for
+  an output's.
 - **An online edit's `:added` report gives every array as a list** (decision 715), a new
   array tag of a block's, and an array inside the map of an instance the switch starts,
   in `Logex.Edit` and `Logex.Configuration.Edit`, where each was the state's tuple,

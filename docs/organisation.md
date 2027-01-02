@@ -1402,6 +1402,9 @@ reports it with a value:
 - for one it does not show, the value its point last received, which the edit reports
   from its record of the instance, and at which the host holds the point.
 
+An output T still drives in part is held by each part F drove and T does not, an element
+or a bit, `{:held, "o[1]", v}`, `{:held, "w.1", v}`, at the state's value (decision 725).
+
 The edit learns a point's value from the state only at a step taken while the program it
 stops is the one that last scanned, with no restart since that scan. `%Logex.Instance{}`
 gains `switched` for this: a switch sets it, a scan clears it, and a restart leaves it.
@@ -2002,8 +2005,8 @@ started does not holds its value, and every step reports it, `{:held, global, va
 the global's value in the resource, which is what the next cycle gives for an output
 point. A configuration drives a global where a connection copies out a var_output its
 program writes (`Logex.Walk.writes/1`), or a program writes the global through a
-var_external. A connection whose var_output the program no longer writes copies out a
-frozen value, so its point holds too: the spike found that a reading by connections alone
+var_external, an array's by the elements written (decision 722). A connection whose
+var_output the program no longer writes copies out a frozen value, so its point holds too: the spike found that a reading by connections alone
 missed it. Each kept instance's own `:held` entries for its var_outputs come by path beside
 it (decision 58).
 
@@ -13042,7 +13045,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
 
      **Taken: the edit refused (a)** (the maintainer, 2026-11-01), as built: accept refuses
      the connection, so the edit is taken only with a restart and the belt never jumps; a
-     kept instance's own connection that both configurations make is the one exception.
+     kept instance's own connection that both configurations make is the one exception,
+     since decision 723 but where a program writes the point through a var_external too.
      *(RV-10, 2026-11-02: the provisional marks made this number, and the refusal reaches
      decisions 386's and 387's holds too, told as the one "the candidate holds" or "an
      untest holds".)*
@@ -13191,7 +13195,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      rung writes the var_output, reported as held. To build in RV-10. *(Landed with RV-10,
      2026-11-02, by decision 386's rule; an untest holds the running configuration's own
      newly wired points so, which changed two of RV-3's pins of an untest's report;
-     restated in the configuration-edit walk, `:held_newly_wired`.)*
+     restated in the configuration-edit walk, `:held_newly_wired`.)* *(RV-55, 2027-01-01:
+     with no cycle since the test an untest holds none of them, decision 724.)*
 
 388. **A held var_output a rung reads (the review after Milestone 6),** RV-3's question 15:
      with `xic aux ote lamp`, the hold sets `aux` to its point's value and the lamp moves,
@@ -13760,7 +13765,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      **Taken: as built (a)** (the maintainer, 2026-11-02). RV-14 makes the mark the
      decision's number. *(RV-14, 2026-11-03: made, in `Logex.Configuration.Edit`'s
      moduledoc and comments, a comment of `config_edit_test.exs`, PLAN's RV-10 entry and
-     decision 388's notes.)*
+     decision 388's notes.)* *(RV-55, 2027-01-01: the exception is
+     narrowed where a program writes the point through a var_external, decision 723.)*
 
 425. **Decision 389's reason (the review after Milestone 6),** RV-10's question 6: every
      stored trigger sample a start lays on no task is dropped and reported `{name,
@@ -13798,6 +13804,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      a hold the var_output cannot keep. RV-14 makes the mark the decision's number.
      *(RV-14, 2026-11-03: made, in `Logex.Configuration.Edit`'s moduledoc and comments, a
      comment of `config_edit_test.exs`, PLAN's RV-10 entry and decision 386's note.)*
+     *(RV-55, 2027-01-01: a connection both configurations make is refused so too where a
+     program writes the point through a var_external, decision 723.)*
 
 429. **The declared instance itself (the review after Milestone 6),** RV-12's question 1
      (decision 403): an instance counts one besides what its type holds, alone or in an
@@ -18118,6 +18126,93 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      through a tag subscript, of an element, `move x w[i]`, or of a bit of one, `ote
      w[i].3`, a `cal`'s output among them. A write by literals, of a whole word among them, keeps
      `writes`. Not taken: `writes`, as built.
+
+720. **A runner its store's period trips (RV-55).** The hand-off of a period that takes
+     longer than `idle:` trips the runner (decision 352), as built after a round. The
+     round's plan then set a next round all the same, which no wake came for, so every
+     request waited for it: `restart/2` and `status/1` never returned. In the share's slot
+     the trip answered the requests that waited, and the slot, its queue read before, ran
+     them again, an edit's `test` and `untest` among them.
+
+     **Taken: mended** (the maintainer, 2027-01-01): a trip there plans no round, and the
+     slot reads its queue after the period. Decision 352 stands.
+
+721. **A hold over what a superseded edit left (RV-55).** An edit added `aux`, and was
+     untested and not cancelled; a second, corrected, wires `aux` to a point at 0. The
+     first test holds the point, its var_output started at 0, before the plan starts `aux`,
+     as of a tag the state holds; the plan then started the leftover at its initial 1,
+     and the point came on while the report held it at 0. Where the second edit made `aux`
+     an array, the accept raised an error of `:erlang.element/2`.
+
+     **Taken: mended** (the maintainer, 2027-01-01): at an edit's first test the state
+     holds a var_output only where the program stopped declares it (decision 66), so the
+     hold of any other comes after the plan's start.
+
+722. **An array written element by element through a var_external (RV-55).** A program
+     that writes `lamps[1]` counted as driving `lamps` whole, where a connection of an
+     array var_output counts by element (decision 232's rule). So an edit that stopped the
+     write of `lamps[0]` and kept `lamps[1]`'s reported nothing, and a var_output no rung
+     writes, newly wired to `lamps[0]`, turned it off unreported.
+
+     **Taken: by element** (the maintainer, 2027-01-01): such a program drives the elements
+     it writes, or the array whole where a tag subscript writes it. `{:held, "lamps[0]",
+     1}` names each no longer driven, and a new connection is held so (decisions 386 and
+     387). An array the configuration started drives no element of is held whole, as it
+     was.
+
+723. **A held point with two writers (RV-55).** In both configurations `m1.aux`, a
+     var_output no rung writes, is wired to `k2`, and a second program writes `k2` through
+     a var_external, which `Logex.Configuration.check/1` warns of. The edit stops that
+     write. Decisions 374, 424 and 428 excepted a connection both configurations make,
+     since it copied its point's value out; with a second writer it did not. So the hold
+     started `aux` at `k2`'s 1, and `k3`, wired from `aux` too, came on; and a `dint`
+     point at 100,000, its `aux` an `int`, fell to 0; neither reported.
+
+     **Taken: refused** (the maintainer, 2027-01-01), which narrows those three
+     decisions' exception: it is now of a connection both make, of an instance both run as
+     one type, whose point, or its element, no program of the configuration a step stops
+     writes through a var_external. Newly refused, each accepted before, is an edit that
+     stops every var_external write of a point, a connection of a var_output no rung
+     writes to that point kept, where that var_output:
+     - is wired to another point too (decision 428's refusal);
+     - has another type than the point (decision 374's);
+     - is read by a rung of its program (decision 388's), where its value at the accept was
+       the point's; where the two differed the accept refused it before, with decision
+       424's advice to run the instance first, which no run would have met.
+
+     It reaches an untest alike, so that an edit that adds such a second writer is refused
+     with the running configuration's line. One whose var_output has the point's type,
+     drives no other point and is read by no rung is accepted and held, as before. No
+     pinned test, and no page, had any of the three.
+
+724. **An untest where nothing ran (RV-55).** Decision 387 holds, at an untest, a point
+     the running configuration wires from a var_output no rung writes and the candidate
+     does not. `Logex.Configuration.Edit` also says that a test and an untest with no
+     cycle between them leave the state as it was. The two met in an instance that had
+     not run, `ready` at its initial 1 and its point at 0: the untest started `ready` at
+     0, and the lamp stayed off for good, the edit cancelled.
+
+     **Taken: exact where nothing ran** (the maintainer, 2027-01-01): where no cycle and no
+     restart came since the test, the untest leaves each var_output whose value the test
+     found differing from its point's, and reports no `:held` of that point and no
+     `:holds`. The cancel after it, whenever it comes, does the same: the original's own
+     instance then copies the value out at its first run, as with no edit. So decision 387
+     holds a point against what an edit ran, and decision 724 says it ran nothing. After a
+     cycle, of any instance, or a restart, decision 387 stands as it was: the untest holds
+     the point and reports it, where that instance has not run either.
+
+725. **A part of an output an edit leaves undriven (RV-55).** Decision 20 reports each
+     output an edit leaves undriven. An edit that removed the one rung of `o[1]`, or of
+     `w.1`, and kept another of `o` or `w`, left the element or the bit on and reported
+     nothing.
+
+     **Taken: each part reported** (the maintainer, 2027-01-01): `{:held, "o[1]", 1}`,
+     `{:held, "w.1", 1}` and a bit of an element, `{:held, "g[2].3", 1}`, at every step
+     that reports `:held`. A write of a word whole, through a tag subscript, or of a bit a
+     tag numbers is a write of every part it may reach. An output the next program does
+     not drive at all is reported whole, as before. In a configuration a bit is reported
+     by its path, `{:held, "m1.w.1", 1}`, and an element by its global's, `lamps[1]`, as
+     decision 232 has it.
 
 ---
 

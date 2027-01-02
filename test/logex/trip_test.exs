@@ -278,6 +278,24 @@ defmodule Logex.TripTest do
     end
   end
 
+  # An adapter whose every write takes a millisecond of the manual clock, so that an untimed
+  # plant's rounds use the share's time.
+  defmodule SlowWrite do
+    @behaviour Logex.IO
+
+    @impl true
+    def init(_device, _points, opts), do: {:ok, Map.new(opts)}
+
+    @impl true
+    def read(state), do: {:ok, %{}, state}
+
+    @impl true
+    def write(_values, %{clock: clock} = state) do
+      Manual.pass(clock, 1)
+      {:ok, state}
+    end
+  end
+
   # An adapter whose read gives what no callback of Logex.IO gives, and whose close raises.
   defmodule BadIO do
     @behaviour Logex.IO
@@ -900,6 +918,14 @@ defmodule Logex.TripTest do
   end
 
   defp seen(runner), do: :ets.lookup_element(__MODULE__, {runner, :seen}, 2)
+
+  # Rounds of an untimed plant on the manual clock until the runner's state is as asked.
+  defp rounds_until(runner, clock, ready?), do: rounds_until(runner, clock, ready?, 400)
+
+  defp rounds_until(runner, clock, ready?, left) when left > 0 do
+    ready?.(:sys.get_state(runner)) or
+      (Manual.advance(clock, 0) == :ok and rounds_until(runner, clock, ready?, left - 1))
+  end
 
   # Decision 396 (RV-11): with no untimed program a request made while a periodic round is
   # due waits for it, so a test calls from another process and moves the clock on until
@@ -2279,6 +2305,110 @@ defmodule Logex.TripTest do
       # after it (decision 113), where the round's plan of its next wake came after the
       # period's hand-off and woke the tripped runner on.
       refute Enum.any?(Manual.pending(clock), fn {_at, pid, _message} -> pid == runner end)
+    end
+
+    # Decision 720: the round after which the hand-off tripped planned the next all the
+    # same, a round owed that no wake ever brought, so that every request waited for it,
+    # a status and a restart too.
+    @tag :tmp_dir
+    test "a runner its period's hand-off tripped answers, and restarts", %{tmp_dir: dir} do
+      {:ok, clock} = Manual.start_link(now: 1_793_368_800_000)
+      {:ok, panel} = Sim.start_link(clock: clock)
+      :ets.insert(Logex.TripTest, {{self(), :slow}, clock, 0})
+
+      {:ok, runner} =
+        Runner.start_link(
+          configuration: configured(),
+          io: %{"panel" => {Sim, sim: panel}},
+          clock: {Manual, clock},
+          poll: 10,
+          retain: Path.join(dir, "plant.retain"),
+          retain_period: 100,
+          steps: SlowTaker
+        )
+
+      :ok = Runner.subscribe(runner, [:trip])
+      Sim.set(panel, "panel.i.0", 1)
+      Manual.advance(clock, 90)
+      :ets.insert(Logex.TripTest, {{self(), :slow}, clock, 600})
+      Manual.advance(clock, 10)
+      assert_receive {Runner, ^runner, {:trip, {:watchdog, {:idle, 600, :period}}}}, 5000
+      assert :sys.get_state(runner).next_round == nil
+      :ets.insert(Logex.TripTest, {{self(), :slow}, clock, 0})
+
+      Manual.advance(clock, 50)
+      assert Runner.status(runner).status == :tripped
+      assert :ok = Runner.restart(runner, :warm)
+      Manual.advance(clock, 20)
+      assert Runner.status(runner).status == :running
+      assert Sim.outputs(panel) == %{"panel.q.0" => 1}
+    end
+
+    # Decision 720: in the share's slot the queue was read before the hand-off that
+    # tripped the runner and answered it, and its requests, an edit's steps among them,
+    # then ran again.
+    @tag :tmp_dir
+    test "a request that waited for the slot whose period's hand-off trips is answered once",
+         %{tmp_dir: dir} do
+      {:ok, clock} = Manual.start_link(now: 1_793_368_800_000)
+      :ets.insert(Logex.TripTest, {{self(), :slow}, clock, 0})
+      source = "var_output q bool\nvar retain n dint\nadd n 1 n\nxio q ote q\n"
+
+      plant = fn source ->
+        {:ok, program} = Logex.compile(source, name: "p")
+
+        {:ok, config} =
+          Configuration.compile(
+            "plant",
+            "var_global y bool at d.q.0\nprogram a p\n  a.q y\n",
+            %{"p" => program}
+          )
+
+        config
+      end
+
+      {:ok, runner} =
+        Runner.start_link(
+          configuration: plant.(source),
+          io: %{"d" => {SlowWrite, clock: clock}},
+          clock: {Manual, clock},
+          retain: Path.join(dir, "plant.retain"),
+          retain_period: 100,
+          steps: SlowTaker
+        )
+
+      candidate = plant.(String.replace(source, "add n 1 n", "add n 2 n"))
+      accept = Task.async(fn -> Runner.accept(runner, candidate) end)
+      subscribe = :gen_server.send_request(runner, {:subscribe, self(), [:edit, :trip]})
+      rounds_until(runner, clock, &(&1.edit != nil and &1.subscribers != %{}))
+      assert {:ok, _forecast} = Task.await(accept)
+      assert {:reply, :ok} = :gen_server.receive_response(subscribe, 5000)
+
+      # The round before the one whose slot comes with the period due: the slots are 4 ms
+      # of rounds apart, each round a millisecond's write.
+      rounds_until(runner, clock, fn state ->
+        state.used == 3 and Manual.now_ms(clock) + 1 >= state.retain.period.next
+      end)
+
+      :ets.insert(Logex.TripTest, {{self(), :slow}, clock, 600})
+      # The slot before stays open for one request, which a read takes.
+      read = :gen_server.send_request(runner, {:get, "a.n"})
+      steps = for step <- [:test, :untest], do: :gen_server.send_request(runner, {:edit, step})
+      assert :queue.len(:sys.get_state(runner).queue) == 2
+      Manual.advance(clock, 0)
+      assert_receive {Runner, ^runner, {:trip, {:watchdog, {:idle, 600, :period}}}}, 5000
+      :ets.insert(Logex.TripTest, {{self(), :slow}, clock, 0})
+
+      assert {:reply, _n} = :gen_server.receive_response(read, 5000)
+
+      for request <- steps,
+          do: assert({:reply, {:ok, _report}} = :gen_server.receive_response(request, 5000))
+
+      assert Runner.status(runner).edit == :untested
+      assert_received {Runner, ^runner, {:edit, :test, _report}}
+      assert_received {Runner, ^runner, {:edit, :untest, _report}}
+      refute_received {Runner, ^runner, {:edit, :test, _report}}
+      refute_received {Runner, ^runner, {:edit, :untest, _report}}
     end
 
     # RV-6's review: a period's image that waited for the writer, busy with the one

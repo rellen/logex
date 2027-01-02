@@ -249,7 +249,8 @@ defmodule Logex.Configuration.Edit do
 
   A configuration drives a global if a connection copies out a `var_output` that its program
   writes (`Logex.Walk.writes/1`). It also drives it if a program writes it through a
-  `var_external`.
+  `var_external`. A program that writes an array by its elements drives only these elements.
+  A write through a tag subscript drives the array whole.
 
   A step can stop a configuration that drives a global, and start one that declares it and
   does not drive it. The global then holds its value. Every step of that direction reports
@@ -261,7 +262,9 @@ defmodule Logex.Configuration.Edit do
 
   Each held `var_output` of a kept instance is also reported by its path, as
   `Logex.Edit` reports it. So a held point is named 2 times: as the point that the operator
-  sees, and as the output that the programmer changed.
+  sees, and as the output that the programmer changed. A held bit of a `var_output` is
+  reported only by its path, as in `{:held, "m1.w.1", 1}`. A held element is reported only as
+  the element of its global.
 
   A test, its forecast and an assemble report what the original drives and the candidate does
   not. An untest, and a cancel after an untest, report the reverse. logex reads both from the
@@ -330,6 +333,10 @@ defmodule Logex.Configuration.Edit do
 
   A connection of a kept instance that both configurations make is excepted. It copied the
   value of the point out, so it holds that value from the first run of the instance on.
+  The exception does not apply if a program of the configuration that stops also writes the
+  point through a `var_external`. Then the point has 2 writers, and the `var_output` can hold
+  a different value. This is also so for the exceptions of the next 2 sections.
+
   Before that run, a `var_output` whose type does not hold the value of the point stays as it
   is.
 
@@ -383,6 +390,18 @@ defmodule Logex.Configuration.Edit do
   directions. The connections of a kept instance that both configurations make are excepted,
   because they hold 1 value, that of the `var_output`.
 
+  ### An untest when nothing ran
+
+  An instance that has not run can have a `var_output` and a point of 2 different values.
+  An example is a `var_output` that starts at 1 and its point at 0. The first run of the
+  instance then copies the value to the point.
+
+  If no cycle and no restart occurred after the test, the untest leaves such a `var_output`
+  as the test found it. It gives no `:holds` for it and no `:held` for its point. A cancel
+  after this untest does the same. So the original continues as if there was no edit.
+
+  If a cycle or a restart occurred, the untest holds the point, as for each other held point.
+
   ### The next switch gives holds back
 
   The next switch of the same edit first gives back each write of a hold, in an instance that
@@ -398,7 +417,8 @@ defmodule Logex.Configuration.Edit do
   `Logex.Runtime.restart/2` increases that count by 1. So no cycle after the restart, and no switch before the
   first scan of the instance, makes a give-back overwrite what the restart left.
 
-  Assemble and cancel report each held point too. They start each such `var_output` of the
+  Assemble and cancel report each held point too, but not a point that an
+  [untest when nothing ran](#module-an-untest-when-nothing-ran) left. They start each such `var_output` of the
   configuration that they keep at the value of its point again, if it holds a different
   value. Only a restart since the last switch leaves a different value. The report is
   `{:holds, "m1.aux", 0}`, so the point holds as they report.
@@ -544,7 +564,11 @@ defmodule Logex.Configuration.Edit do
   # the two configurations alone, as `held` is; and `holds`, the var_outputs the last
   # switch started at a held global's value, by `{instance, member}`, each `{old, new,
   # restarts, slot}`, which the next switch gives back where the var_output still holds
-  # `new` and the resource's restart count is still `restarts` (decision 347).
+  # `new` and the resource's restart count is still `restarts` (decision 347). `unmet`:
+  # the resource as the last test left it, with each var_output an untest would start at
+  # its point's value where the test found the two differing, nil for none; and `left`,
+  # those the last untest left as they were, by `{instance, member}`, each with its point
+  # (decision 724).
   @enforce_keys [:original, :candidate, :stage, :plans, :held, :records, :generation]
   defstruct [
     :original,
@@ -556,7 +580,9 @@ defmodule Logex.Configuration.Edit do
     :generation,
     aside_at: %{},
     holders: %{test: [], untest: []},
-    holds: %{}
+    holds: %{},
+    unmet: nil,
+    left: %{}
   ]
 
   # Published text: OE-2.
@@ -615,11 +641,20 @@ defmodule Logex.Configuration.Edit do
     wires = %{test: held_wires(candidate, held.test), untest: held_wires(original, held.untest)}
     reads = %{test: type_reads(candidate, wires.test), untest: type_reads(original, wires.untest)}
 
+    own = %{
+      test: own(original, candidate, wires.test),
+      untest: own(candidate, original, wires.untest)
+    }
+
     accepted(
-      refused(original, candidate, misheld(original, candidate, {wires, stopped, reads}, runtime)) ++
+      refused(
+        original,
+        candidate,
+        misheld(original, candidate, {wires, stopped, {reads, own}}, runtime)
+      ) ++
         retyped(original, candidate),
       {runtime, at},
-      {candidate, held, unread(original, candidate, {wires, reads})}
+      {candidate, held, unread({wires, reads, own})}
     )
   end
 
@@ -687,11 +722,12 @@ defmodule Logex.Configuration.Edit do
   # (Logex.Runtime.fields/1), as every step's own reads do, so that the resource stays
   # opaque here (decision 515 (c), RV-24).
   defp stepped(edit, {runtime, at}, direction, stage) do
-    {changes, {records, aside_at, holds}, report} =
-      switch(edit, {Runtime.fields(runtime), at}, direction)
+    fields = Runtime.fields(runtime)
+    edit = %{edit | left: left(direction, edit.unmet, fields)}
+    {changes, {records, aside_at, holds}, report} = switch(edit, {fields, at}, direction)
 
     runtime = Runtime.edited(runtime, changes)
-    %{generation: generation} = Runtime.fields(runtime)
+    %{generation: generation} = switched = Runtime.fields(runtime)
 
     {%{
        edit
@@ -699,8 +735,73 @@ defmodule Logex.Configuration.Edit do
          records: records,
          aside_at: aside_at,
          holds: holds,
+         unmet: unmet(direction, edit, fields, switched),
          generation: generation
      }, runtime, report}
+  end
+
+  # Decision 724, which bounds decision 387: an untest gives the original back, so with no
+  # cycle and no restart since the test it leaves each var_output and its point as the test
+  # found them, two values only until the original's instance first runs and copies one to
+  # the other. To start the var_output at the point's value then would change the original
+  # itself, for good. A test that finds such a pair notes the resource as it leaves it,
+  # which an untest compares, its clock first; any other notes nothing.
+  defp unmet(:untest, _edit, _found, _left), do: nil
+
+  defp unmet(:test, edit, found, left), do: noted(pairs(edit, found), left)
+
+  defp pairs(%{original: original, holders: %{untest: holders}}, found) do
+    types = Map.new(original.instances, &{&1.name, &1.type})
+
+    for {instance, member, name} <- holders,
+        program = Map.fetch!(original.programs, Map.fetch!(types, instance)),
+        %Instance{env: env} = Map.fetch!(found.instances, instance),
+        value = held_value(Logex.Name.element(name), name, found.globals),
+        slot_value(connected(program, member), env) !== value,
+        into: %{},
+        do: {{instance, member}, name}
+  end
+
+  defp noted(pairs, _left) when map_size(pairs) == 0, do: nil
+  defp noted(pairs, left), do: {state_of(left), pairs}
+
+  defp state_of(%{} = runtime),
+    do: {runtime.now, runtime.restarts, runtime.tasks, runtime.instances, runtime.globals}
+
+  defp left(:untest, {state, pairs}, runtime), do: left_as(state === state_of(runtime), pairs)
+  defp left(_direction, _unmet, _runtime), do: %{}
+
+  defp left_as(true, pairs), do: pairs
+  defp left_as(false, _pairs), do: %{}
+
+  # The holders of a direction but those an untest left, and the names it holds but their
+  # points', an array held whole by its other elements.
+  defp holders_of(%{holders: holders, left: left}, direction),
+    do:
+      Enum.reject(Map.fetch!(holders, direction), fn {instance, member, _name} ->
+        is_map_key(left, {instance, member})
+      end)
+
+  defp held_names(%{held: held, left: left}, direction, _config) when map_size(left) == 0,
+    do: Map.fetch!(held, direction)
+
+  defp held_names(%{held: held, left: left}, direction, config) do
+    points = MapSet.new(Map.values(left))
+    keep = by_name(config.globals)
+
+    for name <- Map.fetch!(held, direction),
+        point <- apart(Enum.any?(points, &element_of?(&1, name)), name, keep),
+        not MapSet.member?(points, point),
+        do: point
+  end
+
+  defp element_of?(point, name), do: element?(point) and hd(:binary.split(point, "[")) == name
+
+  defp apart(false, name, _keep), do: [name]
+
+  defp apart(true, name, keep) do
+    %Configuration.Global{type: {:array, _type, dims}} = Map.fetch!(keep, name)
+    for index <- Logex.Array.indexes(dims), do: Logex.Array.name(name, index)
   end
 
   @doc """
@@ -1141,7 +1242,7 @@ defmodule Logex.Configuration.Edit do
           is_map_key(keep, array),
           not is_map_key(driven, name),
           not is_map_key(driven, array),
-          held <- undriven(Map.fetch!(keep, array), name, driven),
+          held <- among(stopped[name], undriven(Map.fetch!(keep, array), name, driven), name),
           do: held
 
     held = joined(held, newly_frozen(from, to, {driven, keep}))
@@ -1274,6 +1375,13 @@ defmodule Logex.Configuration.Edit do
 
   defp frozen_wire({member, was}, rest), do: not member_written?(was, member <> rest)
 
+  # Decision 722: of an array's undriven names, those the stopped configuration drove: the
+  # array whole where the started one drives none of it, and otherwise the elements its
+  # programs wrote through a var_external, never one no program wrote.
+  defp among(true, names, _name), do: names
+  defp among(_elements, [name], name), do: [name]
+  defp among(elements, names, _name), do: for(held <- names, held in elements, do: held)
+
   defp undriven(%Configuration.Global{name: name, type: {:array, _type, dims}}, name, driven) do
     elements = for index <- Logex.Array.indexes(dims), do: Logex.Array.name(name, index)
     some_driven(Enum.split_with(elements, &is_map_key(driven, &1)), name)
@@ -1330,14 +1438,41 @@ defmodule Logex.Configuration.Edit do
           names
       end)
 
-    through =
-      for {type, {written, _elements, _arrays}} <- writes,
-          {name, %Tag{section: :var_external}} <- Map.fetch!(programs, type).tags,
-          is_map_key(written, name),
-          do: name
-
-    Map.new(copied ++ through, &{&1, true})
+    written_through(side, through(programs, writes), Map.new(copied, &{&1, true}))
   end
+
+  # Decision 722: what a configuration's programs write through a var_external, by the
+  # global's name: `true` for a scalar, and for an array a tag subscript writes, which may
+  # reach any element, and otherwise the elements written, `["lamps[0]"]`, of every
+  # program that writes one.
+  defp through(programs, writes) do
+    for {type, {written, elements, arrays}} <- writes,
+        {name, %Tag{section: :var_external}} <- Map.fetch!(programs, type).tags,
+        is_map_key(written, name),
+        part = written_part(is_map_key(elements, name), name, Map.get(arrays, name)),
+        reduce: %{} do
+      names -> Map.update(names, name, part, &both_parts(&1, part))
+    end
+  end
+
+  defp written_part(false, name, [_ | _] = rests), do: for(rest <- rests, do: name <> rest)
+  defp written_part(_by_tag, _name, _rests), do: true
+
+  defp both_parts(one, other) when is_list(one) and is_list(other), do: one ++ other
+  defp both_parts(_one, _other), do: true
+
+  # Beside what the connections drive: in the configuration a step starts, each element
+  # its programs write; in the one it stops, the array with the elements it drives, so
+  # that held/2 reports the array whole where the started one drives none of it.
+  defp written_through(:started, through, driven),
+    do:
+      Enum.reduce(through, driven, fn
+        {name, true}, driven -> Map.put(driven, name, true)
+        {_name, elements}, driven -> Enum.reduce(elements, driven, &Map.put(&2, &1, true))
+      end)
+
+  defp written_through(:stopped, through, driven),
+    do: Map.merge(driven, through, fn _name, one, other -> both_parts(one, other) end)
 
   # A program type's writes: each tag, each element by its subscripts' values or an array
   # through a tag subscript by its name (Logex.Walk.element_writes/1), and each array's
@@ -1437,13 +1572,13 @@ defmodule Logex.Configuration.Edit do
   # point's value from its first run since a start or a restart on. Before that run it
   # may hold another: one its type does not hold is then left as it is (decision 374),
   # and one a rung reads is refused at accept (`own_misread/4`, decision 424).
-  defp misheld(original, candidate, {wires, driven, reads}, runtime),
+  defp misheld(original, candidate, {wires, driven, {reads, own}}, runtime),
     do:
       {for(
          {connection, message} <-
            misheld_in(
-             {candidate, original},
-             wires.test,
+             candidate,
+             {wires.test, own.test},
              {driven.test, :test},
              {reads.test, runtime}
            ),
@@ -1452,20 +1587,20 @@ defmodule Logex.Configuration.Edit do
        for(
          {_connection, message} <-
            misheld_in(
-             {original, candidate},
-             wires.untest,
+             original,
+             {wires.untest, own.untest},
              {driven.untest, :untest},
              {reads.untest, runtime}
            ),
          do: message
        )}
 
-  # Each refusal of the wires of `config`, the configuration a direction starts, `other`
-  # the one it stops, in the wires' order, with its connection; a direction that holds
-  # nothing, nearly every one, paying one clause.
-  defp misheld_in(_configs, [], _how, _context), do: []
+  # Each refusal of the wires of `config`, the configuration a direction starts, in the
+  # wires' order, with its connection; a direction that holds nothing, nearly every one,
+  # paying one clause.
+  defp misheld_in(_config, {[], _own}, _how, _context), do: []
 
-  defp misheld_in({config, other}, wires, {driven, direction}, {reads, runtime}) do
+  defp misheld_in(config, {wires, own}, {driven, direction}, {reads, runtime}) do
     fans =
       Enum.group_by(
         for(%Configuration.Connection{to: to} = c <- config.connections, is_binary(to), do: c),
@@ -1476,7 +1611,7 @@ defmodule Logex.Configuration.Edit do
         how = {wire_line(direction, connection.line), held_by(driven, name, direction)},
         message <-
           wire_refusals(
-            own_source?(connection, other, config),
+            is_map_key(own, wire),
             config,
             wire,
             {how, reads, fans, runtime}
@@ -1700,21 +1835,17 @@ defmodule Logex.Configuration.Edit do
   # restart on it holds that value, and before that run accept refuses it, so only a
   # restart after accept leaves it another, which a switch then leaves as it is, the
   # rung reading what the instance holds.
-  defp unread(original, candidate, {wires, reads}),
+  defp unread({wires, reads, own}),
     do: %{
-      test: unread_in(wires.test, {candidate, original}, reads.test),
-      untest: unread_in(wires.untest, {original, candidate}, reads.untest)
+      test: unread_in(wires.test, own.test, reads.test),
+      untest: unread_in(wires.untest, own.untest, reads.untest)
     }
 
-  defp unread_in(wires, {config, other}, reads),
+  defp unread_in(wires, own, reads),
     do:
       for(
         {connection, member, _name} = wire <- wires,
-        not own_read?(
-          own_source?(connection, other, config),
-          member,
-          Map.fetch!(reads, connection.instance)
-        ),
+        not own_read?(is_map_key(own, wire), member, Map.fetch!(reads, connection.instance)),
         do: wire
       )
 
@@ -1733,25 +1864,47 @@ defmodule Logex.Configuration.Edit do
 
   defp held_whole(driven, name, direction) do
     [array | _] = :binary.split(name, "[")
-    held_array(is_map_key(driven, array), direction)
+    held_array(part_driven?(Map.get(driven, array), name), direction)
   end
+
+  defp part_driven?(nil, _name), do: false
+  defp part_driven?(true, _name), do: true
+  defp part_driven?(elements, name), do: name in elements
 
   defp held_array(true, :test), do: "the candidate stops driving"
   defp held_array(true, :untest), do: "only the candidate drives"
   defp held_array(false, :test), do: "the candidate holds"
   defp held_array(false, :untest), do: "an untest holds"
 
-  # A connection of `config` that `other` makes too, of an instance both run as one type.
-  defp own_source?(%{instance: instance, member: member, to: global}, other, config),
-    do:
-      Enum.any?(
-        other.connections,
-        &match?(%{instance: ^instance, member: ^member, to: ^global}, &1)
-      ) and
-        kept_type(
-          Enum.find(other.instances, &(&1.name == instance)),
-          Enum.find(config.instances, &(&1.name == instance))
-        ) != []
+  # The wires of a direction that are their point's own source: a connection of `config`,
+  # the configuration it starts, that `other`, the one it stops, makes too, of an instance
+  # both run as one type, where no program of `other` writes the point through a
+  # var_external. Such a program is a second writer, after which the var_output and its
+  # point hold two values however often the instance has run, so its wire is refused as any
+  # other's is (decision 723). A direction that holds nothing pays one clause.
+  defp own(_other, _config, []), do: %{}
+
+  defp own(%Configuration{} = other, config, wires) do
+    made = MapSet.new(other.connections, &{&1.instance, &1.member, &1.to})
+    {stopped, started} = {by_name(other.instances), by_name(config.instances)}
+    types = Enum.uniq(for %{type: type} <- other.instances, do: type)
+
+    writes = Map.new(types, &{&1, type_writes(Map.fetch!(other.programs, &1))})
+    through = through(other.programs, writes)
+
+    for {%{instance: instance} = connection, _member, name} = wire <- wires,
+        MapSet.member?(made, {instance, connection.member, connection.to}),
+        kept_type(Map.get(stopped, instance), Map.get(started, instance)) != [],
+        not written_through?(Map.get(through, hd(:binary.split(name, "["))), name),
+        into: %{},
+        do: {wire, true}
+  end
+
+  # Whether a program writes the point through a var_external, or any element of an array
+  # held whole.
+  defp written_through?(nil, _name), do: false
+  defp written_through?(true, _name), do: true
+  defp written_through?(elements, name), do: name in elements or not element?(name)
 
   defp mistyped(config, {connection, member, name}, {line, held}) do
     %{type: type} = Enum.find(config.instances, &(&1.name == connection.instance))
@@ -2003,7 +2156,7 @@ defmodule Logex.Configuration.Edit do
       runtime: runtime,
       aside: aside,
       globals: globals,
-      holders: Enum.group_by(Map.fetch!(edit.holders, direction), &elem(&1, 0)),
+      holders: Enum.group_by(holders_of(edit, direction), &elem(&1, 0)),
       last: Enum.group_by(edit.holds, fn {{name, _member}, _wrote} -> name end)
     }
 
@@ -2037,7 +2190,7 @@ defmodule Logex.Configuration.Edit do
         reports ++
         started ++
         for({name, state} <- stopped, do: {:instance_stopped, name, state.type}) ++
-        timed ++ holding(Map.fetch!(edit.held, direction), globals)
+        timed ++ holding(held_names(edit, direction, to), globals)
 
     aside_at = Map.merge(edit.aside_at, Map.new(stopped, fn {name, _} -> {name, runtime.now} end))
     {changes, {records, aside_at, holds}, Enum.sort(report)}
@@ -2102,6 +2255,10 @@ defmodule Logex.Configuration.Edit do
   # after the plan's switch where only the program started declares it, each by its path
   # beside the plan's reports; only a kept instance's writes are given back by the next
   # switch, since one the configuration started adds or brings back is set aside by it.
+  # At the first test the state holds it only where the program stopped declares it: a tag
+  # a superseded edit left under its name the plan starts again, over a write made before
+  # it, and it may be of another shape, an array's element written into a scalar
+  # (decision 721).
   defp instance(
          {%{name: name, type: type}, type, from, to},
          context,
@@ -2119,8 +2276,10 @@ defmodule Logex.Configuration.Edit do
     before = merged.env
     holders = Map.get(context.holders, name)
 
+    early? = &(is_map_key(before, &1) and (not context.first? or is_map_key(stops.tags, &1)))
+
     {merged, early, wrote} =
-      held_in(holders, merged, {name, context, starts}, &is_map_key(before, &1))
+      held_in(holders, merged, {name, context, starts}, early?)
 
     plan = Map.fetch!(Map.fetch!(context.edit.plans, type), context.direction)
     record = Map.get(records, name, Plan.record())
@@ -2129,7 +2288,7 @@ defmodule Logex.Configuration.Edit do
       Plan.switch(plan, record, merged, context.first?, context.runtime.now)
 
     {state, late, wrote_late} =
-      held_in(holders, state, {name, context, starts}, &(not is_map_key(before, &1)))
+      held_in(holders, state, {name, context, starts}, &(not early?.(&1)))
 
     state = split(state, externals(starts) ++ undeclared(externals(stops), starts))
     shared = sections(stops, starts, merged.env, context.globals)
@@ -2525,7 +2684,7 @@ defmodule Logex.Configuration.Edit do
 
     {instances, reports} =
       held_again(
-        Map.fetch!(edit.holders, direction),
+        holders_of(edit, direction),
         to,
         {globals, resource},
         {resource.instances, []}
@@ -2547,7 +2706,7 @@ defmodule Logex.Configuration.Edit do
       reports ++
         for({name, value} <- gone, do: {:pruned, name, host(value)}) ++
         for({name, state} <- resource.aside, do: {:instance_pruned, name, state.type}) ++
-        holding(Map.fetch!(edit.held, direction), globals)
+        holding(held_names(edit, direction, to), globals)
 
     {Runtime.edited(runtime, %{instances: instances, globals: globals, aside: %{}}),
      Enum.sort(report)}

@@ -47,6 +47,7 @@ Each step of an edit returns a report. During an edit, your host has these dutie
 | `{:input, name, value}` | Send the real value of this input before the next scan. The [state](../reference/glossary.md#state) holds `value` for it. |
 | `{:unread, name, value}` | Do not send this input again. |
 | `{:held, name, value}` | Keep the point of this output at `value`. A scan does not return a held output that the program does not declare. |
+| `{:held, name, value}` with the name of a part, `o[1]` or `w.1` | Do nothing. Each scan returns the full output, and this element or bit keeps its value. |
 | An entry of a different kind | Do nothing. If your host does not know a kind, it must not stop. |
 
 ## The example

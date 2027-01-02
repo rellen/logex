@@ -2547,6 +2547,313 @@ defmodule Logex.ConfigEditTest do
     defp accepted_or_refused({:ok, _edit, forecast}), do: forecast
     defp accepted_or_refused({:error, _diagnostics}), do: :refused
 
+    @one "task fast interval 10 priority 1\nvar_global pb bool at panel.i.0\n" <>
+           "var_global k bool at panel.q.0\nprogram m1 x with fast\n  m1.in pb\n"
+    @out_ld "var_input in bool\nvar_output o bool\nxic in ote o\n"
+
+    # Decision 721: a superseded edit that added `aux` left it in the state, and the hold,
+    # written over the leftover before the plan started the tag at its initial value, was
+    # lost; an element of an array of the leftover's name was read out of a scalar.
+    test "a hold of a var_output whose name a superseded edit left in the state stands" do
+      original = held_plant(@one <> "  m1.o k\n", %{"x" => @out_ld})
+      added = held_plant(@one <> "  m1.o k\n", %{"x" => "var_output aux bool 1\n" <> @out_ld})
+
+      for {declared, wire, started, holds} <- [
+            {"var_output aux bool 1\n", "m1.aux", 1, "m1.aux"},
+            {"var_output aux bool[2] 1 1\n", "m1.aux[1]", [1, 1], "m1.aux[1]"}
+          ],
+          # An edit that added `aux`, untested; and one that dropped it, still under test.
+          {running, tried, last_step} <- [
+            {original, added, &Edit.untest/2},
+            {added, original, fn edit, runtime -> {edit, runtime, []} end}
+          ] do
+        corrected = held_plant(@one <> "  #{wire} k\n", %{"x" => declared <> @out_ld})
+        {_outputs, runtime} = under_test(Runtime.start(running), 1, %{"pb" => 0})
+        {superseded, _forecast} = accepted(runtime, tried)
+        {superseded, runtime, _report} = Edit.test(superseded, runtime)
+        {_outputs, runtime} = under_test(runtime, 1, %{"pb" => 0})
+        {_edit, runtime, _report} = last_step.(superseded, runtime)
+
+        {edit, forecast} = accepted(runtime, corrected)
+        assert forecast == [{:added, "m1.aux", started}, {:held, "k", 0}, {:holds, holds, 0}]
+        {edit, runtime, ^forecast} = Edit.test(edit, runtime)
+        {outputs, runtime} = under_test(runtime, 2, %{"pb" => 0})
+        assert outputs == [%{"k" => 0}, %{"k" => 0}]
+        assert {_, _, [{:held, "k", 0}]} = Edit.assemble(edit, runtime)
+      end
+    end
+
+    # Decision 722: a program that writes one element of an array through a var_external
+    # drives that element, where it counted for the whole array, so that an element it
+    # stopped writing, and one a frozen var_output was newly wired to, moved unreported.
+    test "an element a program writes through a var_external no more holds, and so does one " <>
+           "newly wired from a var_output no rung writes" do
+      head =
+        "task fast interval 10 priority 1\nvar_global pb bool at panel.i.0\n" <>
+          "var_global lamps bool[3] at panel.q.0\nprogram m2 w with fast\n  m2.in pb\n"
+
+      wire = "program m1 x with fast\n  m1.in pb\n  m1.aux lamps[0]\n"
+      shared = "var_input in bool\nvar_input i int\nvar_external lamps bool[3]\n"
+      head = head <> "  m2.i 0\n"
+      frozen = "var_input in bool\nvar_output aux bool\nvar b bool\nxic in ote b\n"
+      other = shared <> "var b bool\nxic in ote b\n"
+      first = shared <> "xic in ote lamps[0]\n"
+      second = shared <> "xic in ote lamps[1]\n"
+      both = first <> "xic in ote lamps[1]\n"
+      any = shared <> "xic in ote lamps[i]\n"
+
+      forecast = fn was, now, wired ->
+        original = held_plant(head, %{"w" => was})
+        candidate = held_plant(head <> wired, %{"w" => now, "x" => frozen})
+        {_outputs, runtime} = under_test(Runtime.start(original), 1, %{"pb" => 1})
+        {edit, forecast} = accepted(runtime, candidate)
+        {_edit, tested, ^forecast} = Edit.test(edit, runtime)
+        {[outputs], _runtime} = under_test(tested, 1, %{"pb" => 1})
+        {for({kind, _, _} = entry when kind in [:held, :holds] <- forecast, do: entry), outputs}
+      end
+
+      held = [{:held, "lamps[0]", 1}]
+      on = %{"lamps[0]" => 1, "lamps[1]" => 1, "lamps[2]" => 0}
+      assert forecast.(first, second, "") == {held, on}
+      assert forecast.(both, second, "") == {held, on}
+      assert forecast.(first, second, wire) == {held ++ [{:holds, "m1.aux", 1}], on}
+      assert forecast.(any, second, "") == {held ++ [{:held, "lamps[2]", 0}], on}
+      assert {[], _outputs} = forecast.(first, first, "")
+      assert {[], _outputs} = forecast.(first, any, "")
+      # Two programs that write an element each drive both.
+      pair = fn sources ->
+        held_plant(head <> "program m3 v with fast\n  m3.in pb\n  m3.i 0\n", sources)
+      end
+
+      {_outputs, runtime} =
+        under_test(Runtime.start(pair.(%{"w" => first, "v" => second})), 1, %{"pb" => 1})
+
+      third = shared <> "var b bool\nxic in ote lamps[2]\n"
+      {_edit, report} = accepted(runtime, pair.(%{"w" => third, "v" => other}))
+
+      assert for({:held, _, _} = entry <- report, do: entry) ==
+               held ++ [{:held, "lamps[1]", 1}]
+
+      # A refusal tells an element the running program wrote from one it did not.
+      for {element, how} <- [{0, "the candidate stops driving"}, {1, "the candidate holds"}] do
+        {_outputs, runtime} =
+          under_test(Runtime.start(held_plant(head, %{"w" => first})), 1, %{"pb" => 1})
+
+        read = String.replace(wire, "lamps[0]", "lamps[#{element}]")
+        sources = %{"w" => third, "x" => frozen <> "xic aux ote b\n"}
+
+        assert {:error, [%Diagnostic{message: message}]} =
+                 Edit.accept(runtime, held_plant(head <> read, sources))
+
+        assert message =~ "wired to `lamps[#{element}]`, a global #{how}: holding it"
+      end
+
+      # An array none of whose elements is driven any more is held whole, as before.
+      assert {[{:held, "lamps", [1, 0, 0]}], _outputs} = forecast.(first, other, "")
+    end
+
+    # Decision 723: a kept connection of a frozen var_output to a point another program
+    # writes too, through a var_external: that program stopped, holding the point would
+    # start the var_output at a value it does not hold, which a kept connection was
+    # excepted from: `k3` came on, and a `dint` point its `int` var_output cannot hold fell
+    # to 0, both unreported.
+    test "a held point a kept connection and a program's var_external both wrote is refused " <>
+           "where the hold would move another point, or cannot be kept" do
+      head =
+        "task fast interval 10 priority 1\nvar_global pb bool at panel.i.0\n" <>
+          "var_global k2 bool at panel.q.0\nvar_global k3 bool at panel.q.1\n" <>
+          "var_global level dint at panel.q.2\n" <>
+          "program m1 x with fast\n  m1.in pb\n"
+
+      second = "program m2 w with fast\n  m2.in pb\n"
+      aux = "var_input in bool\nvar_output aux bool\nvar b bool\n"
+      small = "var_input in bool\nvar_output aux int\nvar b bool\nxic in ote b\n"
+      writes = "var_input in bool\nvar_external k2 bool\nvar z bool\nxic in ote k2\n"
+      reads = "var_input in bool\nvar_external k2 bool\nvar z bool\nxic in xic k2 ote z\n"
+      moves = "var_input in bool\nvar_external level dint\nvar z bool\nxic in move 70000 level\n"
+      tests = "var_input in bool\nvar_external level dint\nvar z bool\neq level 3 ote z\n"
+
+      fan = " no rung of `x` writes, wired to `k2`, a global "
+      only = "only with a restart"
+
+      for {wires, x, {was, now}, refusal} <- [
+            {"  m1.aux k2\n  m1.aux k3\n", aux <> "xic in ote b\n", {writes, reads},
+             {"is a var_output" <> fan,
+              ", and to `k3`: holding it would move `k3`, so a held point is wired to a " <>
+                "var_output that drives another point " <> only}},
+            {"  m1.aux level\n", small, {moves, tests},
+             {"is an int var_output no rung of `x` writes, wired to `level`, a dint global ",
+              ": a held point is wired to a var_output of another type " <> only}},
+            {"  m1.aux k2\n", aux <> "xic aux ote b\n", {writes, reads},
+             {"is a var_output no rung of `x` writes and line 4 of `x` reads, wired to `k2`, a global ",
+              ": holding it would change what that rung gives, so a held point is wired to a " <>
+                "var_output a rung reads " <> only}}
+          ] do
+        {before, later} = refusal
+        written = held_plant(head <> wires <> second, %{"x" => x, "w" => was})
+        unwritten = held_plant(head <> wires <> second, %{"x" => x, "w" => now})
+
+        {_outputs, runtime} = under_test(Runtime.start(written), 2, %{"pb" => 1})
+
+        assert {:error, [%Diagnostic{line: 8, message: message}]} =
+                 Edit.accept(runtime, unwritten)
+
+        assert message == "`m1.aux` " <> before <> "the candidate stops driving" <> later
+
+        # And the other way, where an untest would hold the point the candidate drives.
+        {_outputs, runtime} = under_test(Runtime.start(unwritten), 2, %{"pb" => 1})
+
+        assert {:error, [%Diagnostic{line: nil, message: message}]} =
+                 Edit.accept(runtime, written)
+
+        assert message ==
+                 "`m1.aux` (line 8 of the running configuration) " <>
+                   before <> "only the candidate drives" <> later
+      end
+
+      # A hold that can be kept is accepted as before: one point, of the var_output's type,
+      # no rung reading it.
+      wires = head <> "  m1.aux k2\n" <> second
+      x = aux <> "xic in ote b\n"
+      written = held_plant(wires, %{"x" => x, "w" => writes})
+      {_outputs, runtime} = under_test(Runtime.start(written), 2, %{"pb" => 1})
+      {edit, forecast} = accepted(runtime, held_plant(wires, %{"x" => x, "w" => reads}))
+      assert forecast == [{:held, "k2", 1}, {:holds, "m1.aux", 1}]
+      {_edit, runtime, ^forecast} = Edit.test(edit, runtime)
+      assert {[%{"k2" => 1}], _runtime} = under_test(runtime, 1, %{"pb" => 0})
+    end
+
+    test "a kept connection of an array held element by element is refused only for an " <>
+           "element a program wrote through a var_external" do
+      head =
+        "task fast interval 10 priority 1\nvar_global pb bool at panel.i.0\n" <>
+          "var_global lamps bool[2] at panel.q.0\nvar_global k bool at panel.q.2\n" <>
+          "program m2 w with fast\n  m2.in pb\nprogram m1 x with fast\n  m1.in pb\n"
+
+      shared = "var_input in bool\nvar_external lamps bool[2]\nvar z bool\n"
+      aux = "var_input in bool\nvar_output aux bool\n"
+      wires = "  m1.aux lamps[0]\n  m1.aux k\n"
+
+      forecast = fn element ->
+        original =
+          held_plant(head <> wires, %{
+            "x" => aux <> "xic in ote aux\n",
+            "w" => shared <> "xic in ote lamps[#{element}]\n"
+          })
+
+        candidate =
+          held_plant(head <> wires, %{"x" => aux, "w" => shared <> "xic in ote z\n"})
+
+        {_outputs, runtime} = under_test(Runtime.start(original), 2, %{"pb" => 1})
+        Edit.accept(runtime, candidate)
+      end
+
+      assert {:ok, _edit, _forecast} = forecast.(1)
+      assert {:error, [%Diagnostic{line: 9}]} = forecast.(0)
+    end
+
+    # Decision 724, which bounds decision 387: `m1` has not run, its `ready` at 1 and its
+    # point at 0, so that the untest's hold, the original's own wire to it being new to the
+    # candidate, turned the lamp off for good, the edit cancelled.
+    test "a test and an untest with no cycle between them leave an unrun instance's " <>
+           "var_output as it was, a cancel too" do
+      head =
+        "task stop single go priority 0\nvar_global go bool at panel.i.0\n" <>
+          "var_global k1 bool at panel.q.0\nvar_global k2 bool at panel.q.1\n" <>
+          "program m1 motor with stop\n  m1.in go\n  m1.q k1\n"
+
+      motor =
+        "var_input in bool\nvar_output q bool\nvar_output ready bool 1\nxic in ote q\n"
+
+      original = held_plant(head <> "  m1.ready k2\n", %{"motor" => motor})
+
+      dropped = held_plant(head, %{"motor" => motor})
+
+      retyped =
+        held_plant(String.replace(head, "m1 motor", "m1 other"), %{"other" => motor})
+
+      fresh = Runtime.start(original)
+      {runtime, _outputs, _events} = Runtime.cycle(fresh, 10, %{"go" => 0})
+
+      for candidate <- [dropped, retyped] do
+        {edit, _forecast} = accepted(runtime, candidate)
+        {edit, tested, _report} = Edit.test(edit, runtime)
+        {untested, back, report} = Edit.untest(edit, tested)
+        assert for({kind, _, _} = entry when kind in [:held, :holds] <- report, do: entry) == []
+        assert Runtime.get!(back, "m1.ready") == 1
+
+        # Cycles of the original later, and a restart, its cancel still leaves it.
+        {later, _outputs, _events} = Runtime.cycle(back, 10, %{"go" => 0})
+
+        for kept <- [back, later, Runtime.restart(later, :warm)] do
+          {_config, kept, report} = Edit.cancel(untested, kept)
+          refute Enum.any?(report, &match?({kind, _, _} when kind in [:held, :holds], &1))
+          {_runtime, outputs, _events} = Runtime.cycle(kept, 10, %{"go" => 1})
+          assert outputs == %{"k1" => 1, "k2" => 1}
+        end
+
+        # Tested again, and untested with no cycle between, it is as it was again.
+        {again, tested, _report} = Edit.test(untested, back)
+        {_edit, back, _report} = Edit.untest(again, tested)
+        assert Runtime.get!(back, "m1.ready") == 1
+
+        # With a cycle, or a restart, between, the point holds, as decision 387 has it.
+        {cycled, _outputs, _events} = Runtime.cycle(tested, 10, %{"go" => 0})
+
+        for moved <- [cycled, Runtime.restart(tested, :warm)] do
+          {_edit, held, report} = Edit.untest(again, moved)
+          assert {:held, "k2", 0} in report and {:holds, "m1.ready", 0} in report
+          assert Runtime.get!(held, "m1.ready") == 0
+        end
+      end
+    end
+
+    test "an array an untest holds whole is reported by its other elements where it leaves " <>
+           "one as it was" do
+      head =
+        "task stop single go priority 0\nvar_global go bool at panel.i.0\n" <>
+          "var_global lamps bool[2] at panel.q.0\nvar_global pb bool at panel.i.1\n" <>
+          "task fast interval 10 priority 1\n"
+
+      frozen = "var_output ready bool 1\nvar z bool\nvar_input in bool\nxic in ote z\n"
+      writer = "var_input in bool\nvar_output o bool[2]\nxic in ote o[1]\nxic in ote o[0]\n"
+
+      original =
+        held_plant(
+          head <> "program m1 x with stop\n  m1.in go\n  m1.ready lamps[0]\n",
+          %{"x" => frozen}
+        )
+
+      candidate =
+        held_plant(
+          head <>
+            "program m1 x with stop\n  m1.in go\n" <>
+            "program m2 w with fast\n  m2.in pb\n  m2.o lamps\n",
+          %{"x" => frozen, "w" => writer}
+        )
+
+      {edit, _forecast} = accepted(Runtime.start(original), candidate)
+      {edit, tested, _report} = Edit.test(edit, Runtime.start(original))
+      {untested, back, report} = Edit.untest(edit, tested)
+      assert report == [{:held, "lamps[1]", 0}, {:instance_stopped, "m2", "w"}]
+      assert Runtime.get!(back, "m1.ready") == 1
+      assert {_, _, [{:held, "lamps[1]", 0} | _]} = Edit.cancel(untested, back)
+    end
+
+    # Decision 725, in a plant: a bit no rung writes any more of a word still wired, which
+    # no global names, is named by its path.
+    test "a bit of a word var_output the candidate writes no more is held, by its path" do
+      head =
+        "task fast interval 10 priority 1\nvar_global pb bool at panel.i.0\n" <>
+          "var_global lamps word at panel.q.0\nprogram m1 x with fast\n  m1.in pb\n  m1.w lamps\n"
+
+      first = "var_input in bool\nvar_output w word\nxic in ote w.0\n"
+      original = held_plant(head, %{"x" => first <> "xic in ote w.1\n"})
+      {_outputs, runtime} = under_test(Runtime.start(original), 1, %{"pb" => 1})
+      {_edit, forecast} = accepted(runtime, held_plant(head, %{"x" => first}))
+      assert forecast == [{:held, "m1.w.1", 1}]
+    end
+
     # RV-3's review: an array var_output wired whole drives, in the configuration a step
     # starts, only the elements its program writes, so the elements an added or retyped
     # instance copies out frozen are held as element connections' are, where until then

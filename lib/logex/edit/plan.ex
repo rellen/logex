@@ -318,10 +318,15 @@ defmodule Logex.Edit.Plan do
       # a host is given one, a list (decision 151).
       arrays: for({name, %Tag{type: {:array, _, dims}}} <- tags, into: %{}, do: {name, dims}),
       shared: shared(externals, tags),
+      externals: externals,
       writes: Map.new(Walk.writes(program), fn {name, lines} -> {name, length(lines)} end),
       # M5-8: each bit of a word written, by its path, and each word's writes through its
       # bits, so that a storage bit of a word is written alone where the word has no other.
       bit_writes: bit_writes(Walk.bit_writes(program)),
+      # Decision 725: each element written, or an array through a tag subscript, so that
+      # an output of parts is held part by part.
+      element_writes:
+        Map.new(Walk.element_writes(program), fn {path, lines} -> {path, length(lines)} end),
       # Decision 96: each member of an instance logic writes, by its path.
       member_writes: Map.new(Walk.member_writes(program), fn {path, _lines} -> {path, true} end),
       ons: ons,
@@ -408,6 +413,7 @@ defmodule Logex.Edit.Plan do
       live: for(name <- Map.keys(to.inputs), not is_map_key(from.inputs, name), do: name),
       unread: for(name <- Map.keys(from.inputs), not is_map_key(to.inputs, name), do: name),
       held: held,
+      parts: for(part <- parts(from, to), in_report?(to.externals, part), do: part),
       unwritten: unwritten(from, to),
       shows: to.outputs,
       left: for(name <- Map.keys(watched), is_map_key(from.outputs, name), do: name),
@@ -452,6 +458,90 @@ defmodule Logex.Edit.Plan do
             not drives?(to, name),
             do: name
       )
+
+  # Decision 725: of each var_output `to` still drives, the parts `from` drove and it does
+  # not, each by its path: an element `to` writes none of, `o[1]`, and a bit of a word or
+  # of an element it writes by other bits alone, `w.1` and `g[2].3`. What `from` writes
+  # whole, by a write of the word, a tag subscript or a tag's bit number, it drives every
+  # part of; and what `to` writes so it drives whole, so that nothing of it is held.
+  defp parts(from, to),
+    do:
+      Enum.sort(
+        for name <- Map.keys(to.outputs),
+            drives?(to, name),
+            is_map_key(from.writes, name),
+            part <- undriven(to.tags[name].type, name, from, to),
+            do: part
+      )
+
+  # In a resource a held element is its global's, which the configuration edit names,
+  # `lamps[1]` (decision 232); a bit is no global's, so it is named here.
+  defp in_report?(:tags, _part), do: true
+  defp in_report?(:globals, part), do: not is_element_key(part)
+
+  defp undriven({:array, type, dims}, name, from, to) do
+    for element <- elements_lost(is_map_key(to.element_writes, name), {name, dims}, from),
+        part <-
+          element_lost(
+            Map.get(to.element_writes, element),
+            Map.get(from.element_writes, element),
+            {element, type},
+            {from, to}
+          ),
+        do: part
+  end
+
+  # A tag with more writes than its bits' own is written whole by one, as most are: told
+  # here, as an element's whole write is in part_lost/4, so that it pays for no bit's name.
+  defp undriven(type, name, from, %{bit_writes: {_bits, words}} = to),
+    do: word_lost(to.writes[name] > Map.get(words, name, 0), {name, type}, {from, to})
+
+  defp word_lost(true, _unit, _facts), do: []
+
+  defp word_lost(false, {name, _type} = unit, facts),
+    do: bits_lost(unit, {elem(facts, 0).writes[name], elem(facts, 1).writes[name]}, facts)
+
+  # The elements to look at: none where `to` may write any, every one where `from` may, and
+  # otherwise those `from` writes.
+  defp elements_lost(true, _array, _from), do: []
+
+  defp elements_lost(false, {name, dims}, %{element_writes: written}),
+    do:
+      for(
+        index <- Logex.Array.indexes(dims),
+        element = Logex.Array.name(name, index),
+        is_map_key(written, name) or is_map_key(written, element),
+        do: element
+      )
+
+  defp element_lost(nil, _was, {element, _type}, _facts), do: [element]
+
+  defp element_lost(now, was, {element, _type} = unit, {_from, to} = facts),
+    do: part_lost(is_map_key(elem(to.bit_writes, 0), element), unit, {was, now}, facts)
+
+  defp part_lost(true, _unit, _writes, _facts), do: []
+  defp part_lost(false, unit, writes, facts), do: bits_lost(unit, writes, facts)
+
+  # The bits of one word, or of one element, `from` drove and `to` does not, `was` and
+  # `now` the writes of it each makes: a word with more writes than its bits' own is
+  # written whole by one.
+  defp bits_lost({path, type}, {was, now}, {from, to}) do
+    bits = for n <- 0..(Declarations.width(type) - 1), do: path <> "." <> Integer.to_string(n)
+    {before, driven} = {bits_written(bits, from), bits_written(bits, to)}
+    lost(whole?(now, driven), whole?(was, before), bits, {before, driven})
+  end
+
+  defp bits_written(paths, %{bit_writes: {bits, _words}}), do: Map.take(bits, paths)
+
+  defp lost(true, _was_whole?, _bits, _written), do: []
+
+  defp lost(false, true, bits, {_before, driven}), do: Enum.reject(bits, &is_map_key(driven, &1))
+
+  defp lost(false, false, _bits, {before, driven}),
+    do: Map.keys(Map.drop(before, Map.keys(driven)))
+
+  defp whole?(nil, _bits), do: true
+  defp whole?(writes, bits), do: writes > Enum.sum(Map.values(bits))
 
   defp drives?(facts, name),
     do: is_map_key(facts.outputs, name) and is_map_key(facts.writes, name)
@@ -1882,14 +1972,15 @@ defmodule Logex.Edit.Plan do
   # Each held output with its value: for one the program that runs next still shows, the
   # state's, which that program's next scan gives the host, since no logic of it writes
   # the output, and which can differ from what the point holds until that scan; otherwise
-  # what the point last received, if the edit has learnt it.
+  # what the point last received, if the edit has learnt it. And each held part of one the
+  # program that runs next still drives, and so shows, with the state's value.
   defp holding(plan, shown, env),
     do:
       for(
         name <- plan.held,
         {:ok, value} <- [holds(name, plan.shows, shown, env)],
         do: {:held, name, host(plan, name, value)}
-      )
+      ) ++ for(path <- plan.parts, do: {:held, path, bit_at(env, path)})
 
   defp holds(name, shows, _shown, env) when is_map_key(shows, name),
     do: {:ok, Map.get(env, name, 0)}

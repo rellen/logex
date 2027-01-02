@@ -785,6 +785,48 @@ defmodule Logex.EditTest do
       assert {_, _, [{:held, "y", 1}]} = Edit.assemble(edit, state)
     end
 
+    # Decision 725: where the candidate still drives the output, each part it drives no
+    # more: an element, or a bit of a word or of an element, told from each program's
+    # writes, one through a tag subscript or a tag's bit number a write of every part.
+    test "a part of one still driven, an element of an array or a bit of a word, at every step" do
+      head =
+        "var_input go bool\nvar_input i int\nvar_input v byte\nvar z bool\n" <>
+          "var_output w byte\nvar_output g byte[3]\nvar_output o bool[2,2]\n"
+
+      bits = fn word, numbers -> for n <- numbers, do: {:held, "#{word}.#{n}", 1} end
+
+      for {was, now, held} <- [
+            {"xic go ote o[0,1]\nxic go ote o[1,0]", "xic go ote o[0,1]", [{:held, "o[1,0]", 1}]},
+            {"xic go ote w.1\nxic go ote w.2", "xic go ote w.2", bits.("w", [1])},
+            {"move v w", "xic go ote w.2", bits.("w", [0, 1, 3, 4, 5, 6, 7])},
+            {"xic go ote w.1", "xic go ote w.2\nmove v w", []},
+            {"xic go ote w.1", "xic go ote w.[i]", []},
+            {"xic go ote g[1].3\nxic go ote g[1].4", "xic go ote g[1].4", bits.("g[1]", [3])},
+            {"move v g[1]\nmove v g[2]", "xic go ote g[1].3\nmove v g[0]",
+             bits.("g[1]", [0, 1, 2, 4, 5, 6, 7]) ++ [{:held, "g[2]", 255}]},
+            {"xic go ote g[1].3", "move v g[1]", []},
+            {"xic go ote g[1].3", "xic go ote g[1].[i]", []},
+            {"move v g[i]", "move v g[0]", [{:held, "g[1]", 255}, {:held, "g[2]", 0}]},
+            {"move v g[1]", "move v g[i]", []},
+            {"xic go ote w.1", "xic go ote z", [{:held, "w", 2}]}
+          ] do
+        {v1, v2} = {c!(head <> was), c!(head <> now)}
+        {_, state} = run(v1, [{0, %{"go" => 1, "i" => 1, "v" => 255}}])
+        edit = accept!(v1, v2, state)
+        {edit, state, report} = Edit.test(edit, state)
+        assert report == held, was <> "\n-- then --\n" <> now
+        assert {_, _, ^held} = Edit.assemble(edit, state)
+      end
+
+      # An untest holds what the candidate alone drove.
+      {v1, v2} = {c!(head <> "xic go ote w.2"), c!(head <> "xic go ote w.1\nxic go ote w.2")}
+      {_, state} = run(v1, [{0, %{"go" => 1}}])
+      {edit, state, []} = Edit.test(accept!(v1, v2, state), state)
+      {_, state} = Runtime.scan(v2, state, 10)
+      assert {edit, state, [{:held, "w.1", 1}]} = Edit.untest(edit, state)
+      assert {_, _, [{:held, "w.1", 1}]} = Edit.cancel(edit, state)
+    end
+
     test "one that stops being a var_output holds what its point last received, though " <>
            "logic then writes it as a var" do
       v1 = c!(@out <> "xic go ote y")

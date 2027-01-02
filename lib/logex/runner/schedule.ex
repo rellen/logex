@@ -108,10 +108,13 @@ defmodule Logex.Runner.Schedule do
   end
 
   # M6-6: a runner given a store takes a period due out first in the slot, out of its S ms.
+  # Decision 720: the queue is read after the period, whose hand-off may trip the runner
+  # and so answer every request that waited, which the slot then does not answer again.
   def slot(%{untimed: true, used: used, slots: {c, s}} = state) when used >= c do
     state = refresh(state, :idle)
     now = Times.now(state)
-    %{popped(:queue.out(state.queue), now + s, Store.period(opened(state), now)) | used: 0}
+    state = Store.period(opened(state), now)
+    %{popped(:queue.out(state.queue), now + s, state) | used: 0}
   end
 
   # With no untimed program the periodic rounds are the share's count, each whole, so
@@ -195,8 +198,14 @@ defmodule Logex.Runner.Schedule do
   # M6-6: a runner given a store and no untimed program takes a period due out first, its
   # round's outputs written (see after_round/2).
   def planned(state, start, finish, again) do
-    state = Store.after_round(state, finish)
+    after_period(Store.after_round(state, finish), start, finish, again)
+  end
 
+  # Decision 720: a hand-off that tripped the runner plans no round: a round owed while
+  # tripped is one no wake comes for, and every request would wait for it, a restart too.
+  defp after_period(%{status: :tripped} = state, _start, _finish, _again), do: state
+
+  defp after_period(state, start, finish, again) do
     next =
       earliest(
         back_to_back(again, start, finish),

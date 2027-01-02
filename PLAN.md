@@ -27850,6 +27850,27 @@ assertion or walk's size.
   the event. Made certain by a sleep in the clock and one in the trip; the script now
   calls `Logex.Runner.status/1` before each `:tick`, and the page says why.
 
+**RV-55 as built** (2027-01-01, branch `rv55` over `e3cb997`): a defect hunt on online edit,
+its eight findings, each reproduced first and mended as decisions 720–725, the maintainer
+having said to mend them all, to refuse the edits of decision 723, and to make the untest of
+decision 724 exact.
+
+- The runner (720): `Schedule.planned/4` plans no round for a runner the period's hand-off
+  tripped, and `slot/1` reads its queue after the period.
+- A configuration's edit (721 to 724): a hold at a first test reads a var_output as held by
+  the state only where the program stopped declares it, which mends the crash of the accept
+  too; a var_external's writes counted by element; the own-source exception narrowed; and
+  the untest with no cycle since its test.
+- Both edits (725): a part of an output, in `Logex.Edit.Plan`.
+- No pinned value changed, and no walk's oracle: the hold walk, which runs a cycle after every
+  step, holds decision 387 after one, which bounded decision 724 to no cycle at all, where
+  a first draft asked only whether the instance had run.
+
+Each rule was taken back and a test failed, but for two shortcuts of `Logex.Edit.Plan` that
+change a cost alone. Left as it is, and put to the maintainer: an untest after a cycle in
+which the instance did not run, an event task's, still starts its var_output at its point's
+value for good, reported `:held` and `:holds`, as decision 387 has it.
+
 ### Milestones 6 to 13 — proposed 2026-10-27
 
 The maintainer asked for these after Milestone 5 closed, taken from README's "What logex

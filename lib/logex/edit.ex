@@ -370,6 +370,15 @@ defmodule Logex.Edit do
   - The program that starts does not drive it as a `var_output`. It removes the tag, moves
     it to a different section, or does not write it.
 
+  An output that the program that starts drives only in part can have held parts. A held part
+  is an element of an array, or a bit of a word or of an element, that the program that stops
+  drove and the program that starts does not. The report names it by its path, such as
+  `{:held, "o[1]", 1}` or `{:held, "w.1", 1}`. Its value is that of the state. The next scan
+  gives the output whole, this part with it, so the host has no action to do for it.
+
+  A write of a full word, a write through a tag subscript and a write of a bit that a tag
+  numbers each count as a write of every part that they can reach.
+
   A held output keeps its value, as an output of a controller of the conventional set does,
   and the host holds its point. Every step reports it with a value, but a cancel from accept.
   The value is one of these:
@@ -488,7 +497,7 @@ defmodule Logex.Edit do
   | `:resumed` | the time in ms that is not caught up: `last` moves on by that many. It is the time that the program that stops, which does not run the timer, held the instance. Or a resume that was given back is given back in turn | a switch |
   | `:resume_undone` | the ms of the resume that the last switch of this edit made: `last` moves back by that many | a switch |
   | `:ons_blocked` | the value of the storage bit, unchanged. Its `ons` passes no power at the next scan that runs it, and its `osr` or `osf` sets no pulse. For an edge memory, its value. Its `ctu`, `ctd`, `ctud` or `tp` counts no edge at that scan | a switch |
-  | `:held` | for an output that the next program shows, the value of the state, which its next scan gives. It can differ from the value that the point holds until that scan. If not, the value that the point received last | every step but a cancel from accept |
+  | `:held` | for an output that the next program shows, the value of the state, which its next scan gives. It can differ from the value that the point holds until that scan. If not, the value that the point received last. For a part of an output, such as `o[1]` or `w.1`, the value of the state | every step but a cancel from accept |
   | `:unwritten` | the value that it keeps: a member input that the program that stops writes and the program that starts does not | a switch |
   | `:pruned` | the value that it had | assemble, cancel |
   | `:retain_added` | the value that it holds, which a warm restart then keeps. An instance is as the retained image keeps it, without the `last` of a timer. Nothing is written | a switch |

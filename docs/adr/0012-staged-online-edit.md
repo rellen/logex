@@ -150,7 +150,7 @@ A held output keeps its value until a rung writes it again. The edit of a plant 
 instance that the programmer changed. An array holds whole, or element by element (decision
 232). A `var_output` that no rung writes starts at the value of the global that it holds,
 as `:holds` (decisions 347, 386, 387, 422 and 423). Accept refuses a hold that it cannot
-keep as the report says (decisions 374, 388, 424 and 428).
+keep as the report says (decisions 374, 388, 424, 428 and 723).
 
 ### The edit of a plant
 
@@ -234,7 +234,7 @@ Section 7 gives the other options of each decision.
 
 ## The decisions that this record sums up
 
-This record sums up 76 decisions of
+This record sums up 81 decisions of
 [`docs/organisation.md`](../organisation.md#7-decisions):
 
 - 18 to 29, with the fixes F1 to F16: the staged edit of 1 instance.
@@ -242,7 +242,7 @@ This record sums up 76 decisions of
 - 87, 88, 95, 96, 106, 129, 139 and 141: counters, timers, jumps and the runner.
 - 157, 199, 232, 244, 251, 254, 259 and 261: the data types and the arrays.
 - 278, 302, 315, 329 to 336, 339 to 341 and 343 to 345: qualifiers, the prune and time.
-- 347, 374, 377, 381, 386 to 388, 421 to 424, 428 and 513: holds, the forecast and cost.
+- 347, 374, 377, 381, 386 to 388, 421 to 424, 428, 513, 721 to 725: holds, the forecast, cost.
 
 Later decisions of the record change earlier ones, for example 339 to 341 replace the
 special cases of decision 336. Section 7 gives each change, and
