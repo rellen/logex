@@ -793,7 +793,11 @@ defmodule Logex.EditTest do
         "var_input go bool\nvar_input i int\nvar_input v byte\nvar z bool\n" <>
           "var_output w byte\nvar_output g byte[3]\nvar_output o bool[2,2]\n"
 
-      bits = fn word, numbers -> for n <- numbers, do: {:held, "#{word}.#{n}", 1} end
+      bits_at = fn word, numbers, value ->
+        for n <- numbers, do: {:held, "#{word}.#{n}", value}
+      end
+
+      bits = &bits_at.(&1, &2, 1)
 
       for {was, now, held} <- [
             {"xic go ote o[0,1]\nxic go ote o[1,0]", "xic go ote o[0,1]", [{:held, "o[1,0]", 1}]},
@@ -808,6 +812,17 @@ defmodule Logex.EditTest do
             {"xic go ote g[1].3", "xic go ote g[1].[i]", []},
             {"move v g[i]", "move v g[0]", [{:held, "g[1]", 255}, {:held, "g[2]", 0}]},
             {"move v g[1]", "move v g[i]", []},
+            {"move v g[i]", "xic go ote g[0].3",
+             bits_at.("g[0]", [0, 1, 2, 4, 5, 6, 7], 0) ++
+               [{:held, "g[1]", 255}, {:held, "g[2]", 0}]},
+            {"move v g[i]", "xic go ote g[i].3",
+             bits_at.("g[0]", [0, 1, 2, 4, 5, 6, 7], 0) ++
+               bits.("g[1]", [0, 1, 2, 4, 5, 6, 7]) ++
+               bits_at.("g[2]", [0, 1, 2, 4, 5, 6, 7], 0)},
+            {"xic go ote g[1].4\nxic go ote g[i].3", "xic go ote g[i].3", bits.("g[1]", [4])},
+            {"xic go ote g[i].3\nxic go ote g[1].4", "xic go ote g[1].4",
+             [{:held, "g[0]", 0}, {:held, "g[1].3", 1}, {:held, "g[2]", 0}]},
+            {"xic go ote g[1].4", "xic go ote g[1].4\nxic go ote g[i].3", []},
             {"xic go ote w.1", "xic go ote z", [{:held, "w", 2}]}
           ] do
         {v1, v2} = {c!(head <> was), c!(head <> now)}
@@ -817,6 +832,27 @@ defmodule Logex.EditTest do
         assert report == held, was <> "\n-- then --\n" <> now
         assert {_, _, ^held} = Edit.assemble(edit, state)
       end
+
+      # A bit the output of a `cal` fills is its program's write.
+      block = "function_block s\nvar_input i bool\nvar_output q bool\nxic i ote q\n"
+      {:ok, block} = Logex.compile(block, name: "s")
+      calls = "var_input go bool\nvar s1 s\nvar_output w word\nxic go cal s1 go "
+
+      {:ok, v1} = Logex.compile(calls <> "w.1\nxic go ote w.2", name: "p", types: [block])
+      {:ok, v2} = Logex.compile(calls <> "w.2", name: "p", types: [block])
+      {_, state} = run(v1, [{0, %{"go" => 1}}])
+      assert {_, _, [{:held, "w.1", 1}]} = Edit.test(accept!(v1, v2, state), state)
+
+      # A `var` made a var_output drove no output.
+      spare = c!("var_input go bool\nvar w byte\nvar_output q bool\nxic go ote w.1\nxic go ote q")
+
+      shown =
+        c!(
+          "var_input go bool\nvar_output w byte\nvar_output q bool\nxic go ote w.2\nxic go ote q"
+        )
+
+      {_, state} = run(spare, [{0, %{"go" => 1}}])
+      assert {_, _, []} = Edit.test(accept!(spare, shown, state), state)
 
       # An untest holds what the candidate alone drove.
       {v1, v2} = {c!(head <> "xic go ote w.2"), c!(head <> "xic go ote w.1\nxic go ote w.2")}

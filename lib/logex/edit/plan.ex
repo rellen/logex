@@ -6,7 +6,7 @@ defmodule Logex.Edit.Plan do
   # Logex.Edit, the edit of a lone instance, calls them; its moduledoc gives every rule
   # they apply. Internal: nothing here checks its arguments, which its callers have.
 
-  alias Logex.{Declarations, Diagnostic, FbType, Instance, Program, Tag, Walk}
+  alias Logex.{Compiler, Declarations, Diagnostic, FbType, Instance, Program, Tag, Walk}
   alias Logex.FbType.Member
   import Logex.Declarations, only: [is_elementary: 1]
   import Logex.Array, only: [is_array: 1, is_instances: 1]
@@ -323,10 +323,8 @@ defmodule Logex.Edit.Plan do
       # M5-8: each bit of a word written, by its path, and each word's writes through its
       # bits, so that a storage bit of a word is written alone where the word has no other.
       bit_writes: bit_writes(Walk.bit_writes(program)),
-      # Decision 725: each element written, or an array through a tag subscript, so that
-      # an output of parts is held part by part.
-      element_writes:
-        Map.new(Walk.element_writes(program), fn {path, lines} -> {path, length(lines)} end),
+      # Decision 725: the parts of each tag written, so that an output is held part by part.
+      parts: part_writes(program),
       # Decision 96: each member of an instance logic writes, by its path.
       member_writes: Map.new(Walk.member_writes(program), fn {path, _lines} -> {path, true} end),
       ons: ons,
@@ -460,88 +458,96 @@ defmodule Logex.Edit.Plan do
       )
 
   # Decision 725: of each var_output `to` still drives, the parts `from` drove and it does
-  # not, each by its path: an element `to` writes none of, `o[1]`, and a bit of a word or
-  # of an element it writes by other bits alone, `w.1` and `g[2].3`. What `from` writes
-  # whole, by a write of the word, a tag subscript or a tag's bit number, it drives every
-  # part of; and what `to` writes so it drives whole, so that nothing of it is held.
+  # not, each by its path, `o[1]`, `w.1` and `g[2].3`.
   defp parts(from, to),
     do:
       Enum.sort(
-        for name <- Map.keys(to.outputs),
+        for {name, now} <- to.parts,
             drives?(to, name),
-            is_map_key(from.writes, name),
-            part <- undriven(to.tags[name].type, name, from, to),
-            do: part
+            drives?(from, name),
+            rest <- lost(to.tags[name].type, Map.get(from.parts, name, []), now),
+            do: name <> rest
       )
 
   # In a resource a held element is its global's, which the configuration edit names,
-  # `lamps[1]` (decision 232); a bit is no global's, so it is named here.
+  # `lamps[1]` (decision 232); a bit is named here, by its path, and there by its global's.
   defp in_report?(:tags, _part), do: true
   defp in_report?(:globals, part), do: not is_element_key(part)
 
-  defp undriven({:array, type, dims}, name, from, to) do
-    for element <- elements_lost(is_map_key(to.element_writes, name), {name, dims}, from),
-        part <-
-          element_lost(
-            Map.get(to.element_writes, element),
-            Map.get(from.element_writes, element),
-            {element, type},
-            {from, to}
-          ),
-        do: part
+  # The parts of its own tags a program's rungs write, each once, by the tag's name, as
+  # `{index, bit}`: `w` is `{nil, :all}` and `w.3` `{nil, 3}`, `g[1]` `{[1], :all}` and
+  # `g[1].3` `{[1], 3}`, and a write through a tag subscript, `g[i].3`, `{:any, 3}`, which
+  # may reach any element, as one of a bit a tag numbers, `w.[n]`, may any bit and is
+  # `{nil, :all}`. A write of an instance's member is none, and no block a `cal` runs is
+  # gone into: its body writes no tag of the program, its outputs being the `cal`'s writes.
+  def part_writes(%Program{rungs: rungs} = program) do
+    tags = Program.typed_tags(program)
+
+    rungs
+    |> Walk.instructions()
+    |> Enum.flat_map(fn {_symbol, _line, operands} = instruction ->
+      for {{:write, _type}, operand} <- Enum.zip(Compiler.signature(instruction, tags), operands),
+          {name, part} <- part_of(operand),
+          do: {name, part}
+    end)
+    |> Enum.uniq()
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
   end
 
-  # A tag with more writes than its bits' own is written whole by one, as most are: told
-  # here, as an element's whole write is in part_lost/4, so that it pays for no bit's name.
-  defp undriven(type, name, from, %{bit_writes: {_bits, words}} = to),
-    do: word_lost(to.writes[name] > Map.get(words, name, 0), {name, type}, {from, to})
+  defp part_of({:name, _, name}), do: [{name, {nil, :all}}]
+  defp part_of({:element, _, array, index, _name}), do: [{array, {index, :all}}]
+  defp part_of({:element_at, _, array, _index, _dims, _name}), do: [{array, {:any, :all}}]
+  defp part_of({:bit, _, [name], n, _mask, _name}), do: [{name, {nil, n}}]
+  defp part_of({:bit_at, _, [name], _n, _width, _name}), do: [{name, {nil, :all}}]
 
-  defp word_lost(true, _unit, _facts), do: []
+  defp part_of({:bit, _, inner, n, _mask, _name}) when is_tuple(inner),
+    do: for({name, {index, :all}} <- part_of(inner), do: {name, {index, n}})
 
-  defp word_lost(false, {name, _type} = unit, facts),
-    do: bits_lost(unit, {elem(facts, 0).writes[name], elem(facts, 1).writes[name]}, facts)
+  defp part_of({:bit_at, _, inner, _n, _width, _name}) when is_tuple(inner), do: part_of(inner)
+  defp part_of(_member), do: []
 
-  # The elements to look at: none where `to` may write any, every one where `from` may, and
-  # otherwise those `from` writes.
-  defp elements_lost(true, _array, _from), do: []
+  # What the writes `was` of a tag, or of a global, may reach and `now`, which reach some of
+  # it, may not, each as the text after its name: an element `now` reaches nothing of,
+  # `[1]`, and otherwise each bit of a word or of an element, `.1` and `[2].3`. The writes
+  # are part_writes/1's parts: one through a tag subscript reaches every element,
+  # and one of a word, or of a bit a tag numbers, every bit. Writes that are all kept, as
+  # nearly every output's are, cost one pass and read no element.
+  def lost(type, was, now), do: lost_by(was -- now, type, {was, now})
 
-  defp elements_lost(false, {name, dims}, %{element_writes: written}),
-    do:
-      for(
-        index <- Logex.Array.indexes(dims),
-        element = Logex.Array.name(name, index),
-        is_map_key(written, name) or is_map_key(written, element),
-        do: element
-      )
+  defp lost_by([], _type, _writes), do: []
 
-  defp element_lost(nil, _was, {element, _type}, _facts), do: [element]
+  defp lost_by(gone, {:array, type, dims}, {was, now}) do
+    {was, now} = {by_element(was), by_element(now)}
+    {any_was, any_now} = {Map.get(was, :any, []), Map.get(now, :any, [])}
 
-  defp element_lost(now, was, {element, _type} = unit, {_from, to} = facts),
-    do: part_lost(is_map_key(elem(to.bit_writes, 0), element), unit, {was, now}, facts)
-
-  defp part_lost(true, _unit, _writes, _facts), do: []
-  defp part_lost(false, unit, writes, facts), do: bits_lost(unit, writes, facts)
-
-  # The bits of one word, or of one element, `from` drove and `to` does not, `was` and
-  # `now` the writes of it each makes: a word with more writes than its bits' own is
-  # written whole by one.
-  defp bits_lost({path, type}, {was, now}, {from, to}) do
-    bits = for n <- 0..(Declarations.width(type) - 1), do: path <> "." <> Integer.to_string(n)
-    {before, driven} = {bits_written(bits, from), bits_written(bits, to)}
-    lost(whole?(now, driven), whole?(was, before), bits, {before, driven})
+    for index <- reached(Enum.map(gone, &elem(&1, 0)), dims),
+        bit <-
+          bits_lost(type, Map.get(was, index, []) ++ any_was, Map.get(now, index, []) ++ any_now),
+        do: Logex.Array.name("", index) <> bit
   end
 
-  defp bits_written(paths, %{bit_writes: {bits, _words}}), do: Map.take(bits, paths)
+  defp lost_by(_gone, type, {was, now}),
+    do: bits_lost(type, Enum.map(was, &elem(&1, 1)), Enum.map(now, &elem(&1, 1)))
 
-  defp lost(true, _was_whole?, _bits, _written), do: []
+  defp by_element(parts), do: Enum.group_by(parts, &elem(&1, 0), &elem(&1, 1))
 
-  defp lost(false, true, bits, {_before, driven}), do: Enum.reject(bits, &is_map_key(driven, &1))
+  defp reached(indexes, dims), do: reached(:any in indexes, indexes, dims)
+  defp reached(true, _indexes, dims), do: Logex.Array.indexes(dims)
+  defp reached(false, indexes, _dims), do: Enum.uniq(indexes)
 
-  defp lost(false, false, _bits, {before, driven}),
-    do: Map.keys(Map.drop(before, Map.keys(driven)))
+  # One element's, or one word's: "" for the whole of it.
+  defp bits_lost(_type, [], _now), do: []
+  defp bits_lost(_type, _was, []), do: [""]
+  defp bits_lost(type, was, now), do: bits_gone(:all in now, :all in was, type, {was, now})
 
-  defp whole?(nil, _bits), do: true
-  defp whole?(writes, bits), do: writes > Enum.sum(Map.values(bits))
+  defp bits_gone(true, _whole?, _type, _bits), do: []
+
+  defp bits_gone(false, true, type, {_was, now}),
+    do: dotted(Enum.to_list(0..(Declarations.width(type) - 1)) -- now)
+
+  defp bits_gone(false, false, _type, {was, now}), do: dotted(Enum.uniq(was) -- now)
+
+  defp dotted(bits), do: for(n <- bits, do: "." <> Integer.to_string(n))
 
   defp drives?(facts, name),
     do: is_map_key(facts.outputs, name) and is_map_key(facts.writes, name)

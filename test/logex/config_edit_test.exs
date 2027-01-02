@@ -2755,7 +2755,7 @@ defmodule Logex.ConfigEditTest do
     # Decision 724, which bounds decision 387: `m1` has not run, its `ready` at 1 and its
     # point at 0, so that the untest's hold, the original's own wire to it being new to the
     # candidate, turned the lamp off for good, the edit cancelled.
-    test "a test and an untest with no cycle between them leave an unrun instance's " <>
+    test "a test and an untest with no run of it between them leave an unrun instance's " <>
            "var_output as it was, a cancel too" do
       head =
         "task stop single go priority 0\nvar_global go bool at panel.i.0\n" <>
@@ -2797,16 +2797,316 @@ defmodule Logex.ConfigEditTest do
         {_edit, back, _report} = Edit.untest(again, tested)
         assert Runtime.get!(back, "m1.ready") == 1
 
-        # With a cycle, or a restart, between, the point holds, as decision 387 has it.
+        # Nor does one leave a trace after cycles that did not run the instance, `stop`'s
+        # event not come.
         {cycled, _outputs, _events} = Runtime.cycle(tested, 10, %{"go" => 0})
+        {cycled, _outputs, _events} = Runtime.cycle(cycled, 10, %{"go" => 0})
+        {_edit, back, report} = Edit.untest(again, cycled)
+        refute Enum.any?(report, &match?({kind, _, _} when kind in [:held, :holds], &1))
+        {_runtime, outputs, _events} = Runtime.cycle(back, 10, %{"go" => 1})
+        assert outputs == %{"k1" => 1, "k2" => 1}
 
-        for moved <- [cycled, Runtime.restart(tested, :warm)] do
-          {_edit, held, report} = Edit.untest(again, moved)
-          assert {:held, "k2", 0} in report and {:holds, "m1.ready", 0} in report
-          assert Runtime.get!(held, "m1.ready") == 0
-        end
+        # After a restart the point holds, as decision 387 has it.
+        {_edit, held, report} = Edit.untest(again, Runtime.restart(tested, :warm))
+        assert {:held, "k2", 0} in report and {:holds, "m1.ready", 0} in report
+        assert Runtime.get!(held, "m1.ready") == 0
+      end
+
+      # And so does one of an instance that ran as the candidate's.
+      {edit, _forecast} = accepted(runtime, dropped)
+      {edit, tested, _report} = Edit.test(edit, runtime)
+      {ran, _outputs, _events} = Runtime.cycle(tested, 10, %{"go" => 1})
+      {_edit, held, report} = Edit.untest(edit, ran)
+      assert {:held, "k2", 0} in report and {:holds, "m1.ready", 0} in report
+      {_runtime, outputs, _events} = Runtime.cycle(held, 10, %{"go" => 0})
+      assert outputs["k2"] == 0
+    end
+
+    test "an untest holds only the elements of an array whose points the candidate moved, " <>
+           "where its instance has not run" do
+      head =
+        "task stop single go priority 0\nvar_global go bool at panel.i.0\n" <>
+          "var_global pb bool at panel.i.1\nvar_global lamps bool[3] at panel.q.0\n" <>
+          "task fast interval 10 priority 1\nprogram m1 x with stop\n  m1.in go\n"
+
+      frozen = "var_input in bool\nvar_output o bool[3] 0 1 1\nvar z bool\nxic in ote z\n"
+      writer = "var_input in bool\nvar_external lamps bool[3]\nxic in ote lamps[0]\n"
+      original = held_plant(head <> "  m1.o lamps\n", %{"x" => frozen})
+
+      candidate =
+        held_plant(head <> "program m2 w with fast\n  m2.in pb\n", %{
+          "x" => frozen,
+          "w" => writer
+        })
+
+      fresh = Runtime.start(original)
+      {edit, _forecast} = accepted(fresh, candidate)
+      {edit, tested, _report} = Edit.test(edit, fresh)
+      {moved, _outputs, _events} = Runtime.cycle(tested, 10, %{"pb" => 1, "go" => 0})
+      {untested, back, report} = Edit.untest(edit, moved)
+
+      assert report == [
+               {:held, "lamps[0]", 1},
+               {:holds, "m1.o[0]", 1},
+               {:instance_stopped, "m2", "w"}
+             ]
+
+      assert {_, _, [{:held, "lamps[0]", 1} | _]} = Edit.cancel(untested, back)
+      {_runtime, outputs, _events} = Runtime.cycle(back, 10, %{"go" => 1})
+      assert outputs == %{"lamps[0]" => 1, "lamps[1]" => 1, "lamps[2]" => 1}
+    end
+
+    # Decision 723: one connection of an array kept whole, some of whose elements its
+    # program writes, and an element another program wrote through a var_external.
+    test "an element a program wrote through a var_external holds where a kept connection " <>
+           "copies it out frozen" do
+      head =
+        "task fast interval 10 priority 1\nvar_global pb bool at panel.i.0\n" <>
+          "var_global lamps bool[3] at panel.q.0\n" <>
+          "program m1 x with fast\n  m1.in pb\n  m1.o lamps\n"
+
+      second = "program m2 w with fast\n  m2.in pb\n  m2.i 0\n"
+      x = "var_input in bool\nvar_output o bool[3]\nvar z bool\nxic in ote o[1]\n"
+      shared = "var_input in bool\nvar_input i int\nvar_external lamps bool[3]\nvar z bool\n"
+      stops = held_plant(head <> second, %{"x" => x, "w" => shared <> "xic in ote z\n"})
+      removed = held_plant(head, %{"x" => x})
+      on = %{"lamps[0]" => 1, "lamps[1]" => 1, "lamps[2]" => 0}
+      first = [{:held, "lamps[0]", 1}]
+
+      for {rung, held} <- [
+            {"xic in ote lamps[0]\n", first},
+            {"xic in ote lamps[i]\n", first ++ [{:held, "lamps[2]", 0}]}
+          ],
+          candidate <- [stops, removed] do
+        original = held_plant(head <> second, %{"x" => x, "w" => shared <> rung})
+        {_outputs, runtime} = under_test(Runtime.start(original), 2, %{"pb" => 1})
+        {edit, forecast} = accepted(runtime, candidate)
+
+        assert for({kind, _, _} = entry when kind in [:held, :holds] <- forecast, do: entry) ==
+                 held ++ [{:holds, "m1.o[0]", 1}]
+
+        {_edit, tested, ^forecast} = Edit.test(edit, runtime)
+        assert {[^on, ^on], _runtime} = under_test(tested, 2, %{"pb" => 1})
       end
     end
+
+    # Decision 723: a kept connection of a var_output wired to two points is its points'
+    # own source only once the instance has run since the second was wired.
+    test "a var_output an assembled edit wired to a second point is held at neither before " <>
+           "its instance runs" do
+      head =
+        "task ev single go priority 0\nvar_global go bool at panel.i.0\n" <>
+          "var_global pb bool at panel.i.1\nvar_global k2 bool at panel.q.0\n" <>
+          "var_global k3 bool at panel.q.1\nprogram m1 x with ev\n  m1.in pb\n  m1.aux k2\n"
+
+      writes = "var_input in bool\nvar_output aux bool\nxic in ote aux\n"
+      spare = "var_input in bool\nvar_output aux bool\nvar z bool\nxic in ote z\n"
+      both = held_plant(head <> "  m1.aux k3\n", %{"x" => writes})
+      stops = held_plant(head <> "  m1.aux k3\n", %{"x" => spare})
+      cycle = fn rt, inputs -> elem(Runtime.cycle(rt, 10, inputs), 0) end
+
+      wired = fn pb ->
+        runtime =
+          held_plant(head, %{"x" => writes})
+          |> Runtime.start()
+          |> cycle.(%{"go" => 1, "pb" => pb})
+          |> cycle.(%{"go" => 0})
+
+        {edit, _forecast} = accepted(runtime, both)
+        {edit, runtime, _report} = Edit.test(edit, runtime)
+        {_config, runtime, _report} = Edit.assemble(edit, runtime)
+        cycle.(runtime, %{"go" => 0})
+      end
+
+      runtime = wired.(1)
+      assert {:error, [%Diagnostic{line: 9, message: message}]} = Edit.accept(runtime, stops)
+
+      assert message ==
+               "`m1.aux` is a var_output no rung of `x` writes, wired to `k3`, a global the " <>
+                 "candidate stops driving, and to `k2`, which hold 0 and 1 until `m1` first " <>
+                 "runs after a start, a restart or an edit: one var_output cannot hold both, so " <>
+                 "the edit is accepted only once `m1` has run, or with a restart"
+
+      # Once it has run, or where the two hold one value, it is accepted and both hold.
+      for {runtime, value} <- [
+            {cycle.(runtime, %{"go" => 1, "pb" => 1}) |> cycle.(%{"go" => 0}), 1},
+            {wired.(0), 0}
+          ] do
+        {edit, forecast} = accepted(runtime, stops)
+        assert {:held, "k2", value} in forecast and {:held, "k3", value} in forecast
+        {_edit, tested, ^forecast} = Edit.test(edit, runtime)
+        {_runtime, outputs, _events} = Runtime.cycle(tested, 10, %{"go" => 1, "pb" => 1 - value})
+        assert outputs == %{"k2" => value, "k3" => value}
+      end
+    end
+
+    # Decision 722: an array newly wired whole from a var_output no rung writes, some of
+    # whose elements another program goes on writing.
+    test "an array newly wired whole holds only the elements no program writes" do
+      head =
+        "task fast interval 10 priority 1\nvar_global pb bool at panel.i.0\n" <>
+          "var_global l bool[3] at panel.q.0\n"
+
+      added = "program m1 x with fast\n  m1.in pb\n  m1.o l\n"
+      second = "program m2 w with fast\n  m2.in pb\n"
+      writer = "var_input in bool\nvar_external l bool[3]\nxic in ote l[0]\n"
+      original = held_plant(head <> second, %{"w" => writer})
+      {_outputs, runtime} = under_test(Runtime.start(original), 1, %{"pb" => 1})
+
+      # A rung that reads `o[0]` reads no element held, and is no refusal.
+      for rung <- ["xic in ote z\n", "xic o[0] ote z\n"] do
+        x = "var_input in bool\nvar_output o bool[3] 0 1 0\nvar z bool\n" <> rung
+        candidate = held_plant(head <> added <> second, %{"w" => writer, "x" => x})
+        {edit, forecast} = accepted(runtime, candidate)
+
+        assert forecast == [
+                 {:held, "l[1]", 0},
+                 {:held, "l[2]", 0},
+                 {:holds, "m1.o[1]", 0},
+                 {:instance_added, "m1", "x"}
+               ]
+
+        {_edit, tested, ^forecast} = Edit.test(edit, runtime)
+        {[_first, on], _runtime} = under_test(tested, 2, %{"pb" => 1})
+        assert on == %{"l[0]" => 1, "l[1]" => 0, "l[2]" => 0}
+      end
+    end
+
+    # Decision 725: a bit of a global word, whoever drove it, by the global's name.
+    test "a bit of a global no program drives any more is held, and a var_output that copies " <>
+           "it out starts at its value" do
+      head =
+        "task fast interval 10 priority 1\nvar_global pb bool at panel.i.0\n" <>
+          "var_global l word at panel.q.0\nvar_global g word[2] at panel.q.1\n" <>
+          "var_global n int at panel.q.3\n"
+
+      second = "program m2 w with fast\n  m2.in pb\n"
+      first = "program m1 x with fast\n  m1.in pb\n"
+
+      shared =
+        "var_input in bool\nvar_external l word\nvar_external g word[2]\nvar_external n int\n"
+
+      x =
+        "var_input in bool\nvar_output w word\nvar_output m int\nvar z bool\nxic in ote w.0\nxic in ote m.0\n"
+
+      for {wires, was, now, held, outputs} <- [
+            {"", "xic in ote l.0\nxic in ote l.1\n", "xic in ote l.0\n", [{:held, "l.1", 1}],
+             %{"l" => 3}},
+            {"", "xic in ote g[1].0\nxic in ote g[1].3\n", "xic in ote g[1].0\n",
+             [{:held, "g[1].3", 1}], %{"g[1]" => 9}},
+            # Kept connections, whose programs write another bit of the word.
+            {"  m1.w l\n", "xic in ote l.1\n", "xic in ote g[0].1\n",
+             [{:held, "l.1", 1}, {:holds, "m1.w.1", 1}], %{"l" => 3}},
+            {"  m1.w g[1]\n", "xic in ote g[1].1\n", "xic in ote l.1\n",
+             [{:held, "g[1].1", 1}, {:holds, "m1.w.1", 1}], %{"g[1]" => 3}},
+            {"  m1.m n\n", "xic in ote n.15\n", "xic in ote l.1\n",
+             [{:held, "n.15", 1}, {:holds, "m1.m.15", 1}], %{"n" => -32_767}}
+          ] do
+        plant = fn rungs ->
+          held_plant(head <> first <> wires <> second, %{"x" => x, "w" => shared <> rungs})
+        end
+
+        {_outputs, runtime} = under_test(Runtime.start(plant.(was)), 2, %{"pb" => 1})
+        {edit, forecast} = accepted(runtime, plant.(now))
+        assert forecast == held
+        {edit, tested, ^forecast} = Edit.test(edit, runtime)
+        {[_first, seen], tested} = under_test(tested, 2, %{"pb" => 1})
+        assert Map.take(seen, Map.keys(outputs)) == outputs
+
+        # And the untest gives the var_output back.
+        {_edit, back, _report} = Edit.untest(edit, tested)
+        assert Runtime.get!(back, "m1.w") == 1 and Runtime.get!(back, "m1.m") == 1
+      end
+    end
+
+    test "a bit newly copied out frozen holds, and a connection that cannot hold one is refused" do
+      head =
+        "task fast interval 10 priority 1\nvar_global pb bool at panel.i.0\n" <>
+          "var_global l byte at panel.q.0\nvar_global k byte at panel.q.1\n" <>
+          "var_global d dword at panel.q.2\n"
+
+      second = "program m2 w with fast\n  m2.in pb\n"
+      first = "program m1 x with fast\n  m1.in pb\n"
+      shared = "var_input in bool\nvar_external l byte\nvar_external d dword\nvar y bool\n"
+      x = "var_input in bool\nvar_output w byte 240\nvar z bool\nxic in ote w.0\n"
+
+      plant = fn wires, x, rungs ->
+        held_plant(head <> first <> wires <> second, %{"x" => x, "w" => shared <> rungs})
+      end
+
+      runtime = fn config ->
+        {_outputs, runtime} = under_test(Runtime.start(config), 2, %{"pb" => 1})
+        runtime
+      end
+
+      # `l` at 15, then wired from `w`, whose program writes bit 0 alone.
+      moved = runtime.(plant.("", x, "xic in move 15 l\n"))
+      {edit, forecast} = accepted(moved, plant.("  m1.w l\n", x, "xic in ote y\n"))
+
+      assert for({:held, name, value} <- forecast, do: {name, value}) ==
+               for(n <- 1..7, do: {"l.#{n}", if_low(n in 1..3)})
+
+      {_edit, tested, ^forecast} = Edit.test(edit, moved)
+      assert in_turn(tested, [1, 0]) == [%{"l" => 15}, %{"l" => 14}]
+
+      # Bits no configuration drove, which `w` starts at 1, stay off too.
+      kept = "xic in ote l.0\n"
+      runtime_kept = runtime.(plant.("", x, kept))
+      {edit, forecast} = accepted(runtime_kept, plant.("  m1.w l\n", x, kept))
+      assert for({:held, name, 0} <- forecast, do: name) == for(n <- 1..7, do: "l.#{n}")
+      {_edit, tested, ^forecast} = Edit.test(edit, runtime_kept)
+      assert in_turn(tested, [1, 0]) == [%{"l" => 1}, %{"l" => 0}]
+
+      # An element's connection, whose bits a write through a tag subscript reaches.
+      any = "var_input in bool\nvar i int 1\nvar_output g byte[2]\nxic in ote g[1].4\n"
+      wire = "  m1.g[1] l\n"
+      runtime_any = runtime.(plant.(wire, any <> "xic in ote g[i].3\n", "xic in ote y\n"))
+      {_edit, forecast} = accepted(runtime_any, plant.(wire, any, "xic in ote y\n"))
+      assert {:held, "l.3", 1} in forecast
+
+      # Another bit read is no refusal; that bit, its word, a second point and a word of
+      # another type are.
+      stops = "xic in ote y\n"
+
+      for {wires, more, refusal} <- [
+            {"  m1.w l\n", "xic w.0 ote z\n", nil},
+            {"  m1.w l\n", "xic w.1 ote z\n",
+             "`m1.w.1` is a bit of a var_output no rung of `x` writes and line 5 of `x` reads, " <>
+               "wired to `l.1`, a global the candidate stops driving: "},
+            {"  m1.w l\n", "xic in eq w 3 ote z\n",
+             "`m1.w.1` is a bit of a var_output no rung of `x` writes and line 5 of `x` reads, "},
+            {"  m1.w l\n  m1.w k\n", "",
+             "`m1.w.1` is a bit of a var_output no rung of `x` writes, wired to `l.1`, a global " <>
+               "the candidate stops driving, and to `k.1`: holding it would move `k.1`, "},
+            {"  m1.w d\n", "",
+             "`m1.w.1` is a bit of a byte var_output no rung of `x` writes, wired to `d.1`, a " <>
+               "dword global the candidate stops driving: "}
+          ] do
+        written = plant.(wires, x <> more, "xic in ote l.1\nxic in ote d.1\n")
+        answer = Edit.accept(runtime.(written), plant.(wires, x <> more, stops))
+        assert refused_as(answer, refusal)
+      end
+    end
+
+    defp if_low(true), do: 1
+    defp if_low(false), do: 0
+
+    defp in_turn(runtime, values) do
+      {outputs, _runtime} =
+        Enum.map_reduce(values, runtime, fn pb, runtime ->
+          {runtime, outputs, _events} = Runtime.cycle(runtime, 10, %{"pb" => pb})
+          {Map.take(outputs, ["l"]), runtime}
+        end)
+
+      outputs
+    end
+
+    defp refused_as({:ok, _edit, _forecast}, nil), do: true
+
+    defp refused_as({:error, [%Diagnostic{message: message}]}, start) when start != nil,
+      do: String.starts_with?(message, start)
+
+    defp refused_as(_answer, _refusal), do: false
 
     test "an array an untest holds whole is reported by its other elements where it leaves " <>
            "one as it was" do
@@ -2841,7 +3141,7 @@ defmodule Logex.ConfigEditTest do
     end
 
     # Decision 725, in a plant: a bit no rung writes any more of a word still wired, which
-    # no global names, is named by its path.
+    # is named by its path, and by its global's name.
     test "a bit of a word var_output the candidate writes no more is held, by its path" do
       head =
         "task fast interval 10 priority 1\nvar_global pb bool at panel.i.0\n" <>
@@ -2851,7 +3151,7 @@ defmodule Logex.ConfigEditTest do
       original = held_plant(head, %{"x" => first <> "xic in ote w.1\n"})
       {_outputs, runtime} = under_test(Runtime.start(original), 1, %{"pb" => 1})
       {_edit, forecast} = accepted(runtime, held_plant(head, %{"x" => first}))
-      assert forecast == [{:held, "m1.w.1", 1}]
+      assert forecast == [{:held, "lamps.1", 1}, {:held, "m1.w.1", 1}]
     end
 
     # RV-3's review: an array var_output wired whole drives, in the configuration a step

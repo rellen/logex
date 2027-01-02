@@ -2918,7 +2918,17 @@ add e i y",
       # calls, and a configuration's edit is to: the type-change refusals, a plan per
       # direction, the empty record, a switch and a prune.
       assert Enum.sort(Logex.Edit.Plan.__info__(:functions)) ==
-               [plans: 2, plans: 3, prune: 3, record: 0, retyped: 2, switch: 4, switch: 5]
+               [
+                 lost: 3,
+                 part_writes: 1,
+                 plans: 2,
+                 plans: 3,
+                 prune: 3,
+                 record: 0,
+                 retyped: 2,
+                 switch: 4,
+                 switch: 5
+               ]
 
       assert {:docs_v1, _, _, _, :hidden, _, _} = Code.fetch_docs(Logex.Edit.Plan)
 

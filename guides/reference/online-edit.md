@@ -379,16 +379,17 @@ driving` or `an untest holds`.
 | A rung of its program reads the `var_output`, for example `xic aux ote lamp` | `` `<instance>.<output>` is a var_output no rung of `<type>` writes and line <n> of `<type>` reads, wired to `<global>`, a global <who>: holding it would change what that rung gives, so a held point is wired to a var_output a rung reads only with a restart `` |
 | The new configuration also wires the `var_output` to another point | `` `<instance>.<output>` is a var_output no rung of `<type>` writes, wired to `<global>`, a global <who>, and to `<other>`: holding it would move `<other>`, so a held point is wired to a var_output that drives another point only with a restart `` |
 | A connection of a kept instance that both configurations make, before the first run of the instance after a start or a restart. A rung reads the `var_output`, and the `var_output` holds another value than its point. | `` `<instance>.<output>` is a var_output no rung of `<type>` writes and line <n> of `<type>` reads, wired to `<global>`, a global <who>, and holds <value> where `<global>` holds <value> until `<instance>` first runs after a start or a restart: holding it now would change what that rung gives, so the edit is accepted only once `<instance>` has run, or with a restart `` |
+| A `var_output` of a kept instance that an earlier edit wired to a second point, before the next run of the instance. The 2 points hold 2 values. | `` `<instance>.<output>` is a var_output no rung of `<type>` writes, wired to `<global>`, a global <who>, and to `<other>`, which hold <value> and <value> until `<instance>` first runs after a start, a restart or an edit: one var_output cannot hold both, so the edit is accepted only once `<instance>` has run, or with a restart `` |
 
 - A diagnostic for the untest names the line of the connection in the old
   configuration.
 - The first 3 rows do not apply to a connection of a kept instance that both
-  configurations make. The last row does. Such a connection holds the value of the point
+  configurations make. The last 2 rows do. Such a connection holds the value of the point
   from the first run of the instance.
 - If a program of the configuration stopped also writes the point through a
   `var_external`, the point has 2 writers. Then the first 3 rows apply to this connection
-  too, and the last row does not.
-- After the first run of the instance, the accept takes the edit of the last row.
+  too, and the last 2 rows do not.
+- After the first run of the instance, the accept takes the edit of the last 2 rows.
 
 Examples: plant cases 23 to 26.
 
@@ -642,7 +643,9 @@ Examples: plant cases 1, 4 and 5.
 
 A switch holds a global when the configuration stopped writes it and the configuration
 started declares it and does not write it. Each step of that direction reports it, `{:held,
-global, value}`. The outputs of the next cycle give the held value to each output point.
+global, value}`. The outputs of the next cycle give the held value to each output point. If
+the new configuration writes some bits of a word, the entry names each other bit that the old
+configuration wrote, for example `{:held, "l.1", 1}`.
 
 A connection can wire a `var_output` that no rung of its program writes to a global. If
 the switch holds that global, it sets the `var_output` to the value of the global,
@@ -654,9 +657,11 @@ The assemble and the cancel also report each held point. A restart since the las
 can leave the `var_output` at another value than the global. The assemble and the cancel
 then set it to the value of the global again, `:holds`.
 
-An instance that did not run can have a `var_output` at 1 and its point at 0. If no cycle
-and no restart occur after the test, the untest keeps both values and reports no `:held`
-for this point. A cancel after this untest does the same.
+An instance that did not run can have a `var_output` at 1 and its point at 0. If this
+instance does not run after the test, the untest keeps both values and reports no `:held`
+for this point. Cycles of other instances do not change this. A cancel after this untest
+does the same. After a restart, or if the candidate changed the point, the untest holds
+the point.
 
 [Connections that a switch cannot
 hold](#connections-that-a-switch-cannot-hold) gives the connections that the accept

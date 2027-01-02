@@ -13196,7 +13196,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      2026-11-02, by decision 386's rule; an untest holds the running configuration's own
      newly wired points so, which changed two of RV-3's pins of an untest's report;
      restated in the configuration-edit walk, `:held_newly_wired`.)* *(RV-55, 2027-01-01:
-     with no cycle since the test an untest holds none of them, decision 724.)*
+     where the instance has not run since the test an untest holds none of them, decision
+     724.)*
 
 388. **A held var_output a rung reads (the review after Milestone 6),** RV-3's question 15:
      with `xic aux ote lamp`, the hold sets `aux` to its point's value and the lamp moves,
@@ -18158,7 +18159,8 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      it writes, or the array whole where a tag subscript writes it. `{:held, "lamps[0]",
      1}` names each no longer driven, and a new connection is held so (decisions 386 and
      387). An array the configuration started drives no element of is held whole, as it
-     was.
+     was; and one newly wired whole from an array no rung writes, where a program goes on
+     writing some of its elements, holds the others alone.
 
 723. **A held point with two writers (RV-55).** In both configurations `m1.aux`, a
      var_output no rung writes, is wired to `k2`, and a second program writes `k2` through
@@ -18185,6 +18187,14 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      drives no other point and is read by no rung is accepted and held, as before. No
      pinned test, and no page, had any of the three.
 
+     *(RV-55's review, 2027-01-02.)* Two gaps were closed with it. An element that such a
+     program wrote, where a kept connection of its array whole copies it out frozen, moved
+     unreported: it is held, `{:held, "lamps[0]", 1}`. And a var_output wired to two points is
+     their own source only once its instance has run since an assembled edit wired the second:
+     before that, where the two hold two values and the edit stops the var_output's rung, the
+     accept is refused until the instance has run, as decision 424 refuses one a rung reads.
+     It was accepted, both reported held, and one fell.
+
 724. **An untest where nothing ran (RV-55).** Decision 387 holds, at an untest, a point
      the running configuration wires from a var_output no rung writes and the candidate
      does not. `Logex.Configuration.Edit` also says that a test and an untest with no
@@ -18192,14 +18202,14 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      not run, `ready` at its initial 1 and its point at 0: the untest started `ready` at
      0, and the lamp stayed off for good, the edit cancelled.
 
-     **Taken: exact where nothing ran** (the maintainer, 2027-01-01): where no cycle and no
-     restart came since the test, the untest leaves each var_output whose value the test
-     found differing from its point's, and reports no `:held` of that point and no
-     `:holds`. The cancel after it, whenever it comes, does the same: the original's own
-     instance then copies the value out at its first run, as with no edit. So decision 387
-     holds a point against what an edit ran, and decision 724 says it ran nothing. After a
-     cycle, of any instance, or a restart, decision 387 stands as it was: the untest holds
-     the point and reports it, where that instance has not run either.
+     **Taken: exact where the instance has not run** (the maintainer, 2027-01-01 and, for
+     cycles between, 2027-01-02, "Leave no trace"): where the instance has not run since the
+     test, and no restart came, the untest leaves each var_output whose value the test found
+     differing from its point's, and reports no `:held` of that point and no `:holds`, however
+     many cycles ran other instances. The cancel after it, whenever it comes, does the same:
+     the original's own instance then copies the value out at its first run, as with no edit.
+     This narrows decision 387, which stands where the instance ran, where a restart came, and
+     for a point the candidate has moved since the test, of an array by each such element.
 
 725. **A part of an output an edit leaves undriven (RV-55).** Decision 20 reports each
      output an edit leaves undriven. An edit that removed the one rung of `o[1]`, or of
@@ -18208,11 +18218,20 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
 
      **Taken: each part reported** (the maintainer, 2027-01-01): `{:held, "o[1]", 1}`,
      `{:held, "w.1", 1}` and a bit of an element, `{:held, "g[2].3", 1}`, at every step
-     that reports `:held`. A write of a word whole, through a tag subscript, or of a bit a
-     tag numbers is a write of every part it may reach. An output the next program does
-     not drive at all is reported whole, as before. In a configuration a bit is reported
-     by its path, `{:held, "m1.w.1", 1}`, and an element by its global's, `lamps[1]`, as
-     decision 232 has it.
+     that reports `:held`. A write of a word whole, or of a bit a tag numbers, is a write of
+     every bit, and one through a tag subscript, `ote g[i].3`, of that bit of every element:
+     what the program stopped may reach and the one started may not is reported. An output
+     the next program does not drive at all is reported whole, as before.
+
+     In a configuration an element is reported by its global's, `lamps[1]`, as decision 232
+     has it, and a bit by its global's too, `{:held, "l.1", 1}`, whoever drove it, a
+     var_external's program or a connection, beside its path where a kept instance's program
+     drove it, `{:held, "m1.w.1", 1}` (decision 58). A connection that copies such a bit out of
+     a var_output holds it by decisions 347, 386 and 387, `{:holds, "m1.w.1", 1}`, and is
+     refused by decisions 374, 388, 428 and 723, for that bit alone: a read of another bit of
+     the word is no refusal. So a word newly wired from a var_output whose program writes some
+     of its bits holds the others. *(The bits of a global, and those of `g[i].3`: RV-55's
+     review, 2027-01-02.)*
 
 ---
 

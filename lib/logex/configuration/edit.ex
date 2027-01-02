@@ -1,8 +1,8 @@
 defmodule Logex.Configuration.Edit do
   # Published text: OE-1, OE-2, M4-2, M5-13, M6-7, RV-3 and RV-10; docs/organisation.md §4.9;
   # fixes F5, F11 and F15; decisions 20, 25, 27, 40, 43 to 45, 49, 55 to 66, 96, 129, 139, 157,
-  # 188, 200, 232, 244, 278, 302, 315, 339 to 341, 343, 347, 374, 386 to 388, 422 to 424 and
-  # 428, and the review after Milestone 6.
+  # 188, 200, 232, 244, 278, 302, 315, 339 to 341, 343, 347, 374, 386 to 388, 422 to 424,
+  # 428 and 721 to 725, and the review after Milestone 6.
   @moduledoc """
   Changes a configuration that runs, as a staged online edit of the whole plant.
 
@@ -262,9 +262,14 @@ defmodule Logex.Configuration.Edit do
 
   Each held `var_output` of a kept instance is also reported by its path, as
   `Logex.Edit` reports it. So a held point is named 2 times: as the point that the operator
-  sees, and as the output that the programmer changed. A held bit of a `var_output` is
-  reported only by its path, as in `{:held, "m1.w.1", 1}`. A held element is reported only as
-  the element of its global.
+  sees, and as the output that the programmer changed. A held element is reported only as the
+  element of its global.
+
+  A word can be driven only in part. Each bit that the configuration that starts does not
+  drive is reported by the name of the global, as in `{:held, "l.1", 1}` or
+  `{:held, "g[2].3", 1}`. A bit that a connection copies out of a `var_output` is held too, by
+  the rules of the next sections: `{:holds, "m1.w.1", 1}`. If the program of the instance
+  drove the bit, the report has its path also, `{:held, "m1.w.1", 1}`.
 
   A test, its forecast and an assemble report what the original drives and the candidate does
   not. An untest, and a cancel after an untest, report the reverse. logex reads both from the
@@ -390,17 +395,26 @@ defmodule Logex.Configuration.Edit do
   directions. The connections of a kept instance that both configurations make are excepted,
   because they hold 1 value, that of the `var_output`.
 
-  ### An untest when nothing ran
+  This is so only after the first run of the instance. Before it, 2 points that an assembled
+  edit wired to 1 `var_output` can hold 2 values. Then accept refuses the edit, and accepts it
+  after the instance ran.
 
-  An instance that has not run can have a `var_output` and a point of 2 different values.
-  An example is a `var_output` that starts at 1 and its point at 0. The first run of the
-  instance then copies the value to the point.
+  ### An untest of an instance that did not run
 
-  If no cycle and no restart occurred after the test, the untest leaves such a `var_output`
-  as the test found it. It gives no `:holds` for it and no `:held` for its point. A cancel
-  after this untest does the same. So the original continues as if there was no edit.
+  An instance that did not run can have a `var_output` and a point of 2 different values.
+  For example, an instance on an event task has a `var_output` that starts at 1, and its
+  point is at 0. The first run of the instance then copies the value to the point.
 
-  If a cycle or a restart occurred, the untest holds the point, as for each other held point.
+  If the instance did not run after the test, the untest leaves such a `var_output` as the
+  test found it. It gives no `:holds` for it and no `:held` for its point. Cycles that ran
+  only other instances do not change this. A cancel after this untest does the same. So the
+  original continues as if there was no edit.
+
+  The untest holds the point, as it holds each other held point, in these cases:
+
+  - The instance ran after the test.
+  - A restart occurred after the test.
+  - The candidate changed the value of the point.
 
   ### The next switch gives holds back
 
@@ -418,8 +432,8 @@ defmodule Logex.Configuration.Edit do
   first scan of the instance, makes a give-back overwrite what the restart left.
 
   Assemble and cancel report each held point too, but not a point that an
-  [untest when nothing ran](#module-an-untest-when-nothing-ran) left. They start each such `var_output` of the
-  configuration that they keep at the value of its point again, if it holds a different
+  [untest of an instance that did not run](#module-an-untest-of-an-instance-that-did-not-run)
+  left. They start each such `var_output` of the configuration that they keep at the value of its point again, if it holds a different
   value. Only a restart since the last switch leaves a different value. The report is
   `{:holds, "m1.aux", 0}`, so the point holds as they report.
 
@@ -631,13 +645,11 @@ defmodule Logex.Configuration.Edit do
     at = at!(runtime, elapsed_ms)
     _ = candidate!(candidate)
     named!(original, candidate)
-    stopped = %{test: drives(original, :stopped), untest: drives(candidate, :stopped)}
-
-    held = %{
-      test: held({original, stopped.test}, candidate),
-      untest: held({candidate, stopped.untest}, original)
-    }
-
+    parts = {driven_parts(original), driven_parts(candidate)}
+    {test, tested} = holding_of(original, candidate, parts)
+    {untest, untested} = holding_of(candidate, original, {elem(parts, 1), elem(parts, 0)})
+    held = %{test: test, untest: untest}
+    stopped = %{test: tested, untest: untested}
     wires = %{test: held_wires(candidate, held.test), untest: held_wires(original, held.untest)}
     reads = %{test: type_reads(candidate, wires.test), untest: type_reads(original, wires.untest)}
 
@@ -740,47 +752,85 @@ defmodule Logex.Configuration.Edit do
      }, runtime, report}
   end
 
-  # Decision 724, which bounds decision 387: an untest gives the original back, so with no
-  # cycle and no restart since the test it leaves each var_output and its point as the test
-  # found them, two values only until the original's instance first runs and copies one to
-  # the other. To start the var_output at the point's value then would change the original
-  # itself, for good. A test that finds such a pair notes the resource as it leaves it,
-  # which an untest compares, its clock first; any other notes nothing.
+  # Decision 724, which bounds decision 387: an untest gives the original back, so where an
+  # instance of it has not run since the test, and no restart came, it leaves each
+  # var_output and its point as the test found them, two values only until the instance
+  # first runs and copies one to the other. To start the var_output at the point's value
+  # then would change the original itself, for good. A test that finds such a pair notes
+  # it, an array's wired whole by its elements, with the point's value and the instance as
+  # the test leaves it, which a run changes, its `switched` among it; an untest leaves the
+  # pairs whose point still holds that value and whose instance is as it was. An instance
+  # the candidate does not run, as that type, cannot have run.
   defp unmet(:untest, _edit, _found, _left), do: nil
 
-  defp unmet(:test, edit, found, left), do: noted(pairs(edit, found), left)
-
-  defp pairs(%{original: original, holders: %{untest: holders}}, found) do
+  defp unmet(:test, %{original: original, holders: %{untest: holders}}, found, left) do
     types = Map.new(original.instances, &{&1.name, &1.type})
 
-    for {instance, member, name} <- holders,
-        program = Map.fetch!(original.programs, Map.fetch!(types, instance)),
-        %Instance{env: env} = Map.fetch!(found.instances, instance),
-        value = held_value(Logex.Name.element(name), name, found.globals),
-        slot_value(connected(program, member), env) !== value,
-        into: %{},
-        do: {{instance, member}, name}
+    pairs =
+      for {instance, member, name} <- holders,
+          type = Map.fetch!(types, instance),
+          {%Tag{type: whole}, _tag, index} =
+            slot = connected(Map.fetch!(original.programs, type), member),
+          %Instance{env: env} = Map.fetch!(found.instances, instance),
+          value = held_value(name, found.globals),
+          slot_value(slot, env) !== value,
+          rest <- rests(whole, index),
+          do:
+            {{instance, member <> rest}, name <> rest, held_value(name <> rest, found.globals),
+             {type, kept_state(left, instance, type)}}
+
+    noted(pairs, left.restarts)
   end
 
-  defp noted(pairs, _left) when map_size(pairs) == 0, do: nil
-  defp noted(pairs, left), do: {state_of(left), pairs}
+  defp noted([], _restarts), do: nil
+  defp noted(pairs, restarts), do: {restarts, pairs}
 
-  defp state_of(%{} = runtime),
-    do: {runtime.now, runtime.restarts, runtime.tasks, runtime.instances, runtime.globals}
+  # The elements of a var_output held whole, each as the text after its name, and "" for
+  # one that is no array or an element or a bit already.
+  defp rests({:array, _type, dims}, nil),
+    do: for(index <- Logex.Array.indexes(dims), do: Logex.Array.name("", index))
 
-  defp left(:untest, {state, pairs}, runtime), do: left_as(state === state_of(runtime), pairs)
+  defp rests(_type, _index), do: [""]
+
+  defp kept_state(%{instances: instances}, name, type),
+    do: of_type(Map.get(instances, name), type)
+
+  defp of_type(%Instance{type: type} = state, type), do: state
+  defp of_type(_none_or_other, _type), do: nil
+
+  defp left(:untest, {restarts, pairs}, %{restarts: restarts} = runtime),
+    do:
+      for(
+        {{instance, _member} = key, name, value, {type, state}} <- pairs,
+        kept_state(runtime, instance, type) === state,
+        held_value(name, runtime.globals) === value,
+        into: %{},
+        do: {key, name}
+      )
+
   defp left(_direction, _unmet, _runtime), do: %{}
-
-  defp left_as(true, pairs), do: pairs
-  defp left_as(false, _pairs), do: %{}
 
   # The holders of a direction but those an untest left, and the names it holds but their
   # points', an array held whole by its other elements.
-  defp holders_of(%{holders: holders, left: left}, direction),
-    do:
-      Enum.reject(Map.fetch!(holders, direction), fn {instance, member, _name} ->
-        is_map_key(left, {instance, member})
-      end)
+  defp holders_of(%{holders: holders, left: left}, direction, _config) when map_size(left) == 0,
+    do: Map.fetch!(holders, direction)
+
+  defp holders_of(%{holders: holders, left: left}, direction, config) do
+    types = Map.new(config.instances, &{&1.name, &1.type})
+
+    for {instance, member, name} <- Map.fetch!(holders, direction),
+        program = Map.fetch!(config.programs, Map.fetch!(types, instance)),
+        {%Tag{type: type}, _tag, index} = connected(program, member),
+        rest <- but_left(rests(type, index), {instance, member}, left),
+        do: {instance, member <> rest, name <> rest}
+  end
+
+  defp but_left(rests, {instance, member}, left),
+    do: whole_or(Enum.reject(rests, &is_map_key(left, {instance, member <> &1})), rests)
+
+  # A holder none of whose elements was left stays whole.
+  defp whole_or(rests, rests), do: [""]
+  defp whole_or(others, _rests), do: others
 
   defp held_names(%{held: held, left: left}, direction, _config) when map_size(left) == 0,
     do: Map.fetch!(held, direction)
@@ -795,7 +845,7 @@ defmodule Logex.Configuration.Edit do
         do: point
   end
 
-  defp element_of?(point, name), do: element?(point) and hd(:binary.split(point, "[")) == name
+  defp element_of?(point, name), do: element?(point) and array_of(point) == name
 
   defp apart(false, name, _keep), do: [name]
 
@@ -1238,7 +1288,7 @@ defmodule Logex.Configuration.Edit do
 
     held =
       for name <- Enum.sort(Map.keys(stopped)),
-          [array | _] = :binary.split(name, "["),
+          array = array_of(name),
           is_map_key(keep, array),
           not is_map_key(driven, name),
           not is_map_key(driven, array),
@@ -1248,6 +1298,141 @@ defmodule Logex.Configuration.Edit do
     held = joined(held, newly_frozen(from, to, {driven, keep}))
     unfrozen(Enum.any?(held, &element?/1), held, {from, to})
   end
+
+  # What a direction holds, and what the configuration it stops drives: each global and
+  # element, then each bit of a word the configuration started still drives in part
+  # (decision 725), `l.1` and `l[2].3`, by its global's name.
+  defp holding_of(from, to, parts) do
+    stopped = drives(from, :stopped)
+    {lost, frozen} = held_bits(from, to, parts)
+
+    {Enum.sort(held({from, stopped}, to) ++ Enum.uniq(lost ++ frozen)),
+     Enum.reduce(lost, stopped, &Map.put(&2, &1, true))}
+  end
+
+  # The bits `from` drives and `to`, which drives others of the same word, does not; and, as
+  # newly_frozen/3 has it of a name whole, those a connection `to` makes and `from` does
+  # not copies out frozen, each held at its value until a rung writes it.
+  defp held_bits(from, to, {was, now}) do
+    keep = by_name(to.globals)
+
+    lost =
+      for {name, parts} <- now,
+          bit <- bits(Map.fetch!(keep, name).type, Map.get(was, name, []), parts),
+          do: name <> bit
+
+    {lost,
+     new_bits(
+       Enum.filter(now, fn {_name, parts} -> Enum.any?(parts, &bit?/1) end),
+       {from, to},
+       keep
+     )}
+  end
+
+  defp bits(type, was, now), do: Enum.filter(Plan.lost(type, was, now), &(bit_split(&1) != nil))
+
+  defp bit?({_index, :all}), do: false
+  defp bit?({_index, _bit}), do: true
+
+  # Nothing to read where `to` writes no word by its bits, as nearly every configuration.
+  defp new_bits([], _configs, _keep), do: []
+
+  defp new_bits(by_bits, {from, to}, keep) do
+    now = Map.new(by_bits)
+
+    for %Configuration.Connection{member: member, to: global} = connection <-
+          new_wires(from, to),
+        {name, index} = indexed(global),
+        is_map_key(now, name),
+        output?(connected(program_of(to, connection.instance), member)),
+        bit <- bits(Map.fetch!(keep, name).type, [{covered(index, member), :all}], now[name]),
+        do: name <> bit
+  end
+
+  # What a connection reaches of its global: an element, a scalar, or an array whole, from
+  # a var_output wired whole.
+  defp covered(nil, _member), do: :any
+  defp covered(index, _member), do: index
+
+  defp new_wires(from, to) do
+    made = MapSet.new(from.connections, &{&1.instance, &1.member, &1.to})
+    {stopped, started} = {by_name(from.instances), by_name(to.instances)}
+
+    for %Configuration.Connection{instance: instance, member: member, to: global} = connection <-
+          to.connections,
+        is_binary(global),
+        not (MapSet.member?(made, {instance, member, global}) and
+               kept_type(Map.get(stopped, instance), Map.fetch!(started, instance)) != []),
+        do: connection
+  end
+
+  defp program_of(config, instance) do
+    %{type: type} = Enum.find(config.instances, &(&1.name == instance))
+    Map.fetch!(config.programs, type)
+  end
+
+  # The parts of each global a configuration drives (Logex.Edit.Plan.part_writes/1), through a
+  # var_external and through a connection that copies a var_output out, a write of `o[1].3`
+  # wired from `o[1]` to `w` being one of `w.3`.
+  defp driven_parts(%Configuration{instances: instances, connections: connections} = config) do
+    types = Map.new(instances, &{&1.name, &1.type})
+    writes = type_parts(config)
+
+    copied =
+      for %Configuration.Connection{instance: instance, member: member, to: global} <-
+            connections,
+          is_binary(global),
+          {tag, from} = indexed(member),
+          parts = Map.get(Map.fetch!(writes, Map.fetch!(types, instance)), tag),
+          parts != nil,
+          {name, to} = indexed(global),
+          part <- moved_parts(parts, from, to),
+          do: {name, part}
+
+    Enum.group_by(
+      Enum.uniq(copied ++ shared_parts(config, writes)),
+      &elem(&1, 0),
+      &elem(&1, 1)
+    )
+  end
+
+  defp type_parts(config),
+    do:
+      Map.new(
+        Enum.uniq(for %{type: type} <- config.instances, do: type),
+        &{&1, Plan.part_writes(Map.fetch!(config.programs, &1))}
+      )
+
+  defp shared_parts(config, writes),
+    do:
+      for(
+        {type, parts} <- writes,
+        {name, %Tag{section: :var_external}} <- Map.fetch!(config.programs, type).tags,
+        part <- Map.get(parts, name, []),
+        do: {name, part}
+      )
+
+  # A connection's parts as its global's: of an element's connection those that reach it.
+  defp moved_parts(parts, nil, nil), do: parts
+
+  defp moved_parts(parts, from, to),
+    do: for({index, bit} <- parts, index == from or index == :any, do: {to, bit})
+
+  defp indexed(name), do: index_of(Logex.Name.element(name), name)
+
+  defp index_of(nil, name), do: {name, nil}
+
+  defp index_of({array, subscripts}, _name),
+    do: {array, for(text <- subscripts, do: elem(Logex.Name.subscript(text), 1))}
+
+  # A bit's name, or the text after a name, and its number; nil for no bit.
+  defp bit_split(name), do: numbered(:binary.split(name, "."))
+
+  defp numbered([_name]), do: nil
+  defp numbered([name, n]), do: {name, String.to_integer(n)}
+
+  # The global a held name is of: `lamps` of `lamps[1]`, and `l` of `l.1`.
+  defp array_of(name), do: hd(:binary.split(name, ["[", "."]))
 
   # The names held, each once: an element whose array is held whole is held with it. An
   # edit that holds nothing newly, nearly every one, pays one clause.
@@ -1290,10 +1475,13 @@ defmodule Logex.Configuration.Edit do
         not (MapSet.member?(made, {instance, member, global}) and
                Map.get(stopped, instance) == type),
         output?(connected(Map.fetch!(to.programs, type), member)),
-        name <- frozen_names(member, global, Map.fetch!(writes, type), keep),
-        [array | _] = :binary.split(name, "["),
-        not is_map_key(driven, name),
+        frozen <- frozen_names(member, global, Map.fetch!(writes, type), keep),
+        array = array_of(frozen),
+        not is_map_key(driven, frozen),
         not is_map_key(driven, array),
+        # An array wired whole from one no rung writes, where another program writes some of
+        # its elements, holds the others.
+        name <- undriven(Map.fetch!(keep, array), frozen, driven),
         do: name
   end
 
@@ -1329,12 +1517,19 @@ defmodule Logex.Configuration.Edit do
   defp element?(name), do: Logex.Name.element(name) != nil
 
   # The names held but the elements copied out frozen in both, read only where an element
-  # is held at all, so that an edit that holds none, nearly every one, pays nothing for it.
+  # is held at all, so that an edit that holds none, nearly every one, pays nothing for it;
+  # and but one a program of the configuration stopped wrote through a var_external, whose
+  # point held that write (decision 723).
   defp unfrozen(false, held, _configs), do: held
 
   defp unfrozen(true, held, {from, to}) do
     same = same_sources(from, to)
-    for name <- held, not frozen_in_both?(Logex.Name.element(name), name, same), do: name
+    shared = type_through(from)
+
+    for name <- held,
+        not frozen_in_both?(Logex.Name.element(name), name, same) or
+          written_through?(Map.get(shared, array_of(name)), name),
+        do: name
   end
 
   # Each whole connection of a kept instance that both configurations make, by its global,
@@ -1534,7 +1729,7 @@ defmodule Logex.Configuration.Edit do
     do:
       for(
         name <- names,
-        do: {:held, name, host(held_value(Logex.Name.element(name), name, globals))}
+        do: {:held, name, host(held_value(name, globals))}
       )
 
   # A connection the configuration a direction starts makes, from a var_output no rung
@@ -1627,8 +1822,10 @@ defmodule Logex.Configuration.Edit do
       mistyped(config, wire, how) ++
         misread(wire, how, reads) ++ fanned_out(wire, how, {fans, reads})
 
-  defp wire_refusals(true, config, wire, {how, reads, _fans, runtime}),
-    do: own_misread(config, wire, {how, reads}, runtime)
+  defp wire_refusals(true, config, wire, {how, reads, fans, runtime}),
+    do:
+      own_misread(config, wire, {how, reads}, runtime) ++
+        own_fanned(config, wire, {how, reads, fans}, runtime)
 
   # Decision 388: the first rung of the instance's program that reads the var_output a
   # wire holds, or the element it holds, refused.
@@ -1637,17 +1834,22 @@ defmodule Logex.Configuration.Edit do
 
     read_at(read_line(read, member), %{
       wire: "#{quoted("#{connection.instance}.#{member}")}#{line}",
+      what: what(member),
       type: type,
       name: name,
       held: held
     })
   end
 
+  defp what(member), do: what_of(bit_split(member))
+  defp what_of(nil), do: "a var_output"
+  defp what_of(_bit), do: "a bit of a var_output"
+
   defp read_at(nil, _wire), do: []
 
   defp read_at(line, wire),
     do: [
-      "#{wire.wire} is a var_output no rung of #{quoted(wire.type)} writes and line #{line} of " <>
+      "#{wire.wire} is #{wire.what} no rung of #{quoted(wire.type)} writes and line #{line} of " <>
         "#{quoted(wire.type)} reads, wired to #{quoted(wire.name)}, a global #{wire.held}: holding it " <>
         "would change what that rung gives, so a held point is wired to a var_output a rung " <>
         "reads only with a restart"
@@ -1663,6 +1865,7 @@ defmodule Logex.Configuration.Edit do
 
     own_read(read_line(read, member), {connection, member, name}, %{
       wire: "#{quoted("#{connection.instance}.#{member}")}#{line}",
+      what: what(member),
       type: type,
       held: held,
       program: Map.fetch!(config.programs, type),
@@ -1675,7 +1878,7 @@ defmodule Logex.Configuration.Edit do
   defp own_read(line, {connection, member, name}, context) do
     %Instance{env: env} = Map.fetch!(context.runtime.instances, connection.instance)
     was = slot_value(connected(context.program, member), env)
-    value = held_value(Logex.Name.element(name), name, context.runtime.globals)
+    value = held_value(name, context.runtime.globals)
     unequal(was === value, {line, connection.instance, name, was, value}, context)
   end
 
@@ -1683,7 +1886,7 @@ defmodule Logex.Configuration.Edit do
 
   defp unequal(false, {line, instance, name, was, value}, context),
     do: [
-      "#{context.wire} is a var_output no rung of #{quoted(context.type)} writes and line #{line} " <>
+      "#{context.wire} is #{context.what} no rung of #{quoted(context.type)} writes and line #{line} " <>
         "of #{quoted(context.type)} reads, wired to #{quoted(name)}, a global #{context.held}, and holds " <>
         "#{Logex.Lexer.inspected(host(was))} where #{quoted(name)} holds #{Logex.Lexer.inspected(host(value))} until #{quoted(instance)} " <>
         "first runs after a start or a restart: holding it now would change what that rung " <>
@@ -1696,28 +1899,91 @@ defmodule Logex.Configuration.Edit do
   # to `k3`, held at 0, and to `k2` at 1, so that `k2` would go off while every report
   # said only that `k3` holds; and two held points wired from it cannot both hold. Such
   # a connection is refused, naming the first other point.
-  defp fanned_out({connection, member, name}, {line, held}, {fans, reads}) do
-    {type, _read} = Map.fetch!(reads, connection.instance)
+  defp fanned_out({connection, _member, _name} = wire, how, {fans, reads}),
+    do:
+      fan_at(
+        other_points(wire, fans),
+        fan_wire(wire, how, Map.fetch!(reads, connection.instance))
+      )
 
-    others =
-      for other <- Map.fetch!(fans, connection.instance),
-          other != connection,
-          point <- fanned(member, other),
-          do: point
-
-    fan_at(others, %{
+  defp fan_wire({connection, member, name}, {line, held}, {type, _read}),
+    do: %{
       wire: "#{quoted("#{connection.instance}.#{member}")}#{line}",
+      what: what(member),
       type: type,
       name: name,
       held: held
-    })
+    }
+
+  defp other_points(wire, fans), do: for({point, _member} <- others(wire, fans), do: point)
+
+  # Each other point the var_output is wired to, with the member wired to it.
+  defp others({connection, member, _name}, fans),
+    do:
+      for(
+        other <- Map.fetch!(fans, connection.instance),
+        other != connection,
+        point <- fanned_part(bit_split(member), member, other),
+        do: {point, other.member}
+      )
+
+  defp fanned_part(nil, member, other), do: fanned(member, other)
+
+  defp fanned_part({word, n}, _member, other),
+    do: for(point <- fanned(word, other), do: point <> "." <> Integer.to_string(n))
+
+  # A kept connection both configurations make holds its point's value from its instance's
+  # first run on, and so does every other point the var_output is wired to. Before that
+  # run another point, newly wired by an edit since assembled, may hold another value, and
+  # the var_output cannot hold both, so accept refuses it then, as it does one a rung reads
+  # (decisions 424 and 723). It is asked of a test alone: an untest leaves an instance
+  # that has not run since as it was (decision 724).
+  defp own_fanned(
+         config,
+         {connection, member, name} = wire,
+         {{"", _held} = how, reads, fans},
+         runtime
+       ) do
+    {type, _read} = read = Map.fetch!(reads, connection.instance)
+    %Instance{env: env} = Map.fetch!(runtime.instances, connection.instance)
+    value = held_value(name, runtime.globals)
+    same? = slot_value(connected(Map.fetch!(config.programs, type), member), env) === value
+
+    apart =
+      for {point, wired} <- others(wire, fans),
+          due = due(value, indexed(wired)),
+          other = held_value(point, runtime.globals),
+          other !== due,
+          do: {point, other}
+
+    fans_apart(same?, apart, {fan_wire(wire, how, read), connection.instance, value})
   end
+
+  defp own_fanned(_config, _wire, _how, _runtime), do: []
+
+  # What the hold would give a point wired from one element of an array held whole.
+  defp due(value, {_tag, index}) when is_tuple(value) and is_list(index),
+    do: Logex.Array.fetch(value, index)
+
+  defp due(value, _wired), do: value
+
+  defp fans_apart(true, _others, _wire), do: []
+  defp fans_apart(false, [], _wire), do: []
+
+  defp fans_apart(false, [{point, other} | _], {wire, instance, value}),
+    do: [
+      "#{wire.wire} is #{wire.what} no rung of #{quoted(wire.type)} writes, wired to #{quoted(wire.name)}, " <>
+        "a global #{wire.held}, and to #{quoted(point)}, which hold #{Logex.Lexer.inspected(host(value))} and " <>
+        "#{Logex.Lexer.inspected(host(other))} until #{quoted(instance)} first runs after a start, a restart or " <>
+        "an edit: one var_output cannot hold both, so the edit is accepted only once " <>
+        "#{quoted(instance)} has run, or with a restart"
+    ]
 
   defp fan_at([], _wire), do: []
 
   defp fan_at([point | _], wire),
     do: [
-      "#{wire.wire} is a var_output no rung of #{quoted(wire.type)} writes, wired to #{quoted(wire.name)}, " <>
+      "#{wire.wire} is #{wire.what} no rung of #{quoted(wire.type)} writes, wired to #{quoted(wire.name)}, " <>
         "a global #{wire.held}, and to #{quoted(point)}: holding it would move #{quoted(point)}, so a " <>
         "held point is wired to a var_output that drives another point only with a restart"
     ]
@@ -1775,16 +2041,37 @@ defmodule Logex.Configuration.Edit do
     rungs
     |> Walk.instructions()
     |> Enum.reduce(%{}, fn {_symbol, line, operands} = instruction, reads ->
-      reads = Enum.reduce(Walk.uses_of(instruction, tags), reads, &use_read(&1, line, &2))
+      uses = Walk.uses_of(instruction, tags)
+      reads = Enum.reduce(uses, reads, &use_read(&1, line, &2))
+      slots = instruction |> Compiler.signature(tags) |> Enum.zip(operands)
 
-      instruction
-      |> Compiler.signature(tags)
-      |> Enum.zip(operands)
-      |> Enum.reduce(reads, fn {{access, _type}, operand}, reads ->
+      # A tag read otherwise than by one of its bits, `move w v` beside `xic w.3`: what is
+      # left of its uses without those of the bits.
+      reads =
+        Enum.reduce(reads_of(uses) -- bit_reads(slots), reads, &first_line({:full, &1}, line, &2))
+
+      Enum.reduce(slots, reads, fn {{access, _type}, operand}, reads ->
         operand_read(access, operand, line, reads)
       end)
     end)
   end
+
+  defp reads_of(uses),
+    do: for({access, name, _, _} when access in [:read, :value] <- uses, do: name)
+
+  defp bit_reads(slots),
+    do:
+      for(
+        {{access, _type}, {:bit, _, inner, _n, _mask, _name}} when access in [:read, :value] <-
+          slots,
+        tag <- bit_word(inner),
+        do: tag
+      )
+
+  defp bit_word([tag]), do: [tag]
+  defp bit_word({:element, _, array, _index, _name}), do: [array]
+  defp bit_word({:element_at, _, array, _index, _dims, _name}), do: [array]
+  defp bit_word(_member), do: []
 
   defp use_read({access, name, _line, _symbol}, line, reads) when access in [:read, :value],
     do: first_line({:tag, name}, line, reads)
@@ -1792,7 +2079,7 @@ defmodule Logex.Configuration.Edit do
   defp use_read(_use, _line, reads), do: reads
 
   defp operand_read(access, operand, line, reads) when access in [:read, :value],
-    do: Enum.reduce(operand_keys(operand), reads, &first_line(&1, line, &2))
+    do: Enum.reduce(operand_keys(operand) ++ bit_keys(operand), reads, &first_line(&1, line, &2))
 
   defp operand_read(_access, _operand, _line, reads), do: reads
 
@@ -1813,10 +2100,39 @@ defmodule Logex.Configuration.Edit do
 
   defp operand_keys(_operand), do: []
 
+  # What a read of an element, or of a bit, may reach of a word's bits: `{:bit, word, n}`,
+  # one bit of `w`, of `g[1]` or of `{:any, "g"}`; and `{:bits, word}`, every one. A
+  # scalar word's own read is its tag's `{:full, tag}`.
+  defp bit_keys({:element, _, array, index, _name}), do: [{:bits, Logex.Array.name(array, index)}]
+  defp bit_keys({:element_at, _, array, _index, _dims, _name}), do: [{:bits, {:any, array}}]
+  defp bit_keys({:bit, _, [word], n, _mask, _name}), do: [{:bit, word, n}]
+
+  defp bit_keys({:bit, _, inner, n, _mask, _name}) when is_tuple(inner),
+    do: for({:bits, word} <- bit_keys(inner), do: {:bit, word, n})
+
+  defp bit_keys({:bit_at, _, inner, _index, _width, _name}) when is_tuple(inner),
+    do: bit_keys(inner)
+
+  defp bit_keys(_operand), do: []
+
   # The line of the first rung that reads a holder's member: a scalar or a whole array by
   # any read of its tag; an element by its own name, any element a tag subscript names, or
   # its array named whole.
-  defp read_line(reads, member), do: wanted_line(Logex.Name.element(member), member, reads)
+  # A bit is read by its own number and by a read of its word or element whole, and by no
+  # read of another bit.
+  defp read_line(reads, member), do: read_part(bit_split(member), member, reads)
+
+  defp read_part(nil, member, reads), do: wanted_line(Logex.Name.element(member), member, reads)
+
+  defp read_part({word, n}, _member, reads),
+    do: earliest(Enum.map(word_keys(indexed(word), n), &Map.get(reads, &1)))
+
+  defp word_keys({tag, nil}, n), do: [{:bit, tag, n}, {:full, tag}]
+
+  defp word_keys({array, index}, n) do
+    words = [Logex.Array.name(array, index), {:any, array}]
+    [{:named, array} | for(word <- words, key <- [{:bit, word, n}, {:bits, word}], do: key)]
+  end
 
   defp wanted_line(nil, member, reads), do: Map.get(reads, {:tag, member})
 
@@ -1887,17 +2203,31 @@ defmodule Logex.Configuration.Edit do
   defp own(%Configuration{} = other, config, wires) do
     made = MapSet.new(other.connections, &{&1.instance, &1.member, &1.to})
     {stopped, started} = {by_name(other.instances), by_name(config.instances)}
-    types = Enum.uniq(for %{type: type} <- other.instances, do: type)
-
-    writes = Map.new(types, &{&1, type_writes(Map.fetch!(other.programs, &1))})
-    through = through(other.programs, writes)
+    through = type_through(other)
+    shared = Enum.group_by(shared_parts(other, type_parts(other)), &elem(&1, 0), &elem(&1, 1))
 
     for {%{instance: instance} = connection, _member, name} = wire <- wires,
         MapSet.member?(made, {instance, connection.member, connection.to}),
         kept_type(Map.get(stopped, instance), Map.get(started, instance)) != [],
-        not written_through?(Map.get(through, hd(:binary.split(name, "["))), name),
+        not shared?(bit_split(name), name, {through, shared}),
         into: %{},
         do: {wire, true}
+  end
+
+  defp type_through(config) do
+    types = Enum.uniq(for %{type: type} <- config.instances, do: type)
+    through(config.programs, Map.new(types, &{&1, type_writes(Map.fetch!(config.programs, &1))}))
+  end
+
+  defp shared?(nil, name, {through, _shared}),
+    do: written_through?(Map.get(through, array_of(name)), name)
+
+  defp shared?({word, n}, _name, {_through, shared}) do
+    {name, index} = indexed(word)
+
+    Enum.any?(Map.get(shared, name, []), fn {at, bit} ->
+      at in [index, :any] and bit in [n, :all]
+    end)
   end
 
   # Whether a program writes the point through a var_external, or any element of an array
@@ -1908,13 +2238,13 @@ defmodule Logex.Configuration.Edit do
 
   defp mistyped(config, {connection, member, name}, {line, held}) do
     %{type: type} = Enum.find(config.instances, &(&1.name == connection.instance))
-    {%Tag{type: tag_type}, _tag, index} = connected(Map.fetch!(config.programs, type), member)
-    output = element_type(tag_type, index)
-    point = global_type(Logex.Name.element(name), name, config.globals)
+    program = Map.fetch!(config.programs, type)
+    {bit, output} = output_type(connected(program, member))
+    point = global_type(indexed(word_of(bit_split(name), name)), config.globals)
 
     other_type(output == point, %{
       wire: "#{quoted("#{connection.instance}.#{member}")}#{line}",
-      output: output,
+      output: bit <> Declarations.a_type(output),
       type: type,
       name: name,
       point: point,
@@ -1922,24 +2252,49 @@ defmodule Logex.Configuration.Edit do
     })
   end
 
+  # A bit is held where its word's type is the point's word's.
+  defp output_type({%Tag{type: type}, _tag, {:bit, index, _n}}),
+    do: {"a bit of ", element_type(type, index)}
+
+  defp output_type({%Tag{type: type}, _tag, index}), do: {"", element_type(type, index)}
+
+  defp word_of(nil, name), do: name
+  defp word_of({word, _n}, _name), do: word
+
   defp other_type(true, _wire), do: []
 
   defp other_type(false, wire),
     do: [
-      "#{wire.wire} is #{Declarations.a_type(wire.output)} var_output no rung of " <>
+      "#{wire.wire} is #{wire.output} var_output no rung of " <>
         "#{quoted(wire.type)} writes, wired to #{quoted(wire.name)}, #{Declarations.a_global(wire.point)} " <>
         "#{wire.held}: a held point is wired to a var_output of another type only with a " <>
         "restart"
     ]
 
-  defp global_type(nil, name, globals), do: Enum.find(globals, &(&1.name == name)).type
+  defp global_type({name, index}, globals),
+    do: element_type(Enum.find(globals, &(&1.name == name)).type, index)
 
-  defp global_type({array, _subscripts}, _name, globals) do
-    {:array, type, _dims} = Enum.find(globals, &(&1.name == array)).type
-    type
+  # The wires of each held name, and of each held bit, which are those of its word by that
+  # bit: the word's program may write others of its bits, and not this one, or the bit
+  # would not be held.
+  defp held_wires(%Configuration{} = to, held) do
+    {bits, names} = Enum.split_with(held, &(bit_split(&1) != nil))
+    name_wires(to, names, false) ++ bit_wires(to, Enum.map(bits, &bit_split/1))
   end
 
-  defp held_wires(%Configuration{} = to, held) do
+  defp bit_wires(_to, []), do: []
+
+  defp bit_wires(to, bits) do
+    bits = Enum.group_by(bits, &elem(&1, 0), &Integer.to_string(elem(&1, 1)))
+
+    for {connection, member, word} <- name_wires(to, Map.keys(bits), true),
+        n <- Map.fetch!(bits, word),
+        do: {connection, member <> "." <> n, word <> "." <> n}
+  end
+
+  defp name_wires(_to, [], _written?), do: []
+
+  defp name_wires(%Configuration{} = to, held, written?) do
     elements = held_elements(held)
     held = Map.new(held, &{&1, true})
     types = Map.new(to.instances, &{&1.name, &1.type})
@@ -1955,7 +2310,7 @@ defmodule Logex.Configuration.Edit do
         wired(
           held_slots(member, driven_name(global), {held, elements}),
           connection,
-          {to, types, writes},
+          {to, types, writes, written?},
           wires
         )
 
@@ -1967,13 +2322,13 @@ defmodule Logex.Configuration.Edit do
 
   defp wired([], _connection, _context, wires), do: wires
 
-  defp wired(slots, %{instance: instance} = connection, {to, types, writes}, wires),
+  defp wired(slots, %{instance: instance} = connection, {to, types, writes, written?}, wires),
     do:
       Enum.reverse(
         for(
           {member, name} <- slots,
           output?(connected(Map.fetch!(to.programs, Map.fetch!(types, instance)), member)),
-          not member_written?(Map.fetch!(writes, Map.fetch!(types, instance)), member),
+          written? or not member_written?(Map.fetch!(writes, Map.fetch!(types, instance)), member),
           do: {connection, member, name}
         ),
         wires
@@ -2006,7 +2361,15 @@ defmodule Logex.Configuration.Edit do
 
   # A connection's member as the runtime's copy-out reads it: a tag whole, or an element of
   # an array var_output by its subscripts' values, with the tag and the element's type.
-  defp connected(%Program{tags: tags}, member), do: slot(Logex.Name.element(member), member, tags)
+  # A bit of either, `w.1` and `g[2].3`, has its number with that place, `{:bit, index, n}`.
+  defp connected(%Program{} = program, member), do: in_word(bit_split(member), member, program)
+
+  defp in_word(nil, member, %{tags: tags}), do: slot(Logex.Name.element(member), member, tags)
+
+  defp in_word({word, n}, _member, program) do
+    {tag, name, index} = connected(program, word)
+    {tag, name, {:bit, index, n}}
+  end
 
   defp slot(nil, member, tags), do: {Map.fetch!(tags, member), member, nil}
 
@@ -2071,7 +2434,7 @@ defmodule Logex.Configuration.Edit do
         reduce: {state, [], %{}} do
       acc ->
         started_at(
-          held_value(Logex.Name.element(global), global, context.globals),
+          held_value(global, context.globals),
           {name, member, slot, context.runtime.restarts},
           acc
         )
@@ -2100,16 +2463,42 @@ defmodule Logex.Configuration.Edit do
        Map.put(writes, {name, member}, {was, value, restarts, slot})}
 
   defp slot_value({_tag, name, nil}, env), do: Map.get(env, name)
+
+  defp slot_value({tag, name, {:bit, index, n}}, env),
+    do: bit(slot_value({tag, name, index}, env), n)
+
   defp slot_value({_tag, name, index}, env), do: Logex.Array.fetch(Map.fetch!(env, name), index)
 
+  # Bit 15 of an `int` is its sign.
+  defp signed(:signed), do: :signed
+  defp signed(_kind), do: :unsigned
+
   defp slot_put({_tag, name, nil}, env, value), do: Map.put(env, name, value)
+
+  defp slot_put({%Tag{type: type} = tag, name, {:bit, index, n}}, env, value) do
+    was = slot_value({tag, name, index}, env)
+    cleared = Bitwise.band(was, Bitwise.bnot(Bitwise.bsl(1, n)))
+
+    word_type = element_type(type, index)
+    set = Bitwise.bor(cleared, Bitwise.bsl(value, n))
+
+    word =
+      Logex.Wrap.low(signed(Declarations.kind(word_type)), Declarations.width(word_type), set)
+
+    slot_put({tag, name, index}, env, word)
+  end
 
   defp slot_put({_tag, name, index}, env, value),
     do: Map.put(env, name, Logex.Array.put(Map.fetch!(env, name), index, value))
 
   defp path(instance, {_tag, name, nil}), do: instance <> "." <> name
+
+  defp path(instance, {tag, name, {:bit, index, n}}),
+    do: path(instance, {tag, name, index}) <> "." <> Integer.to_string(n)
+
   defp path(instance, {_tag, name, index}), do: instance <> "." <> Logex.Array.name(name, index)
 
+  defp element_type(_type, {:bit, _index, _n}), do: :bool
   defp element_type({:array, type, _dims}, index) when is_list(index), do: type
   defp element_type(type, nil), do: type
 
@@ -2124,14 +2513,17 @@ defmodule Logex.Configuration.Edit do
   defp host(value) when is_map(value), do: Map.new(value, fn {k, v} -> {k, host(v)} end)
   defp host(value), do: value
 
-  defp held_value(nil, name, globals), do: Map.fetch!(globals, name)
+  defp held_value(name, globals), do: bit_or_whole(bit_split(name), name, globals)
 
-  defp held_value({array, subscripts}, _name, globals),
-    do:
-      Logex.Array.fetch(
-        Map.fetch!(globals, array),
-        for(text <- subscripts, do: elem(Logex.Name.subscript(text), 1))
-      )
+  defp bit_or_whole(nil, name, globals), do: whole_value(indexed(name), globals)
+  defp bit_or_whole({word, n}, _name, globals), do: bit(whole_value(indexed(word), globals), n)
+
+  defp whole_value({name, nil}, globals), do: Map.fetch!(globals, name)
+
+  defp whole_value({name, index}, globals),
+    do: Logex.Array.fetch(Map.fetch!(globals, name), index)
+
+  defp bit(word, n), do: word |> Bitwise.bsr(n) |> Bitwise.band(1)
 
   # ---- a switch, between two cycles -------------------------------------------------------
 
@@ -2156,7 +2548,7 @@ defmodule Logex.Configuration.Edit do
       runtime: runtime,
       aside: aside,
       globals: globals,
-      holders: Enum.group_by(holders_of(edit, direction), &elem(&1, 0)),
+      holders: Enum.group_by(holders_of(edit, direction, to), &elem(&1, 0)),
       last: Enum.group_by(edit.holds, fn {{name, _member}, _wrote} -> name end)
     }
 
@@ -2684,7 +3076,7 @@ defmodule Logex.Configuration.Edit do
 
     {instances, reports} =
       held_again(
-        holders_of(edit, direction),
+        holders_of(edit, direction, to),
         to,
         {globals, resource},
         {resource.instances, []}

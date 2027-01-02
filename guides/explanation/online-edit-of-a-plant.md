@@ -40,8 +40,8 @@ The edit of a plant adds these rules:
   [tag](../reference/glossary.md#tag) that becomes a `var_external` loses its own value.
   It reads the global from its next scan, `:joined`.
 - **A global that nothing writes after the switch** keeps its value, `:held`. The report
-  also names the output of the instance that wrote it, by its path. With no
-  cycle after the test, an untest does not hold an output of an instance that did not run.
+  also names the output of the instance that wrote it, by its path. An
+  untest does not hold an output of an instance that did not run after the test.
 - **A new interval** makes the task [due](../reference/glossary.md#due) at its old due
   time or 1 new interval after the switch, at the earlier time.
 - **No switch starts an [event task](../reference/glossary.md#event-task).** Each

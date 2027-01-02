@@ -137,9 +137,9 @@ API".
   cancelled, lost the hold of its point, which came on, or raised an error from its
   accept. A point of an array that a program wrote by element through a `var_external`
   went off, unreported, as a new connection took it over; each such element is now
-  reported, `{:held, "lamps[0]", 1}`. And a test and an untest with no cycle between them
-  leave an instance that has not run as it was, where the untest started its `var_output`
-  at the 0 of its point, and the lamp never came on. Look for: a host that expects a
+  reported, `{:held, "lamps[0]", 1}`. And a test and an untest between which an instance does
+  not run, an event task's, leave it as it was, with cycles between them or none, where the
+  untest started its `var_output` at the 0 of its point, and the lamp never came on. Look for: a host that expects a
   `:held` entry of such an untest.
 - **A runner that its store's period trips answers again** (decision 720): a hand-off of the
   store that took longer than `idle:` tripped the plant, every output 0, and then
@@ -155,7 +155,12 @@ API".
   `var_external`, which a configuration warns of. An edit that stops that write, or an
   untest of one that added it, is refused where `m1.aux` is wired to another point too, has
   another type than `k2`, or is read by a rung of its program. It was accepted, and the
-  other point came on, or `k2` fell to 0, unreported. Write instead: one writer of each
+  other point came on, or `k2` fell to 0, unreported. So is one that stops the rung of a
+  `var_output` wired to two points that hold two values, its instance not run since an edit
+  wired the second, until it runs. The bits of a word follow the same rules, decisions 374,
+  388 and 428 among them (decision 725): a bit that the edit leaves undriven, or newly wires
+  from a bit no rung writes, is refused where its `var_output` has another type, where a
+  rung reads that bit, or where it drives a second point. Write instead: one writer of each
   point, the old connection dropped in the edit, or take the change with a restart.
 - **A warm start whose store takes longer than `write_limit:` to match no longer
   starts** (decisions 603, 660, 662 and 663): `Logex.Runner.start_link/1` answers
@@ -320,8 +325,10 @@ API".
 - **An online edit's `:held` report names a part of an output** (decision 725): the element
   or the bit whose only rung an edit removes, where it keeps a rung of another,
   `{:held, "o[1]", 1}` and `{:held, "w.1", 1}`, which stayed on with no entry. The output
-  is still in each scan's outputs, whole. Look for: a host that takes each `:held` name for
-  an output's.
+  is still in each scan's outputs, whole. A plant's edit names the bit of a global so,
+  `{:held, "l.1", 1}`, whichever program or connection drove it, and a word newly wired from
+  a `var_output` whose program writes some of its bits holds the others. Look for: a host
+  that takes each `:held` name for an output's.
 - **An online edit's `:added` report gives every array as a list** (decision 715), a new
   array tag of a block's, and an array inside the map of an instance the switch starts,
   in `Logex.Edit` and `Logex.Configuration.Edit`, where each was the state's tuple,

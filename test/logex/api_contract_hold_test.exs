@@ -19,7 +19,9 @@ defmodule Logex.ApiContractTest.HoldWalk do
   - no step starts a var_output a rung of its program reads at its point's value;
   - every point a connection of the configuration a step starts copies out frozen, which
     the step does not report, holds its value across the step and a cycle, where its
-    instance has run since the last start or restart;
+    instance has run since the last start or restart; and one of an instance that had not
+    when the test set it aside, and that no cycle ran until the untest brought it back,
+    takes the value it takes with no edit (decision 724);
   - a forecast is the report a test taken at once gives;
   - every refusal of accept is one of the three the review restates, and the
     configurations bear out its claim: the connection, its var_output unwritten, the
@@ -108,6 +110,7 @@ defmodule Logex.ApiContractTest.HoldWalk do
     :holds,
     :hold_undone,
     :left_as_is,
+    :untraced,
     :frozen_kept,
     :assembled,
     :cancelled,
@@ -287,7 +290,8 @@ defmodule Logex.ApiContractTest.HoldWalk do
       candidate: nil,
       original: nil,
       scanned: false,
-      restarted: false
+      restarted: false,
+      untraced: %{}
     }
 
     Enum.reduce(1..steps, w, fn _, w -> act(step(w), w) end)
@@ -300,7 +304,14 @@ defmodule Logex.ApiContractTest.HoldWalk do
 
   defp act(mode, w) when mode in [:warm, :cold] do
     reach(:restart_in_edit, w.edit != nil)
-    %{w | rt: Runtime.restart(w.rt, mode), scanned: false, restarted: w.edit != nil}
+
+    %{
+      w
+      | rt: Runtime.restart(w.rt, mode),
+        scanned: false,
+        restarted: w.edit != nil,
+        untraced: %{}
+    }
   end
 
   defp act(:accept, w) do
@@ -309,13 +320,18 @@ defmodule Logex.ApiContractTest.HoldWalk do
     accepted(config(spec), spec, %{w | spec: running.spec, config: running.config})
   end
 
-  defp act(:test, w), do: switched(ConfigEdit.test(w.edit, w.rt), :testing, w.candidate, w)
+  defp act(:test, w) do
+    untraced = untraced(w.scanned, w)
+    w = switched(ConfigEdit.test(w.edit, w.rt), :testing, w.candidate, %{w | untraced: %{}})
+    %{w | untraced: untraced}
+  end
+
   defp act(:untest, w), do: switched(ConfigEdit.untest(w.edit, w.rt), :untested, w.original, w)
 
   defp act(:assemble, w) do
     {_config, rt, report} = ConfigEdit.assemble(w.edit, w.rt)
     reach(:assembled, true)
-    ended({checked(report, w.candidate, {w, rt}), true}, w.candidate, w)
+    ended({checked(report, w.candidate, {%{w | untraced: %{}}, rt}), true}, w.candidate, w)
   end
 
   defp act(:cancel, w) do
@@ -368,7 +384,7 @@ defmodule Logex.ApiContractTest.HoldWalk do
   defp switched({edit, rt, report}, stage, started, w) do
     for {:hold_undone, _path, _value} <- report, do: reach(:hold_undone, true)
     rt = checked(report, started, {w, rt})
-    %{w | edit: edit, stage: stage, rt: rt, scanned: true}
+    %{w | edit: edit, stage: stage, rt: rt, scanned: true, untraced: %{}}
   end
 
   defp checked_cancel(:accepted, [], {w, rt}), do: {rt, w.scanned}
@@ -385,7 +401,8 @@ defmodule Logex.ApiContractTest.HoldWalk do
         candidate: nil,
         original: nil,
         scanned: scanned,
-        restarted: false
+        restarted: false,
+        untraced: %{}
     }
 
   # ---- the oracles -----------------------------------------------------------------------
@@ -413,8 +430,14 @@ defmodule Logex.ApiContractTest.HoldWalk do
 
     added = for {:added, global, _value} <- report, do: global
 
+    for {point, value} <- w.untraced, not held?(held, point) do
+      reach(:untraced, true)
+      assert Runtime.get!(after_cycle, point) == value, "#{point}: #{inspect(report)}"
+    end
+
     for point <- frozen_points(started.spec),
         not held?(held, point),
+        not is_map_key(w.untraced, point),
         point not in added,
         w.scanned do
       reach(:frozen_kept, true)
@@ -424,6 +447,21 @@ defmodule Logex.ApiContractTest.HoldWalk do
     end
 
     after_cycle
+  end
+
+  # At a test of a resource no cycle ran since its last start or restart: each point an
+  # instance the candidate retypes copies out frozen, with the value a cycle of no edit
+  # gives it, which an untest with no restart between leaves it to take.
+  defp untraced(true, _w), do: %{}
+
+  defp untraced(false, %{original: %{spec: spec}, candidate: candidate} = w) do
+    {unedited, _outputs, _events} = Runtime.cycle(w.rt, 10, %{"pb" => 1})
+
+    for {instance, member, global} <- spec.conns,
+        type_of(candidate.spec, instance) != type_of(spec, instance),
+        point <- frozen(member, global, version_of(spec, instance).writes),
+        into: %{},
+        do: {point, Runtime.get!(unedited, point)}
   end
 
   # The points a kept instance's own source a rung reads drives, after a restart since

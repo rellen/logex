@@ -27862,14 +27862,21 @@ decision 724 exact.
   too; a var_external's writes counted by element; the own-source exception narrowed; and
   the untest with no cycle since its test.
 - Both edits (725): a part of an output, in `Logex.Edit.Plan`.
-- No pinned value changed, and no walk's oracle: the hold walk, which runs a cycle after every
-  step, holds decision 387 after one, which bounded decision 724 to no cycle at all, where
-  a first draft asked only whether the instance had run.
+- The review of it reproduced five faults, closed in the same branch (2027-01-02): an element
+  a second writer left, under a kept connection of its array whole, and two points wired to
+  one var_output before its instance ran (723); an array newly wired whole that another program
+  goes on writing in part (722); and, in 725, a write through a tag subscript weighed by
+  element and bit (`Logex.Edit.Plan.lost/3`), and the bits of a global, held through a
+  connection as its elements are.
+- The maintainer answered the question this entry left open, "Leave no trace": an untest is
+  exact wherever the instance has not run since the test, cycles or none (724). The hold walk's
+  oracle of a frozen point is narrowed by it, an instance brought back unrun taking the value
+  it takes with no edit, which the walk's reach holds.
+- Pinned values changed: none that `e3cb997` held, but for the inventory of `Logex.Edit.Plan`'s
+  functions, which gains `lost/3` and `part_writes/1`.
 
 Each rule was taken back and a test failed, but for two shortcuts of `Logex.Edit.Plan` that
-change a cost alone. Left as it is, and put to the maintainer: an untest after a cycle in
-which the instance did not run, an event task's, still starts its var_output at its point's
-value for good, reported `:held` and `:holds`, as decision 387 has it.
+change a cost alone, which the review's mend replaced.
 
 ### Milestones 6 to 13 — proposed 2026-10-27
 
