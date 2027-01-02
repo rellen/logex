@@ -105,7 +105,7 @@ A change of the pinned toolchain or of Lynx needs these changes:
 | Change | What to do |
 |---|---|
 | Elixir or Erlang/OTP | Change `laws/mix.exs` and `laws.yml` with the other files of [the pinned versions](../contributing/toolchain.md#how-to-change-it) |
-| Lynx or Lean | Change the commit of Lynx in `laws/mix.exs`. Put the Lean version of that commit into `laws/lean-toolchain`. Do `mix deps.update lynx` |
+| Lynx or Lean | Read the new commits of Lynx. Change the commit in `laws/mix.exs`. Name a commit, not a branch. Put the Lean version of that commit into `laws/lean-toolchain`. Do `mix deps.update lynx` |
 
 ## Why it is built this way
 
@@ -118,6 +118,7 @@ A change of the pinned toolchain or of Lynx needs these changes:
 - Decision 726 adds the laws `nearest` and `next_due`. The function of the due times is in
   `lib/logex/phase.ex` for the same reason. If Lean cannot find that a
   recursive function ends, its group of laws has a `termination_suffix`, as `nearest` has.
+- Decision 727 moves Lynx to the latest commit of its branch `main`.
 - The laws are a trial. Judge it after the next change of the toolchain or of these
   functions. Did a law find a defect, and how long did the repair of a proof take?
 

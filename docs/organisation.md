@@ -18245,6 +18245,13 @@ timer at 62 hours, the fan in its run-on and the conveyor running, and comes bac
      `:erlang.float/1` as rounding once, and OTP 28 rounds an integer of 2^64 and more
      twice, so a law on the float would pass over the defect RV-2 mended.
 
+727. **Which Lynx the laws run on (RV-57),** `laws/` pinned since decision 703 to a commit
+     7 behind Lynx's `main`.
+
+     **Taken: the latest commit of `main`** (the maintainer, 2027-01-02), `8a608be`, named
+     by its SHA, so that two runs of one commit of logex check one Lynx, and its changes
+     read before they are run. Not taken: the release 0.4; the branch `main` itself.
+
 ---
 
 ## 8. Sources, and what is unverified

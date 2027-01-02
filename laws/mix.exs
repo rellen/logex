@@ -13,7 +13,7 @@ defmodule LogexLaws.MixProject do
     [
       {:logex, path: ".."},
       {:lynx,
-       github: "josevalim/lynx", ref: "e7146dad51c61b0c54799ac1e0db5cda5c3e28f8", only: :test}
+       github: "josevalim/lynx", ref: "8a608bec35061df776cedc3dfd07a908fc79c113", only: :test}
     ]
   end
 end

@@ -30,7 +30,7 @@ Under it, what a host who upgrades must know first, each item naming its decisio
 
 ## Unreleased
 
-Decisions: 1–726.
+Decisions: 1–727.
 
 The first release, carrying every decision §7 records, taken from 2026-09-28 to 2026-11-15
 (waiting under decision 541, no release planned: its number, and whether its tag is
@@ -764,3 +764,5 @@ API".
 - **Two more laws and a test** (decision 726): nothing a program or a host's call did is
   changed. `laws/` proves that an integer is rounded to its nearest real and that a task's
   next due time stays on its phase, and the suite holds many writes to a large array.
+- **The laws on the latest Lynx** (decision 727): `laws/` alone is changed, its Lynx now
+  commit `8a608be`.

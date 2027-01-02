@@ -27906,6 +27906,18 @@ change a cost alone, which the review's mend replaced.
 - Locally, 4 cores: the cold build of Lynx's Lean library 217 s, each new proof 3 s. Neither
   law found a defect.
 
+**RV-57 as built** (2027-01-02, branch `rv57` over `c70611a`): Lynx moved from `e7146da` to
+`8a608be`, the latest commit of its `main`, decision 727. Lean stays at 4.36.0, which Lynx
+still names.
+
+- The 7 commits between, read before they were run: a fun that is only applied is
+  translated as a direct call, `erlang:delete_element/2` is modelled, and the search for a
+  counterexample to a law of servers is limited by heartbeats, not by time. No dependency
+  and no build step of Lynx changed.
+- Each of the 5 laws, in 4 groups, proves with `LYNX_CACHE=0`, no statement and no proof
+  changed.
+- Locally, 4 cores: Lynx fetched and its Lean library built cold in 187 s, the laws 21 s.
+
 ### Milestones 6 to 13 — proposed 2026-10-27
 
 The maintainer asked for these after Milestone 5 closed, taken from README's "What logex
